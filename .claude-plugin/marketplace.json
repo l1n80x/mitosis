@@ -1,0 +1,13 @@
+{
+  "name": "mitosis",
+  "metadata": { "description": "The self-maintained Mitosis workflow for Claude Code." },
+  "owner": { "name": "l1n80x" },
+  "plugins": [
+    {
+      "name": "mitosis",
+      "source": "./",
+      "description": "The Mitosis engineering workflow for Claude Code.",
+      "version": "5.1.0"
+    }
+  ]
+}

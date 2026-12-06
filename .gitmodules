@@ -1,0 +1,24 @@
+[submodule "ref/mattpocock"]
+	path = ref/mattpocock
+	url = https://github.com/mattpocock/skills.git
+[submodule "ref/ponytail"]
+	path = ref/ponytail
+	url = https://github.com/DietrichGebert/ponytail.git
+[submodule "ref/trailofbits"]
+	path = ref/trailofbits
+	url = https://github.com/trailofbits/skills.git
+[submodule "ref/taste-skill"]
+	path = ref/taste-skill
+	url = https://github.com/Leonxlnx/taste-skill.git
+[submodule "ref/ui-ux-pro-max"]
+	path = ref/ui-ux-pro-max
+	url = https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git
+[submodule "ref/eng-practices"]
+	path = ref/eng-practices
+	url = https://github.com/google/eng-practices.git
+[submodule "ref/demolab"]
+	path = ref/demolab
+	url = https://github.com/google-gemini/demolab.git
+[submodule "ref/pstack"]
+	path = ref/pstack
+	url = https://github.com/backnotprop/pstack.git

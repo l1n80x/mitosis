@@ -1,0 +1,10 @@
+{
+  "name": "mitosis",
+  "version": "5.1.0",
+  "description": "An integrated engineering workflow: design interviews, competing runnable models, grounded abstraction, deterministic multi-phase workflows, multi-axis review, implementation, research, and verification.",
+  "author": { "name": "l1n80x" },
+  "repository": "https://github.com/l1n80x/mitosis",
+  "homepage": "https://github.com/l1n80x/mitosis",
+  "skills": "./skills/",
+  "hooks": "./hooks/claude-codex-hooks.json"
+}

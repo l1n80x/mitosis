@@ -1,0 +1,67 @@
+# Third-Party Notices and Per-File Provenance
+
+Mitosis centralizes third-party attribution, upstream revision pins, and modification notices in this `NOTICE` file and `LICENSE` so runtime skill (`SKILL.md`), subagent (`agents/*.md`), and reference (`references/*.md`) files remain focused on operational instructions.
+
+Full upstream license texts are distributed under `licenses/`.
+
+---
+
+## 1. Trail of Bits Skills (`CC BY-SA 4.0`, `licenses/trailofbits.txt`)
+
+Upstream repository: `https://github.com/trailofbits/skills`
+
+- **Audit Context Mapping** (`audit-context-building` v2.0.2 by Omar Inuwa @ `149d7b21f4067765b82e67029730b42d228ef4b4`):
+  - Modified files: `agents/function-analyzer.md`, `skills/audit-map/SKILL.md`, `skills/audit-map/references/{analysisFormat,domainNotes,microExample}.md`, `workflows/audit-context.js`.
+  - Summary of changes: adapted to `mitosis:*` workflow/agent namespaces, relative reference layout, untrusted-input orientation hygiene, and strict `.scratch/workflows/` `outDir` write confinement.
+- **Specification Compliance** (`spec-to-code-compliance` v2.0.2 by Omar Inuwa @ `149d7b21f4067765b82e67029730b42d228ef4b4`):
+  - Modified files: `agents/spec-checker.md`, `skills/spec-audit/SKILL.md`, `skills/spec-audit/references/{analysisFormat,divergenceRubric,domainNotes,workedExample}.md`, `workflows/spec-compliance.js`.
+  - Summary of changes: adapted to `mitosis:*` namespaces, `.scratch/workflows/` artifact isolation, citation-gated refutation, and fail-closed `Workflow` fallback.
+- **Code Improver Loop** (`plugins/code-improver` v1.0.3 by Paweł Płatek @ `149d7b21f4067765b82e67029730b42d228ef4b4`):
+  - Modified files: `agents/fixer.md`, `skills/code-improver/SKILL.md`, `skills/code-improver/references/loopContract.md`, `skills/code-improver/scripts/collect_metrics.py`, `workflows/improve.js`, `tests/improveWorkflow.test.js`, `tests/helpers/workflowHarness.js`.
+  - Summary of changes: unified code/PR/skill entry modes, added `mitosis:code-review` trampoline, `FIX_SCHEMA` pushback and scope rulings, `allowGitInit` handling, and ledger continuation rules.
+- **Post-Patch Validation** (`post-patch-validation` v0.2.2 by Scott Arciszewski @ `149d7b21f4067765b82e67029730b42d228ef4b4`):
+  - Modified files: `skills/patch-validation/SKILL.md`, `skills/patch-validation/references/evidenceModel.md`, `skills/patch-validation/scripts/post_patch_validation.py`, `workflows/validate-patch.js`.
+  - Summary of changes: namespaced workflow as `mitosis:validate-patch`, isolated artifacts under `.scratch/workflows/validate-patch/`, and added stdlib `python3 -IB` execution support alongside `uv run --no-project`.
+- **Differential Security Review & CVSS** (`differential-review` v1.1.2 by Omar Inuwa and `cvss-scoring`, `static-analysis`, `trailmark/taint-trace` @ `027bc47a69a276c340717bafdc3708263094b9a4` & `149d7b21f4067765b82e67029730b42d228ef4b4`):
+  - Modified files: `skills/code-review/security/{adversarial,methodology,patterns,reporting}.md`.
+  - Summary of changes: integrated as the Security axis of `mitosis:code-review` (`methodology.md` also incorporates blast-radius checks from `backnotprop/pstack` under inbound MIT, distributed outbound under CC BY-SA 4.0).
+- **Property-Based Testing** (`property-based-testing` v1.2.0 by Henrik Brodin @ `027bc47a69a276c340717bafdc3708263094b9a4`):
+  - Modified files: `skills/property-testing/SKILL.md`, `skills/property-testing/references/{design,generating,libraries,refactoring,reviewing,strategies}.md`.
+  - Summary of changes: adapted for Mitosis contract-first property testing (`SKILL.md` also incorporates formal-verification routing from `backnotprop/pstack` under inbound MIT, distributed outbound under CC BY-SA 4.0).
+- **Sharp Edges** (`sharp-edges` v1.1.1 @ `027bc47a69a276c340717bafdc3708263094b9a4`):
+  - Modified files: `skills/sharp-edges/SKILL.md`, `skills/sharp-edges/references/{auth-patterns,case-studies,config-patterns,crypto-apis,lang-c,lang-csharp,lang-go,lang-java,lang-javascript,lang-kotlin,lang-php,lang-python,lang-ruby,lang-rust,lang-swift,language-specific,misusePatterns}.md`.
+  - Summary of changes: adapted for configuration and authorization trust-boundary tracing and verified language examples.
+
+---
+
+## 2. Google Gemini Demolab (`Apache-2.0`, `licenses/demolab.txt`)
+
+Upstream repository: `https://github.com/google-gemini/demolab` @ `6a5e364114af46a31afd64f833a41e3d83271da6`
+
+- **Frontend Spatial, Typographic, and Visual-Critique Guidance** (distilled and modified from `skills/gemini-frontend-design/SKILL.md` v1.0.0):
+  - Modified files: `skills/ui-design/SKILL.md`, `skills/ui-design/references/{craftDefaults,marketingTaste,patternVocabulary}.md` (combined with MIT-licensed `Leonxlnx/taste-skill` and `nextlevelbuilder/ui-ux-pro-max-skill`).
+  - Summary of changes: split into a three-track routing boundary isolating Track C operational apps from marketing rules, calibrated typography/motion constraints for compositor safety, and added dual-viewport rendered inspection gates.
+- **Research Fan-Out, Lookup Budgets, and Primary-Source Verification** (distilled and modified from `skills/deep-research/SKILL.md` v1.0.0):
+  - Modified files: `skills/research/SKILL.md`, `agents/researcher.md`.
+  - Summary of changes: adapted sub-question fan-out sizing, bounded per-worker lookup budgets, primary-page verification over search snippets, and `TaskStop` straggler containment to host delegation rules.
+
+---
+
+## 3. Google Engineering Practices (`CC BY 3.0`, `licenses/eng-practices.txt`)
+
+Upstream repository: `https://github.com/google/eng-practices` @ `3bb3ec25b3b0199f4940b1aa75f0ac5c5753301c`
+
+- **Code Review, Change Splitting, and Commit Description References** (`review/reviewer/*.md`, `review/developer/*.md`, `review/emergencies.md`):
+  - Modified files: `skills/code-review/references/{emergencyReview,reviewChecklist,reviewPushback,reviewStandard}.md`, `skills/chart/references/changeSplitting.md`, `skills/git-master/references/changeDescriptions.md`.
+  - Summary of changes: restructured into self-contained reference guides aligned with `/mitosis:chart`, `/mitosis:work`, `/mitosis:ship`, and `mitosis:code-review` severity/adjudication contracts (`reviewChecklist.md` and `reviewPushback.md` also incorporate MIT-licensed enrichments from `backnotprop/pstack`).
+
+---
+
+## 4. MIT-Licensed Upstream Components (`licenses/*.txt`)
+
+- **`backnotprop/pstack`** (`https://github.com/backnotprop/pstack` @ `3d02484fd5f14d624160d7b07cefbffd5e667550`, Copyright (c) 2026 Lauren Tan, `licenses/pstack.txt`):
+  - Adapted files: `skills/statechart/SKILL.md`, `skills/statechart/references/render.md`, `skills/statechart/scripts/`, `skills/verify-harness/SKILL.md`, `skills/verify-harness/references/{featureMap,formalHarness,liveHarness}.md`, plus review, triage, and debugging enrichments across `skills/{code-review,diagnosing-bugs,agents-md,skill-craft,doc-standard,teach,context-management,triage,ship,grilling,property-testing}/` and `agents/{code-reviewer,perf-analyst,task-validator}.md`.
+- **`Leonxlnx/taste-skill`** (`https://github.com/Leonxlnx/taste-skill` @ `952435f63acece7d2fcb4b4d3c1786c1c43603e0`, `licenses/taste-skill.txt`) & **`nextlevelbuilder/ui-ux-pro-max-skill`** (`https://github.com/nextlevelbuilder/ui-ux-pro-max-skill` @ `11ca2b3bdd555649f278ee348c32a9302b24dcf1`, `licenses/ui-ux-pro-max.txt`):
+  - Adapted files: `skills/ui-design/SKILL.md`, `skills/ui-design/references/`, `skills/ui-design/data/`, `skills/ui-design/scripts/`.
+- **`mattpocock/skills`** (`https://github.com/mattpocock/skills` @ `bbadaa631c37af594e5a05c9cefacd9956136b18`, `licenses/matt.txt`), **`DietrichGebert/ponytail`** (`https://github.com/DietrichGebert/ponytail` @ `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10`, `licenses/ponytail.txt`), **`daymade/claude-code-skills`** (`licenses/daymade-skill.txt`), **`anthropics/skills`** (`Apache-2.0`, `licenses/anthropic-skill-creator.txt`), **`Yeachan-Heo/oh-my-claudecode`** (`licenses/oh-my-claudecode.txt`), and **`affaan-m/ECC`** (`https://github.com/affaan-m/ECC` @ `d2ef2680594f9a17526a6e1a2e18b3d242c5d17b`, `licenses/ecc.txt`):
+  - Component scope and license terms are recorded in `LICENSE` and `licenses/*.txt`.

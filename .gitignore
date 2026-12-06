@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+node_modules/
+.pytest_cache/
+.ruff_cache/
+.scratch/
+.code-improver/
+.skill-improver/
+.enrich/
+.maxential/
+.in_use
+.authorization
+.security-scan-passed
+.skill-regression-reviewed
+.skill-regression-baseline.json
+.DS_Store

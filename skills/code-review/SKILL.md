@@ -1,0 +1,165 @@
+---
+name: code-review
+description: "Reviews a pinned diff, snapshot, or path on Standards, Spec, and Security axes. Use when auditing PRs, branches, staged edits, or trust-boundary changes. NOT for bloat ledgers (mitosis:mitosis-review), full RFCs (mitosis:spec-audit), or auto-fix loops."
+argument-hint: "[<target>] [standards|spec|security ...] [report]"
+---
+
+# Change review
+
+Three axes, one target. Run the axes the user asked for; without a selection,
+run Standards and Spec, and add Security when the change touches a trust
+boundary (authentication, secrets, permissions, data access, untrusted input,
+external calls, cryptography). Each axis reports separately; none substitutes
+for another. A review authorizes neither fixes nor publication.
+
+Delegation: with authorized delegation, run axes as parallel sub-agents from the
+same captured target — `mitosis:code-reviewer` for Standards and Spec,
+`mitosis:security-auditor` for Security. Standalone and whole-branch (`/mitosis:ship`)
+reviews run the selected axes in parallel from the pinned target, whereas gated
+per-ticket workflows (`/mitosis:work`) run `Spec` first and skip non-blocking
+`Standards` smell enumeration on code being rewritten when a spec or core-design
+defect already requires a rewrite, while `Security` still runs whenever the
+change touches a trust boundary even if `Spec` found a defect. When invoked
+inside an automated workflow review wave that withholds `Agent` and offers a
+specialist trampoline (`mode: "dispatch"`), return wave-1 dispatch entries for
+`mitosis:code-reviewer` (separate `Spec` and `Standards` prompts) and
+`mitosis:security-auditor` (`Security` when trust boundaries are touched),
+forwarding any sticky `rejected` ledger rulings and user decisions into each
+specialist prompt and deduplicating cross-axis `file:line` findings in the
+consolidation wave (`mode: "direct"`). Otherwise perform the passes yourself and
+say so.
+
+## 1. Pin the target
+
+Review the requested scope; without an explicit base, current uncommitted work is
+the target. Inspect `git status --porcelain=v1 -z` and record HEAD. Never
+checkout, stash, add, reset or commit to prepare a review.
+
+| Request | Capture |
+| --- | --- |
+| Branch / PR | resolve base and HEAD to commits, `git diff <merge-base> <head-sha> --` plus the commit list |
+| Two commits | `git diff <a> <b> --` between the requested endpoints, no merge-base substitution |
+| Staged only | `git diff --cached --`; exclude unstaged and untracked unless requested (works without HEAD) |
+| Current WIP | `git diff --cached --` and `git diff --` as distinct layers; `git diff HEAD --` for the combined tracked result |
+| New files | `git ls-files --others --exclude-standard -z`, then read in-scope files; respect secret exclusions |
+| Branch + WIP | committed comparison plus labeled WIP layers; never add WIP to a commit-only request |
+
+Capture diffs, selected file contents, exclusions and ref identities once and
+share the same snapshot with every axis, recording hashes of reviewed files.
+Recheck hashes before reporting; refresh evidence changed by concurrent edits.
+Declare the target empty only after checking every layer and new files.
+
+## 2. Sources per axis
+
+**Spec.** User requirements, public contracts and runtime correctness. In order:
+the spec path, text or confirmed requirements named by the user; issue
+references in commit messages (`#123`, `Closes #45`, `!67`) fetched via
+`docs/agents/issue-tracker.md` (when missing, recommend the user-only
+`/mitosis:tracker-setup`); a PRD, map or spec under `docs/`, `specs/` or `.scratch/`
+matching the branch; otherwise ask. With no external spec, report "no external
+spec available" for requirement coverage and still check existing public
+contracts and demonstrable runtime defects (wrong results, data loss, broken
+invariants, races).
+
+**Standards.** Whatever the repo documents (`CODING_STANDARDS.md`,
+`CONTRIBUTING.md`, lint configs, or an accepted `design-system/<project>/MASTER.md`
+and `pages/<page>.md` for UI changes) plus the smell baseline below. A
+documented repo standard overrides the baseline; unaccepted aesthetic or
+database suggestions and each smell are labelled judgement calls, never hard
+violations. Prefix non-blocking polish or smell judgement calls (that do not
+break a contract or documented repo standard) with `Nit:`; a change set passes
+once it definitely improves overall system code health and satisfies the spec.
+Read [references/reviewStandard.md](references/reviewStandard.md) for the
+code-health standard, authority hierarchy, and conflict resolution;
+[references/emergencyReview.md](references/emergencyReview.md) for genuine
+emergency bypass criteria and post-incident follow-up;
+[references/reviewChecklist.md](references/reviewChecklist.md) for 3-step CL
+navigation and the 8 review dimensions; and
+[references/reviewPushback.md](references/reviewPushback.md) for comment
+phrasing, clarifying in source code, and handling pushback.
+Tooling results are evidence, not a substitute for reading; a configured rule is
+not proof it ran on this change. Verify cited external APIs, grammar or AST node
+names, and toolchain flags against pinned local dependencies or a direct runtime
+check rather than relying on memory. A remedy is a hypothesis: recommend it only
+when the domain relationship and affected callers support it.
+
+Smell baseline (Fowler, *Refactoring* ch. 3): Mysterious Name · Duplicated Code
+· Feature Envy · Data Clumps · Primitive Obsession · Repeated Switches · Shotgun
+Surgery · Divergent Change · Speculative Generality · Message Chains · Middle
+Man · Refused Bequest.
+
+**Security.** Trace attacker-controlled input from entry to sink across the
+changed boundaries and reachable callers: access control scoped to the caller,
+injection (SQL/command/path/SSRF, output encoding), authentication and sessions,
+secrets in source or logs, cryptography, error disclosure, dependency CVEs on
+the affected path (run the project's audit tool). Removed or loosened protection
+is a lead: read blame for deleted security code where history exists. Read
+[security/methodology.md](security/methodology.md) for baseline context, blast
+radius and history tracing; [security/adversarial.md](security/adversarial.md)
+when a boundary changes and a concrete attack sequence must be modelled;
+[security/patterns.md](security/patterns.md) for regression shapes; and [security/boundaryTraps.md](security/boundaryTraps.md) for recurring parser, encoding, Unicode, redaction, confinement, SSRF, mass-assignment, and exhaustion traps. When the
+change introduces or modifies API choice points, configuration defaults or
+cryptographic ergonomics, evaluate them with `mitosis:sharp-edges`. Review-only:
+no live exploitation, credential rotation or publication by implication. For an
+exposed secret, report location and affected use and recommend rotation.
+
+## 3. Briefs
+
+Each pass or sub-agent receives the captured target and only its own sources.
+Never include the author's or implementer's completion summary in an initial
+review brief; on re-review rounds (`Round >= 2`), include the controller's
+adjudicated `Rulings` (from the ticket record, backed by caller/test evidence)
+alongside the pinned target and original scope so stateless reviewers verify
+fixes against the original scope without re-flagging overruled hypotheses:
+
+- **Standards brief:** target, standards list, smell baseline with its
+  judgement-call qualification. Report each documented-standard violation with
+  file and rule, and each smell with the hunk quoted, hard violations separated
+  from judgement calls (prefix non-blocking polish or smell judgement calls with
+  `Nit:`).
+- **Spec brief:** target and the spec (or existing public contracts when no
+  external spec exists). Report requirements missing or partial, behaviour not
+  asked for, requirements that look implemented but wrong (quoting the spec
+  line), and demonstrable runtime correctness defects.
+- **Security brief:** target, trust boundaries, exclusions, baseline revision.
+  Report per finding: `file:line`, changed behaviour, attack scenario, impact,
+  evidence and confidence, remediation. Severity: **Critical** exploitable with
+  severe impact · **High** serious under specific conditions · **Medium** limited
+  impact or difficult exploitation · **Low** best-practice gap.
+
+## 4. Aggregate
+
+Present verified findings under `## Standards`, `## Spec` and `## Security`
+without merging or reranking across axes. Check each against the captured
+source, the cited rule, requirement or scenario; drop unsupported findings and
+label remaining uncertainty. Every reported finding is explicitly classified as
+one of:
+
+1. **Blocking** (`confirmed defect`, `spec/contract miss`, `documented-standard hard violation`, `newly introduced accidental complexity degrading code health`, or `Critical`/`High` security finding — plus `Medium` security findings when concrete exploitation is demonstrated on a changed boundary).
+2. **Suspected (`needs evidence`)**: a plausible defect or Medium/Low security gap whose trigger depends on unverified runtime state; state the exact one-line check or reproduction command needed for the controller to confirm or dismiss it before re-dispatching.
+3. **`Nit:` (`non-blocking judgement call`)**: minor polish, clarity suggestions, Low best-practice notes, or Fowler smell judgement calls that do not break a contract or documented standard.
+
+When invoked inside an automated `REVIEW_SCHEMA` improvement loop, map `Blocking`/gate-tampering -> `critical`, `Security High`/confirmed `Suspected` -> `major`, non-blocking test/edge gaps -> `minor`, and unconfirmed `Suspected`, `Nit:`, or `Security Low` -> `info` (see `mitosis:code-reviewer` and `mitosis:security-auditor`).
+
+End with each axis's finding count, worst issue and coverage gaps. A change set
+passes once it definitely improves overall system code health and satisfies the
+spec, with non-blocking `Nit:` judgement calls kept advisory. Recommend
+resolving supported Critical and High security findings before merge; merging
+remains separately authorized.
+
+With `report`, save the review as Markdown at a non-overwriting project path
+following [security/reporting.md](security/reporting.md); for read-only requests
+or unavailable storage, return it in chat and say nothing was saved.
+
+Fixing: when fixes are authorized, apply them, rerun affected checks and
+re-review the fixes against the original scope; for an autonomous multi-round
+review-and-fix loop over a branch before opening or updating a PR, use
+`/mitosis:code-improver --pr`. When reviewing an unfamiliar multi-hop codebase whose
+cross-function assumptions are not yet mapped, build a dossier first with
+`/mitosis:audit-map`; for multi-requirement alignment against an
+external specification, RFC, or whitepaper across whole modules, use
+`/mitosis:spec-audit`; and when an existing security patch needs
+differential baseline-versus-patched execution proof in isolated worktrees, use
+`/mitosis:patch-validation`. Failing behavior whose root cause is not yet
+explained goes to `mitosis:diagnosing-bugs`; deeper over-engineering and ceiling
+ledger audits go to `mitosis:mitosis-review`.

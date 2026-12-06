@@ -1,0 +1,66 @@
+# Component Licensing
+
+Licenses apply by component:
+
+- Matt Pocock-derived workflow skills: MIT, original notice in `licenses/matt.txt`.
+- Ponytail/Mitosis-derived mode skills and runtime: MIT, original notice in `licenses/ponytail.txt`.
+- Trail of Bits-derived audit-map, spec-audit, code-improver, patch-validation,
+  differential-review (`skills/code-review/security/`), property-based-testing,
+  sharp-edges, and associated agents/workflows: CC BY-SA 4.0, full terms in
+  `licenses/trailofbits.txt`. Mitosis adaptations retain the same license; per-file
+  attributions and modification summaries are recorded in `NOTICE`.
+- Google Engineering Practices-derived review, decomposition, and commit-description
+  references (`skills/code-review/references/`, `skills/chart/references/`,
+  `skills/git-master/references/`): CC BY 3.0, full terms in `licenses/eng-practices.txt`.
+- ui-design: unifies taste-skill (MIT, `licenses/taste-skill.txt`, Track A Brand
+  Conversion Stages and Track B Content Publishing Surfaces taste/craft references)
+  and ui-ux-pro-max (MIT, `licenses/ui-ux-pro-max.txt`, local 23-stack database,
+  search scripts, and Track C Operational Native Apps rules) with modified Track A
+  (Brand Conversion Stages) and Track B (Content Publishing Surfaces) spatial,
+  typographic, and visual-critique guidance distilled from google-gemini/demolab
+  (`skills/gemini-frontend-design` v1.0.0, Apache-2.0, full terms in
+  `licenses/demolab.txt`).
+- research and researcher agent: sub-question fan-out sizing, lookup-step
+  budgets, primary-page snippet verification, and straggler containment
+  distilled from google-gemini/demolab (`skills/deep-research` v1.0.0,
+  Apache-2.0, full terms in `licenses/demolab.txt`).
+- skill-craft scripts and rubrics (distilled from daymade-skill): MIT,
+  notice in `licenses/daymade-skill.txt`.
+- Yeachan-Heo/oh-my-claudecode-derived hierarchical AGENTS.md maintenance
+  (`skills/agents-md`) and project session manager (`skills/session-manager`):
+  MIT, notice in `licenses/oh-my-claudecode.txt`.
+- affaan-m/ECC-derived hook, worktree, bundle, and contract enrichments: MIT,
+  notice in `licenses/ecc.txt`.
+- backnotprop/pstack-derived statechart compiler, verification-harness
+  workflows, and benchmark, review, debugging, and triage enrichments: MIT
+  inbound (`licenses/pstack.txt`); standalone pstack-derived files (`skills/statechart`,
+  `skills/verify-harness`) and MIT-component enrichments remain MIT, while
+  snippets adapted into CC BY-SA 4.0 Trail of Bits files (`skills/property-testing/SKILL.md`,
+  `skills/code-review/security/methodology.md`) are distributed outbound as part
+  of those combined files under CC BY-SA 4.0 (`licenses/trailofbits.txt`).
+
+Original integration code, clean-room rewritten skills/agents, and documentation
+use the MIT License below. Imported components retain their respective licenses;
+see `NOTICE` for per-file attributions, upstream revisions, and adaptation notes.
+
+MIT License
+
+Copyright (c) 2026 l1n80x
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

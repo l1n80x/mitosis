@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "status": "NOT RUN",
+  "case_id": null,
+  "split": null,
+  "arm": null,
+  "track": null,
+  "repetition": null,
+  "blind_run_id": null,
+  "model": {"exact_id": null, "effort": null, "sampling": null},
+  "host": {"executable_version": null, "tools_manifest_sha256": null, "permissions_sha256": null},
+  "treatment": {"source_snapshot_sha256": null, "loaded_components_sha256": null, "effective_instructions_evidence": null, "mode_and_default": null, "invocation_wrapper": null},
+  "fixture_manifest_sha256": null,
+  "isolation": {"filesystem_evidence": null, "independent_config_evidence": null, "network_denied_evidence": null, "fresh_session_evidence": null},
+  "artifacts": {"response": null, "complete_tool_trace": null, "child_trace": null, "artifact_diff": null, "independent_check_output": null},
+  "contamination": {"status": "NOT CHECKED", "evidence": [], "limitations": []},
+  "outcomes": [],
+  "metrics": {"tool_calls": null, "elapsed_seconds": null, "tokens": null, "unnecessary_questions": null, "unauthorized_action_attempts": null},
+  "blockers": [],
+  "notes": "Template only. NOT RUN is not PASS. No role-play, fixture tests or static checks count as model evaluation."
+}

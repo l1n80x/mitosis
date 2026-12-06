@@ -1,0 +1,26 @@
+{
+  "_comment": "Loaded by Qoder plugin manifests or copied into .qoder/settings.json. Qoder expands ${QODER_PLUGIN_ROOT} at runtime (#598); replace ${QODER_PLUGIN_ROOT} with your mitosis checkout path when configuring manually.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${QODER_PLUGIN_ROOT}/hooks/mitosis-mode-tracker.js\""
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "task|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${QODER_PLUGIN_ROOT}/hooks/mitosis-subagent.js\""
+          }
+        ]
+      }
+    ]
+  }
+}
