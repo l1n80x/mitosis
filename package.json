@@ -2,7 +2,7 @@
   "name": "mitosis-workflow",
   "version": "5.1.0",
   "private": true,
-  "description": "Self-maintained Claude Code engineering workflow",
+  "description": "Engineering skills, isolated specialist subagents, and deterministic verification workflows for Claude Code and DeepSeek Harness",
   "author": "l1n80x",
   "repository": {
     "type": "git",

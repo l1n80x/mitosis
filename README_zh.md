@@ -1,8 +1,8 @@
-# Mitosis
+# <img src="assets/icon.svg" width="32" height="32" align="top" alt="Mitosis 图标" /> Mitosis
 
 [English](README.md) · 简体中文
 
-面向 Claude Code 的软件工程插件，内置 33 项技能与 12 个专职子代理，并配有 4 条确定性动态工作流。项目在洁净室自研组件之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），统一收敛在 `mitosis:` 命名空间下。
+面向 **Claude Code** 与 **DeepSeek Harness（`dsh`）** 的软件工程工作流套件，内置 33 项工程技能、12 个读写权限隔离的专职子代理，以及 4 条确定性核验工作流。项目在洁净室自研工具之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），收敛为一套统一的协作命名空间。
 
 ## 设计动机
 
@@ -32,15 +32,15 @@ claude plugin marketplace add /absolute/path/to/mitosis
 claude plugin install mitosis@mitosis --scope user
 ```
 
-### DeepSeek Harness（`dsh`）部署适配
+### DeepSeek Harness（`dsh`）安装
 
-若需将原生 `@local/dsh-mitosis` Cordis 套件部署到本机 DeepSeek Harness（`dsh`）profile——包含增量 `mitosis-skills` 技能提供器（零 `$DSH_HOME/skills` 软链污染地挂载全部 33 项技能）、进程内 `ctx.tools.guard` 命令守卫、原生 `/mitosis` 斜杠调档命令、生命周期与编辑后检查钩子（`MITOSIS_HOST=dsh`）、12 个工具级读写隔离的专业子代理预设（`mitosis-architect` 至 `mitosis-task-validator`），以及直通专家预设的 `mitosis_workflow` PTC 确定性工作流工具：
+可将原生 `@local/dsh-mitosis` 套件一键部署并注册到本机 DeepSeek Harness profile：
 
 ```sh
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-更新 Mitosis 仓库后重跑 `npm run deploy:dsh` 即可刷新子代理预设与编译后的 PTC 工作流（技能目录通过独立 `@deepseek-ai/dsh-skill-filesystem` 实例直读当前仓库，并自动清理旧版遗留软链）。可通过 `node scripts/deployDsh.js --help` 查看 `--dsh-home`、`--bundle-dir`、`--profile` 或离线 `--copy-skills` 等参数。
+在 **插件** 页启用后，DSH 会话即可通过 `/<技能名>` 直接调用全部 33 项技能（直读当前仓库，不写入 `~/.dsh/skills` 软链），并获得 `/mitosis [lite|full|ultra|off]` 强度切换命令、进程内危险命令守卫、12 个读写权限隔离的专职子代理预设，以及驱动多阶段核验循环的 `mitosis_workflow` 工具。拉取仓库更新后重跑 `npm run deploy:dsh` 即可同步子代理预设与工作流；更多参数见 `node scripts/deployDsh.js --help`。
 
 ### 宿主规则边界
 
@@ -49,6 +49,9 @@ Mitosis 将宿主的全局行为准则与插件能力分层维护。安装插件
 ## 常用示例
 
 ```text
+# 将一句话粗略诉求深化为锚定真实代码入口与验收红线的工程指令或自治 /goal
+/mitosis:prompt-brief 将会话令牌迁移为滑动窗口刷新，同时保持存量客户端不断连
+
 # 动工前针对模糊需求分轮澄清隐含前提与边界条件
 /mitosis:grilling 为网关增加按租户隔离的限流策略
 
@@ -74,12 +77,12 @@ stop mitosis                                 # 关闭当前强度档位
 
 ### 需求建模
 
-- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**、**[`grilling`](skills/grilling/SKILL.md)** 与 **[`domain-modeling`](skills/domain-modeling/SKILL.md)**：结合信息溯源（Context Provenance：代码库入口、黄金标准参照物与承重墙不变量）及 Altitude / Depth / Range 三维野心框架升级提示词与 `/goal` 自治目标（`prompt-brief`），配合多轮歧义质询（`grilling`）及限界上下文统一术语表（`GLOSSARY.md` + ADR）。
+- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**、**[`grilling`](skills/grilling/SKILL.md)** 与 **[`domain-modeling`](skills/domain-modeling/SKILL.md)**：将模糊任务诉求或 `/goal` 目标升级为锚定真实源码入口、现有标杆实现与明确验收标准的执行简报（`prompt-brief`），配合多轮歧义质询（`grilling`）及限界上下文统一术语表（`GLOSSARY.md` + ADR）。
 - **[`tdd`](skills/tdd/SKILL.md)**：遵循红绿重构循环；当两个候选方案仅靠纸面推演难以取舍时，先构建可运行的最小白模在同一组场景下对比实测。
 
 ### 形式化核验
 
-- **[`case-check`](skills/case-check/SKILL.md)**：基于 Parnas 表格法对多变量决策表与状态事件矩阵做完备性及互斥性编译检查，内置零依赖 Python 区间求解器并支持接入 `z3`。
+- **[`case-check`](skills/case-check/SKILL.md)**：对多变量决策表、条件分支链与状态事件矩阵做完备性及互斥性检查，内置零依赖 Python 区间求解器（非线性约束可接入 `z3`）。
 - **[`statechart`](skills/statechart/SKILL.md)** 与 **[`verify-harness`](skills/verify-harness/SKILL.md)**：将 TLA+ `TLC` 模型检测状态空间及 Lean 4 策略证明树编译为带健全性校验的 Mermaid 图谱与审计报告，并生成或维护项目本地的 `verify-*` 核验工具。
 
 ### 跨会话工单

@@ -1,8 +1,8 @@
-# Mitosis
+# <img src="assets/icon.svg" width="32" height="32" align="top" alt="Mitosis icon" /> Mitosis
 
 English · [简体中文](README_zh.md)
 
-Mitosis is a Claude Code plugin containing 33 engineering skills, 12 specialist subagents, and 4 deterministic workflows. It combines clean-room skills with adapted work from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) into a single coherent namespace.
+Mitosis is a software engineering workflow suite for **Claude Code** and **DeepSeek Harness (`dsh`)**, bringing together 33 engineering skills, 12 tool-isolated specialist subagents, and 4 deterministic verification workflows. It unifies clean-room tooling with adapted methodologies from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) under one coherent namespace.
 
 ## Why Mitosis?
 
@@ -32,15 +32,15 @@ claude plugin marketplace add /absolute/path/to/mitosis
 claude plugin install mitosis@mitosis --scope user
 ```
 
-### DeepSeek Harness (`dsh`) Deployment
+### DeepSeek Harness (`dsh`)
 
-To deploy the native `@local/dsh-mitosis` Cordis bundle into a local DeepSeek Harness (`dsh`) profile — mounting an additive `mitosis-skills` provider for all 33 skills (zero `$DSH_HOME/skills` symlinks), an in-process `ctx.tools.guard` command guard, a native `/mitosis` slash command, lifecycle hooks (`MITOSIS_HOST=dsh`), 12 tool-isolated specialist subagent presets (`mitosis-architect` through `mitosis-task-validator`), and the `mitosis_workflow` PTC engine tool routing specialist roles directly to their isolated presets:
+Deploy the native `@local/dsh-mitosis` bundle into a local DeepSeek Harness profile:
 
 ```sh
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-Re-run `npm run deploy:dsh` after updating your Mitosis checkout to refresh agent presets and compiled PTC workflows (skills load live from your checkout via `@deepseek-ai/dsh-skill-filesystem`). Run `node scripts/deployDsh.js --help` for `--dsh-home`, `--bundle-dir`, `--profile`, or offline `--copy-skills` flags.
+Once enabled in **Plugins**, DSH sessions gain all 33 skills via `/<skill-name>` (mounted live from your checkout without touching `~/.dsh/skills`), the `/mitosis [lite|full|ultra|off]` intensity command, an in-process destructive-command guard, 12 read/write-isolated specialist subagent presets, and the `mitosis_workflow` tool for multi-phase verification loops. Re-run `npm run deploy:dsh` after pulling repository updates to refresh presets and workflows; see `node scripts/deployDsh.js --help` for custom `--profile`, `--dsh-home`, or offline `--copy-skills` options.
 
 ### Host Rules (`CLAUDE.md`)
 
@@ -49,6 +49,9 @@ Mitosis keeps global behavioral preferences separate from plugin capabilities. I
 ## Quick Examples
 
 ```text
+# Upgrade a rough request into a repository-grounded execution brief or autonomous /goal
+/mitosis:prompt-brief Migrate session tokens to sliding-window refresh without breaking active clients
+
 # Surface hidden requirements and edge cases before writing code
 /mitosis:grilling Add per-tenant rate limits to the API gateway
 
@@ -74,12 +77,12 @@ stop mitosis                                 # clear active intensity mode
 
 ### Specification
 
-- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**, **[`grilling`](skills/grilling/SKILL.md)**, & **[`domain-modeling`](skills/domain-modeling/SKILL.md)**: Single-shot prompt & `/goal` upgrading combining Context Provenance (where truth & gold-standard exemplars live) with Altitude, Depth, and Range (`prompt-brief`), multi-round ambiguity interviews (`grilling`), and ubiquitous-language glossaries (`GLOSSARY.md`) with ADRs (`domain-modeling`).
+- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**, **[`grilling`](skills/grilling/SKILL.md)**, & **[`domain-modeling`](skills/domain-modeling/SKILL.md)**: Turns rough prompts or `/goal` briefs into repository-grounded instructions anchored to real entry points, reference implementations, and explicit verification targets (`prompt-brief`); runs multi-round ambiguity interviews (`grilling`); and maintains ubiquitous-language glossaries (`GLOSSARY.md`) with ADRs (`domain-modeling`).
 - **[`tdd`](skills/tdd/SKILL.md)**: Red-green-refactor workflow with runnable white-model comparisons when competing designs cannot be settled reliably on paper.
 
 ### Verification
 
-- **[`case-check`](skills/case-check/SKILL.md)**: Parnas-style decision-table, guard-chain, and state-event completeness verification backed by a Python interval compiler and optional `z3` solver.
+- **[`case-check`](skills/case-check/SKILL.md)**: Decision-table, guard-chain, and state-event completeness verification backed by a zero-dependency Python interval solver (with optional `z3` support for nonlinear constraints).
 - **[`statechart`](skills/statechart/SKILL.md)** & **[`verify-harness`](skills/verify-harness/SKILL.md)**: Zero-npm-dependency TLA+ `TLC` state-space checker and Lean 4 tactic proof-tree auditor producing Mermaid diagrams and soundness reports, alongside project-local `verify-*` harnesses.
 
 ### Multi-Session Execution

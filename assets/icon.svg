@@ -1,0 +1,23 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g mask="url(#mitosis-root-cutout)">
+    <path d="M13 10.5C9.41 10.5 6.5 13.86 6.5 18C6.5 22.14 9.41 25.5 13 25.5C15.42 25.5 17.08 23.72 18 22.1C18.92 23.72 20.58 25.5 23 25.5C26.59 25.5 29.5 22.14 29.5 18C29.5 13.86 26.59 10.5 23 10.5C20.58 10.5 18.92 12.28 18 13.9C17.08 12.28 15.42 10.5 13 10.5Z" fill="url(#mitosis-lobe-left)" fill-opacity="0.88" />
+    <path d="M18 13.9C18.92 12.28 20.58 10.5 23 10.5C26.59 10.5 29.5 13.86 29.5 18C29.5 22.14 26.59 25.5 23 25.5C20.58 25.5 18.92 23.72 18 22.1C17.36 20.96 17.05 19.54 17.05 18C17.05 16.46 17.36 15.04 18 13.9Z" fill="url(#mitosis-lobe-right)" fill-opacity="0.92" />
+  </g>
+  <circle cx="12.6" cy="18" r="1.45" fill="#67C7FE" />
+  <circle cx="23.4" cy="18" r="1.45" fill="#41E1AC" />
+  <defs>
+    <mask id="mitosis-root-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <rect width="36" height="36" fill="#FFFFFF" />
+      <circle cx="12.6" cy="18" r="3.1" fill="#000000" />
+      <circle cx="23.4" cy="18" r="3.1" fill="#000000" />
+    </mask>
+    <linearGradient id="mitosis-lobe-left" x1="7" y1="11" x2="19" y2="25" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7AC2FF" />
+      <stop offset="1" stop-color="#4561EE" />
+    </linearGradient>
+    <linearGradient id="mitosis-lobe-right" x1="17" y1="11" x2="29" y2="25" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6AECB6" />
+      <stop offset="1" stop-color="#2FA7B8" />
+    </linearGradient>
+  </defs>
+</svg>

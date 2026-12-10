@@ -1,8 +1,10 @@
 {
   "name": "mitosis",
   "version": "5.1.0",
-  "description": "An integrated engineering workflow: design interviews, competing runnable models, grounded abstraction, deterministic multi-phase workflows, multi-axis review, implementation, research, and verification.",
-  "author": { "name": "l1n80x" },
+  "description": "33 engineering skills, 12 tool-isolated specialist subagents, and 4 deterministic workflows for prompt/goal synthesis, ambiguity interviews, TDD, formal verification (TLA+ & Lean 4), multi-axis code review, and bounded fix loops.",
+  "author": {
+    "name": "l1n80x"
+  },
   "repository": "https://github.com/l1n80x/mitosis",
   "homepage": "https://github.com/l1n80x/mitosis",
   "skills": "./skills/",

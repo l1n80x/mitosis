@@ -1,12 +1,16 @@
 {
   "name": "mitosis",
-  "metadata": { "description": "The self-maintained Mitosis workflow for Claude Code." },
-  "owner": { "name": "l1n80x" },
+  "metadata": {
+    "description": "Engineering skills, isolated specialist subagents, and deterministic verification workflows for Claude Code and DeepSeek Harness."
+  },
+  "owner": {
+    "name": "l1n80x"
+  },
   "plugins": [
     {
       "name": "mitosis",
       "source": "./",
-      "description": "The Mitosis engineering workflow for Claude Code.",
+      "description": "33 engineering skills, 12 isolated specialist subagents, and 4 deterministic workflows — zero mandatory ceremony on small edits, disk-backed tickets and formal/worktree verification on high-stakes work.",
       "version": "5.1.0"
     }
   ]

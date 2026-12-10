@@ -268,6 +268,31 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(patchText, /@local\/dsh-mitosis\/workflow-tool/);
   assert.doesNotMatch(patchText, /workflow-ptc[\s\S]{0,80}disabled: true/, 'workflow-ptc must be enabled in preset-ptc');
 
+  // Verify DSH display metadata contract: 36x36 transparent icons, subpath icons/locales, and 640x300 text-free detail preview
+  const pkgManifest = JSON.parse(fs.readFileSync(path.join(bundleDir, 'package.json'), 'utf8'));
+  assert.equal(pkgManifest.exports['./icon'], './icon.svg');
+  assert.equal(pkgManifest.exports['./hooks/icon'], './hooks-icon.svg');
+  assert.equal(pkgManifest.exports['./hooks/locale/*.json'], './hooks-locale/*.json');
+  assert.equal(pkgManifest.exports['./workflow-tool/icon'], './workflow-icon.svg');
+  assert.equal(pkgManifest.exports['./workflow-tool/locale/*.json'], './workflow-locale/*.json');
+
+  for (const iconFile of ['icon.svg', 'hooks-icon.svg', 'workflow-icon.svg']) {
+    const svg = fs.readFileSync(path.join(bundleDir, iconFile), 'utf8');
+    assert.match(svg, /viewBox="0 0 36 36"/, `${iconFile} must use 36x36 DSH icon canvas`);
+    assert.doesNotMatch(svg, /<text|<style|<script|foreignObject/i, `${iconFile} must be self-contained geometry`);
+  }
+  const previewSvg = fs.readFileSync(path.join(bundleDir, 'docs', 'preview.svg'), 'utf8');
+  assert.match(previewSvg, /viewBox="0 0 640 300"/);
+  assert.doesNotMatch(previewSvg, /<text|<style|<script|foreignObject/i);
+  const enMeta = JSON.parse(fs.readFileSync(path.join(bundleDir, 'locale', 'en.json'), 'utf8')).meta;
+  const zhMeta = JSON.parse(fs.readFileSync(path.join(bundleDir, 'locale', 'zh.json'), 'utf8')).meta;
+  assert.equal(enMeta.detail, 'docs/DETAIL.md');
+  assert.equal(zhMeta.detail, 'docs/DETAIL.zh.md');
+  assert.equal(fs.existsSync(path.join(bundleDir, enMeta.detail)), true);
+  assert.equal(fs.existsSync(path.join(bundleDir, zhMeta.detail)), true);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(bundleDir, 'hooks-locale', 'zh.json'), 'utf8')).meta.title);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(bundleDir, 'workflow-locale', 'zh.json'), 'utf8')).meta.title);
+
   // Bundle runtime dsh-hooks.json omits PreToolUse (handled in-process by ctx.tools.guard)
   const runtimeHooks = JSON.parse(fs.readFileSync(path.join(bundleDir, 'dsh-hooks.json'), 'utf8'));
   assert.equal(runtimeHooks.hooks.PreToolUse, undefined);

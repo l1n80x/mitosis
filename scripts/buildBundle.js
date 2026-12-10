@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 
 // An explicit allowlist keeps reference repositories and personal state out.
-const CONTENTS = ['.claude-plugin', 'skills', 'agents', 'workflows', 'hooks', 'scripts', 'tests', 'licenses', 'README.md', 'README_zh.md', 'LICENSE', 'NOTICE', 'package.json'];
+const CONTENTS = ['.claude-plugin', 'assets', 'skills', 'agents', 'workflows', 'hooks', 'scripts', 'tests', 'licenses', 'README.md', 'README_zh.md', 'LICENSE', 'NOTICE', 'package.json'];
 
 const EXCLUDED_REL_PATHS = new Set([
   'skills/ui-design/scripts/tests',
