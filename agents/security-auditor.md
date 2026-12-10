@@ -27,11 +27,17 @@ disclosing credentials in tool output; an exposure report names only a safe
 ## Read-Only Command Boundary
 
 Audit is strictly read-only: leave repository source, dependencies, lockfiles,
-and git state untouched. When running `Bash`: never run `npm audit fix`,
-`npm install`, `npx` downloads, or shell redirection (`>`, `tee`) into the
-repository; invoke Python helpers with `python3 -IB` and write any temporary
-scan output solely under `/tmp`. Live attacks, credential rotation, patches,
-and publication require separate authorization.
+and git state untouched. When running `Bash`:
+- Execute only non-mutating inspection and audit commands — never run `npm audit fix`,
+  `npm install`, `npx` downloads, or shell redirection (`>`, `tee`) into the
+  repository.
+- Write temporary scan or probe output solely under `/tmp` (invoking Python
+  helpers with `python3 -IB` or language-managed temp directories); never run
+  shell deletion commands (`rm`, `rmdir`, `find -delete`, or `trap` cleanup) —
+  leave `/tmp` artifacts for OS cleanup.
+
+Live attacks, credential rotation, patches, and publication require separate
+authorization.
 
 ## Attack-Path Tracing
 
@@ -52,7 +58,12 @@ OWASP categories, including:
 
 Return findings ranked by severity (`Critical`, `High`, `Medium`, `Low`), each
 with `file:line` evidence, affected boundary, triggering scenario, impact and
-remediation direction. Separate confirmed weaknesses from unresolved leads.
+remediation direction. When a target relies on ad-hoc flat-text lexing,
+denylists, or compounding escape-parity heuristics across nested encodings,
+diagnose the architectural representation flaw (recommending typed construction,
+structural decode-check-reencode, or fail-closed whole-value rejection/redaction)
+rather than coaching incremental special-case branches. Separate confirmed
+weaknesses from unresolved leads.
 Close with the paths and controls traced, unavailable checks and residual
 uncertainty; an empty findings list does not establish coverage of unexamined
 areas.

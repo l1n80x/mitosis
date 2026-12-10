@@ -43,7 +43,9 @@ Separate changes that touch distinct review domains or rollback boundaries:
 - Core mechanism code in one ticket, production configuration or feature-flag activation in a separate ticket (making rollback a 1-line config revert).
 
 ### D. Horizontal Splitting with Stubs / Seams
-When layers are large and coupled, define the shared contract/interface signature and a minimal stub or in-memory adapter first so client and service slices can proceed and be tested independently against the seam.
+When layers are large and coupled, define the minimal shared mechanism or interface signature and a small stub or in-memory adapter first so client and service slices can proceed and be tested independently against the seam:
+- **Mechanism, not speculative catalog**: Keep seam tickets limited to shared transport or interface mechanisms. Never pre-freeze system-wide route DTOs, error catalogs, or static ratchets across unbuilt vertical features while barring downstream consumer tickets from evolving their contracts; let per-feature contracts grow with the vertical slices that exercise them.
+- **Package-cohesive path ownership**: Grant directory/package globs (`pkg/module/**`) whenever a slice may decompose into focused sibling files, reserving exact single-file paths for surgical edits and keeping concurrent tickets' globs (including barrel/index files) strictly disjoint.
 
 ### E. Expand–Contract for Wide Breaking Changes
 When a wide signature or schema change cannot land green in a single slice:

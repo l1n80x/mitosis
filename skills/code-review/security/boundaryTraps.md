@@ -76,9 +76,14 @@ encodings:
   3-byte offsets), URL percent-encoding, JSON `\uXXXX` escapes, or case
   transforms evade literal substring scrubbers.
 
-**Principle:** Scrub **before** truncation using sliding overlap windows wider
-than the maximum secret length, and cover encoded or case-folded forms (or
-prevent untrusted code from transforming vaulted values).
+**Principle:** Prefer typed secret/taint exclusion at construction time so
+vaulted values never enter general diagnostic strings. When scrubbing serialized
+or streaming payloads, scrub **before** truncation using sliding overlap windows
+wider than the maximum secret length, and never hand-roll multi-layer
+escape-parity or mixed-grammar lexers over undecoded flat byte streams: peel
+nested structured encodings (`JSON`, quoted literals, URLs) with standard
+parsers to a bounded depth, scrub the decoded leaf once, re-serialize cleanly,
+and fail closed (redact the whole value) on malformed or unclosed syntax.
 
 ## 5. Diagnostic Error Disclosure
 

@@ -107,10 +107,12 @@ exposed secret, report location and affected use and recommend rotation.
 
 Each pass or sub-agent receives the captured target and only its own sources.
 Never include the author's or implementer's completion summary in an initial
-review brief; on re-review rounds (`Round >= 2`), include the controller's
-adjudicated `Rulings` (from the ticket record, backed by caller/test evidence)
-alongside the pinned target and original scope so stateless reviewers verify
-fixes against the original scope without re-flagging overruled hypotheses:
+review brief; on re-review rounds (`Round >= 2`), include the round number, a 1-line summary
+of prior-round blocking findings, and the controller's adjudicated `Rulings`
+(from the ticket record, backed by caller/test evidence) alongside the pinned
+target and original scope so stateless reviewers spot recurring module-level
+counterexamples ([references/reviewStandard.md](references/reviewStandard.md))
+without re-flagging overruled hypotheses:
 
 - **Standards brief:** target, standards list, smell baseline with its
   judgement-call qualification. Report each documented-standard violation with
@@ -131,8 +133,10 @@ fixes against the original scope without re-flagging overruled hypotheses:
 
 Present verified findings under `## Standards`, `## Spec` and `## Security`
 without merging or reranking across axes. Check each against the captured
-source, the cited rule, requirement or scenario; drop unsupported findings and
-label remaining uncertainty. Every reported finding is explicitly classified as
+source, the cited rule, requirement or scenario; drop unsupported findings,
+label remaining uncertainty, and when `Spec` and `Security` demand incompatible
+behavior on the same input boundary, flag the zero-sum contract conflict
+explicitly as a **Blocking** boundary/representation issue. Every reported finding is explicitly classified as
 one of:
 
 1. **Blocking** (`confirmed defect`, `spec/contract miss`, `documented-standard hard violation`, `newly introduced accidental complexity degrading code health`, or `Critical`/`High` security finding — plus `Medium` security findings when concrete exploitation is demonstrated on a changed boundary).

@@ -16,13 +16,18 @@ Apply the [TDD method](../skills/tdd/SKILL.md) (resolving `../skills/...` via
 `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}`
 when `cwd` is an external project): choose a behavior from the acceptance
 criteria, observe the failing test, implement, improve the design with tests
-running. Stay inside the files the brief assigns; if the change genuinely needs
-a file you do not own, stop and report the need rather than editing it. Reuse
-the codebase's existing patterns and building blocks before inventing.
+running. Stay inside the owned files or directory globs (`<dir>/**`) the brief assigns:
+when the brief grants a directory glob, split cohesive sibling files inside that
+directory rather than code-golfing logic or compressing tables into an outgrown
+file; when the brief grants only exact file paths and a clean design requires a
+new sibling or unassigned file, stop and report the needed ownership ruling in
+`Open` rather than editing outside scope. Reuse the codebase's existing patterns
+and building blocks before inventing.
 
 Challenge the design at the intensity level the brief names: at `lite`, point
 out a simpler alternative and build what the ticket asks; at `full`, reshape an
-abstraction that accumulates special cases; at `ultra`, test whether a
+abstraction that accumulates special cases rather than stacking multi-round
+branch patches onto a representation fighting its inputs; at `ultra`, test whether a
 different boundary removes a layer before adding it. A design change that
 alters a decision recorded on the map is a **ruling**, not a silent edit: make
 the smallest choice that keeps the ticket deliverable and record it.

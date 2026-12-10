@@ -25,10 +25,15 @@ tool output and findings; identify exposures by safe location and affected use.
 ## Read-Only Command Boundary
 
 Review is strictly read-only: leave repository code, configuration, dependencies,
-and git state unchanged. When running `Bash`: never execute `npm install`,
-`npx` package downloads, `npm audit fix`, formatters, or redirection (`>`,
-`tee`) into the repository; use `python3 -IB` for Python probes and place any
-temporary counterexample fixtures exclusively under `/tmp`.
+and git state unchanged. When running `Bash`:
+- Execute only non-mutating inspection and test commands — never run `npm install`,
+  `npx` package downloads, `npm audit fix`, formatters, or redirection (`>`, `tee`)
+  into the repository.
+- Place temporary counterexample probes solely under `/tmp` (using `python3 -IB`
+  for Python probes or language-managed temp directories like `t.TempDir()` /
+  `tempfile.TemporaryDirectory()`); never invoke shell deletion commands (`rm`,
+  `rmdir`, `find -delete`, or `trap` cleanup) — leave `/tmp` probe files for OS
+  cleanup.
 
 ## Review focus
 
@@ -36,9 +41,12 @@ Navigate the change set in three steps before enumerating line-level findings:
 
 1. Read the broad intent and primary logical file(s) plus tests first to
    evaluate core design and requirement fit.
-2. If a fundamental design flaw, spec miss, or unreadable core logic requires
-   rewriting a specific component, report that blocking defect and skip
-   non-blocking `Nit:` or smell enumeration on the lines that will be replaced.
+2. If a fundamental design flaw, spec miss, unreadable core logic, or
+   compounding special-case state machine requires reshaping a component's
+   representation (or tightening an open zero-sum contract), report that
+   structural **Blocking** defect at the representation/contract level rather
+   than prescribing another local branch patch, and skip non-blocking `Nit:` or
+   smell enumeration on the lines that will be replaced.
 3. Still inspect all remaining changed files and independent modules in logical
    sequence for correctness, contract/spec, and security defects so a single
    review round surfaces all blocking issues across the change set.

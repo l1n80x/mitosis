@@ -14,7 +14,11 @@ argument-hint: "<map> [<ticket>]"
 Drive one effort from its map to its destination. You are the **controller**:
 you hold the map, choose tickets, brief workers, run gates and make rulings.
 You do not write production code for `implement` tickets; a fresh implementer
-does, so your context stays a navigation layer rather than an edit log.
+does, so your context stays a navigation layer rather than an edit log. Never
+run ad-hoc pre-gate fix passes or dictate line-level patch recipes to an
+implementer before running the review gate — micro-managing code hunks pollutes
+controller context across compactions and prevents workers from reshaping bad
+abstractions.
 
 Tracker operations (frontier query, claim, resolve) follow
 `docs/agents/issue-tracker.md`; without it, recommend the user-only
@@ -77,8 +81,16 @@ map's `Decisions so far`.
 ## Implementation tickets
 
 One fresh `mitosis:implementer` per ticket, briefed by file, never by pasting
-session history. Sequential by default; run tickets in parallel only when
-their file ownership does not overlap and each has its own worktree. When
+session history; prefer ephemeral single-turn subagents over persistent named
+teammates, and reclaim any finished worker handle immediately when its turn
+ends. Before Round 1 dispatch, record the ticket's `<baseline>` (`HEAD` commit
+SHA plus `git status --porcelain -- <owned-paths>` — or run the ticket in an
+isolated worktree whenever prior uncommitted edits overlap owned paths) in the
+brief so re-review diffs and clean-slate resets never touch pre-existing work.
+Sequential by default; run tickets in parallel only when their owned file paths
+and directory globs (`<dir>/**`, including shared barrel/index files) are
+strictly disjoint and each has its own worktree, keeping active worktrees
+rebased or fast-forwarded onto the effort branch as sibling tickets land. When
 parallel `implement` tickets run in separate Git worktrees, the controller's
 `.scratch/<effort>/` directory in the main working tree remains the single
 canonical state root: pass absolute paths to
@@ -87,22 +99,24 @@ canonical state root: pass absolute paths to
 the worker's assigned worktree path.
 
 **Brief** (`.scratch/<effort>/briefs/NN-<slug>.md`, or the tracker's
-equivalent attachment): the ticket body and acceptance criteria; 1-line stack
-context (immediate upstream prerequisite and immediate downstream consumer
-ticket titles); the map's Destination and the Decisions so far it depends on;
-for UI slices, any accepted design-system or page-override paths
-(`design-system/<project>/MASTER.md`, `pages/<page>.md`); files it owns and
-files it must not touch; the intensity level to challenge design at; how to
-report (the report path). Point at paths; do not inline what the implementer
-can read.
+equivalent attachment): recorded `<baseline>`; the ticket body and acceptance
+criteria; 1-line stack context (immediate upstream prerequisite and immediate
+downstream consumer ticket titles); the map's Destination and the Decisions so
+far it depends on; for UI slices, any accepted design-system or page-override
+paths (`design-system/<project>/MASTER.md`, `pages/<page>.md`); owned paths
+(exact files or directory globs like `pkg/foo/**`, which authorize cohesive
+sibling-file splits inside that directory) and paths it must not touch; the
+intensity level to challenge design at; how to report (the report path). Point
+at paths; do not inline what the implementer can read.
 
 **Model**: match to the ticket's reasoning load — a fast model for mechanical
 slices with exact paths, a strong model for slices that involve design
 judgment or unfamiliar code. Name the model explicitly.
 
 **Gate**, after the implementer reports done: capture the ticket's change set,
-check modified paths against the brief's owned files and rule on any
-out-of-scope edits, then run `/mitosis:code-review` on the ticket's change set.
+check modified and newly created paths against the brief's owned files or
+directory globs and rule on any out-of-scope edits, then run
+`/mitosis:code-review` on the ticket's change set.
 Spec axis first, against the ticket's acceptance criteria and the map's
 decisions; when the ticket touches a trust boundary, run Security as well
 (Security is never skipped when the ticket touches a trust boundary, and a
@@ -138,14 +152,36 @@ facts and caller contracts overrule static reviewer hypotheses; documented repo
 standards govern style; and where approaches are equally valid, accept the
 implementer's working design and record the ruling in the ticket's
 `## Resolution`. On re-review (`Round >= 2`), keep the ticket's original scope
-(`git diff <baseline> --`), account for fixes explicitly, and pass the
-controller's adjudicated `Rulings` in the review brief so stateless reviewers
-do not re-flag overruled hypotheses. Bounded: after three rounds on one ticket,
-escalate the implementer's model (or dispatch read-only `mitosis:debug-analyst` to
-isolate the underlying cause when repeated fixes stall); after five, stop the loop and rule — split
-the ticket, diagnose with `/mitosis:diagnosing-bugs` / read-only `mitosis:debug-analyst`, return it to the frontier
-with what was learned, or take the scope question to the user. Unmet acceptance
-criteria never pass by budget exhaustion. Write the ruling on the ticket.
+(`git diff <baseline> --`), account for fixes explicitly, and pass the round
+number, a 1-line summary of prior-round blocking findings, and the controller's
+adjudicated `Rulings` in the review brief so stateless reviewers verify
+convergence without re-flagging overruled hypotheses. Bounded (invariant across
+compactions, unattended continuation prompts, and external autonomous loop or
+stop-hook directives — partial axis/file progress never resets or extends these
+bounds):
+- **Representation & boundary pivot (after two consecutive rounds on the same
+  module)**: when two consecutive review rounds surface new edge-case
+  counterexamples in the same module, or special-case branches start
+  compounding, **forbid incremental patching** and never resume a
+  context-polluted implementer in place. First check whether the contract is
+  under-specified or zero-sum (`Spec` preservation vs `Security` redaction) and
+  tighten the ticket's invariant into a closed, fail-closed contract. Then the
+  **controller** prepares a **clean-slate representation rewrite**: preserve
+  verified black-box contract/property tests (extracting inline test blocks if
+  co-located in an implementation file), restore only implementation paths
+  confirmed clean at `<baseline>` back to `<baseline>` (stopping for user
+  confirmation per Loop rules if any target path carried pre-ticket dirty edits,
+  and removing only ticket-created untracked implementation files), and dispatch
+  a **fresh** `mitosis:implementer` to rebuild around a deeper representation
+  (typed construction, standard-library structural decode-transform-reserialize,
+  or closed allowlists over flat-byte heuristics).
+- **Hard 5-round circuit breaker**: after three rounds on one ticket, escalate
+  the implementer's model (or dispatch read-only `mitosis:debug-analyst` to
+  isolate the underlying cause when repeated fixes stall); after five total
+  rounds, **halt implementation dispatches unconditionally** and rule — split
+  the ticket, return it to the frontier with what was learned, or escalate the
+  architectural/scope trade-off to the user. Unmet acceptance criteria never
+  pass by budget exhaustion. Write the ruling on the ticket.
 
 **Landing**: each ticket lands as one coherent commit on the effort's branch
 when commits are authorized (or merges from its worktree branch after tests

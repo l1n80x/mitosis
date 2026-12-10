@@ -94,7 +94,12 @@ tickets. Prefactoring comes first only when it makes the change easier or
 safer. Any `implement` ticket introducing a new API, module or seam must
 include its tests and at least one concrete caller or usage test in the same
 ticket, except for an explicit `expand` ticket in a charted `expand–contract`
-sequence. Pair positive AFK acceptance criteria with negative anti-Goodhart
+sequence. Foundation or seam tickets ship only minimal core mechanisms (never speculative
+system-wide catalogs ahead of unbuilt vertical slices — see
+[references/changeSplitting.md](references/changeSplitting.md)); place trust
+and redaction contracts at typed construction seams rather than outer flat-string
+parsers, and declare owned boundaries as cohesive package or directory globs
+(`pkg/foo/**`) when a subsystem spans or may split across sibling files. Pair positive AFK acceptance criteria with negative anti-Goodhart
 boundaries: existing tests, assertions, contracts, and linter/typechecker/test
 configs must not be deleted, skipped, or weakened to make the slice pass. A wide
 mechanical change that cannot land green as one slice uses
@@ -142,6 +147,7 @@ Local file (`tickets/NN-<slug>.md`):
 **Type:** implement | research | prototype | grilling | task
 **Status:** open
 **Blocked by:** NN <title>, NN <title> — or "None"
+**Owned paths:** `path/to/file` or `pkg/module/**`   (implementation tickets)
 
 ## Question — or — ## What to build
 
@@ -162,5 +168,6 @@ feature/PRD issue rather than the `wayfinder:map` issue itself, include a
 tickets to the `wayfinder:map` issue via native sub-issues or `Part of #<map>`
 per `issue-tracker.md`); type as a `wayfinder:<type>` label, blocking as the tracker's native
 dependency where available (omitting the `Blocked by:` body section when native
-blocking edges are set), otherwise a `Blocked by:` line at the top.
+blocking edges are set), otherwise a `Blocked by:` line at the top, and
+`**Owned paths:**` kept in the issue body header on `implement` issues.
 `## Resolution` is added on close, never in the body up front.
