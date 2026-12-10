@@ -12,7 +12,8 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "check": "node scripts/checkBundle.js && python3 -IB skills/ui-design/scripts/validate_data.py && python3 -B -m unittest discover -s skills/ui-design/scripts/tests -q && python3 -B -m unittest discover -s evals/promptQuality -p fixtureTests.py -q && python3 -IB -m unittest discover -s skills/code-improver/scripts/tests -q && python3 -IB -m unittest discover -s skills/patch-validation/scripts/tests -q && python3 -IB -m unittest discover -s skills/skill-craft/scripts/tests -q && python3 -IB -m unittest discover -s skills/case-check/scripts/tests -q && node --disable-warning=ExperimentalWarning --test skills/statechart/scripts/test/chart.test.ts skills/statechart/scripts/test/lean-cli.test.ts skills/statechart/scripts/test/lean-deps.test.ts skills/statechart/scripts/test/lean-steps.test.ts skills/statechart/scripts/test/lean-view.test.ts skills/statechart/scripts/test/messages.test.ts skills/statechart/scripts/test/pipeline.test.ts",
-    "bundle": "node scripts/buildBundle.js"
+    "bundle": "node scripts/buildBundle.js",
+    "deploy:dsh": "node scripts/deployDsh.js"
   },
   "engines": {
     "node": "^22.18.0 || >=23.6.0"

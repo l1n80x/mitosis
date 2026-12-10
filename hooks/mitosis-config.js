@@ -166,6 +166,10 @@ function getQoderDir() {
   return process.env.QODER_CONFIG_DIR || path.join(os.homedir(), '.qoder');
 }
 
+function getDshDir() {
+  return process.env.DSH_CONFIG_DIR || process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+}
+
 function getDefaultMode() {
   // 1. Environment variable (highest priority)
   const envMode = process.env.MITOSIS_DEFAULT_MODE ?? process.env.PONYTAIL_DEFAULT_MODE;
@@ -251,6 +255,7 @@ module.exports = {
   getLegacyConfigPath,
   getClaudeDir,
   getQoderDir,
+  getDshDir,
   getHideStatus,
   getQuietStartup,
   isShellSafe,

@@ -38,6 +38,7 @@ The state root depends on the host:
 | Codex | `PLUGIN_DATA` |
 | VS Code Copilot | `COPILOT_PLUGIN_DATA`, otherwise the Claude Code root |
 | Qoder | `QODER_CONFIG_DIR`, otherwise `~/.qoder` |
+| DeepSeek Harness (`dsh`) | `DSH_CONFIG_DIR`, otherwise `DSH_HOME` or `~/.dsh` |
 
 A host that supplies no session ID falls back to the shared
 `<state root>/.mitosis-active`; such hosts cannot isolate concurrent sessions. A
@@ -91,8 +92,11 @@ subagent starts and the statusline never copy, create or delete files.
 
 ## Host differences
 
-- Claude Code and Codex activate the default on `SessionStart` (startup and
-  clear) and preserve the stored selection on resume and compact.
+- Claude Code, Codex, and DeepSeek Harness (`dsh`) activate the default on
+  `SessionStart` (startup and clear) and preserve the stored selection on
+  resume and compact. On `dsh`, `hooks/dshHookRunner.js` sets `MITOSIS_HOST=dsh`
+  so hooks emit `hookSpecificOutput` JSON and suppress the Claude Code
+  `statusLine` prompt.
 - Qoder has no `SessionStart`; the first ordinary prompt initializes the
   session file from the default and every prompt re-injects the guidance.
   `help` and bare queries return before that initialization.

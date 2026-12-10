@@ -1974,6 +1974,13 @@ function validateHookManifests(rootDir, errors) {
     [/\$\{QODER_PLUGIN_ROOT\}\/([^\s"'`<>),;]+)/g, /MITOSIS_DIR\/([^\s"'`<>),;]+)/g],
     errors
   );
+  validateGroupedHookManifest(
+    rootDir,
+    'hooks/dsh-hooks.json',
+    QODER_ROOT_KEYS,
+    [/\$\{CLAUDE_PLUGIN_ROOT\}\/([^\s"'`<>),;]+)/g],
+    errors
+  );
 }
 
 // --- Main Bundle Check ---

@@ -32,6 +32,16 @@ claude plugin marketplace add /absolute/path/to/mitosis
 claude plugin install mitosis@mitosis --scope user
 ```
 
+### DeepSeek Harness (`dsh`) Deployment
+
+To deploy all 32 skills, 5 lifecycle hooks (`MITOSIS_HOST=dsh`), 12 tool-isolated specialist subagent presets (`mitosis-architect` through `mitosis-task-validator`), and 4 PTC-adapted deterministic workflows into a local DeepSeek Harness (`dsh`) profile:
+
+```sh
+npm run deploy:dsh -- --profile web --register --verify
+```
+
+Re-run `npm run deploy:dsh` after updating your Mitosis checkout to refresh agent presets and workflow adapters (skill directories are live-symlinked into `$DSH_HOME/skills`). Run `node scripts/deployDsh.js --help` for custom `--dsh-home`, `--bundle-dir`, or `--profile` flags.
+
 ### Host Rules (`CLAUDE.md`)
 
 Mitosis keeps global behavioral preferences separate from plugin capabilities. Installing the plugin does not modify your global `CLAUDE.md`; its `SessionStart` hook only tracks optional session intensity modes (`/mitosis:mitosis lite|full|ultra`) and performs a read-only scan for unfinished `.scratch/*/map.md` efforts in the current workspace.

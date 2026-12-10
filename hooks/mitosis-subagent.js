@@ -33,7 +33,10 @@ readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
       matches = true;
     }
   }
-  const mode = !matches ? 'off' : createModeStore(payload).readMode() || 'off';
+  const storePayload = payload.parent_session_id
+    ? { ...payload, session_id: payload.parent_session_id }
+    : payload;
+  const mode = !matches ? 'off' : createModeStore(storePayload).readMode() || 'off';
   try {
     writeHookOutput('SubagentStart', mode, getSessionInstructions(mode));
   } catch {

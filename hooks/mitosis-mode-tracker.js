@@ -3,7 +3,7 @@
 // Inspects user input for /mitosis commands and writes mode to flag file
 
 const { getDefaultMode, isDeactivationCommand, normalizeMode, writeDefaultMode } = require('./mitosis-config');
-const { createModeStore, isCodex, isQoder, writeHookOutput } = require('./mitosis-runtime');
+const { createModeStore, isCodex, isQoder, isDsh, writeHookOutput } = require('./mitosis-runtime');
 const { getMitosisInstructions } = require('./mitosis-instructions');
 const { readStdinRaw } = require('./hookInput');
 
@@ -66,7 +66,7 @@ function handleInput(raw) {
           writeHookOutput(
             'UserPromptSubmit',
             mode,
-            isCodex ? header + '\n\n' + getMitosisInstructions(mode) : header,
+            (isCodex || isDsh) ? header + '\n\n' + getMitosisInstructions(mode) : header,
           );
         }
       } else if (mode === 'off') {

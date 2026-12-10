@@ -32,6 +32,16 @@ claude plugin marketplace add /absolute/path/to/mitosis
 claude plugin install mitosis@mitosis --scope user
 ```
 
+### DeepSeek Harness（`dsh`）部署适配
+
+若需将 32 项技能、5 类生命周期钩子（`MITOSIS_HOST=dsh` 结构化协议适配）、12 个工具级读写隔离的专业子代理预设（`mitosis-architect` 至 `mitosis-task-validator`）以及 4 条适配 `dsh-workflow-ptc` 的确定性工作流一键部署到本机 DeepSeek Harness（`dsh`）profile：
+
+```sh
+npm run deploy:dsh -- --profile web --register --verify
+```
+
+更新 Mitosis 仓库后重跑 `npm run deploy:dsh` 即可刷新子代理预设与工作流产物（技能目录默认以符号链接挂载至 `$DSH_HOME/skills`）。可通过 `node scripts/deployDsh.js --help` 查看 `--dsh-home`、`--bundle-dir`、`--profile` 等自定义参数。
+
 ### 宿主规则边界
 
 Mitosis 将宿主的全局行为准则与插件能力分层维护。安装插件不会修改你的全局 `CLAUDE.md`；`SessionStart` 钩子仅负责记录可选的会话工程强度档位（`/mitosis:mitosis lite|full|ultra`），以及只读扫描当前工作区 `.scratch/*/map.md` 下尚未收尾的任务。

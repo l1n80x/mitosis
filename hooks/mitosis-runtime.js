@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { createHash } = require('crypto');
-const { getClaudeDir, getQoderDir, normalizeMode, writeAtomic } = require('./mitosis-config');
+const { getClaudeDir, getQoderDir, getDshDir, normalizeMode, writeAtomic } = require('./mitosis-config');
 const { readStdinRaw } = require('./hookInput');
 
 const STATE_FILE = '.mitosis-active';
@@ -23,6 +23,8 @@ const isCopilot = Boolean(process.env.COPILOT_PLUGIN_DATA) ||
   isVsCodeCopilotRoot(process.env.CLAUDE_PLUGIN_ROOT);
 const isCodex = !isCopilot && Boolean(process.env.PLUGIN_DATA);
 const isQoder = !isCopilot && !isCodex && Boolean(process.env.QODER_SESSION_ID);
+const isDsh = !isCopilot && !isCodex && !isQoder &&
+  String(process.env.MITOSIS_HOST || '').trim().toLowerCase() === 'dsh';
 
 let stateDir = getClaudeDir();
 if (isCodex) stateDir = process.env.PLUGIN_DATA;
@@ -30,6 +32,7 @@ if (isCodex) stateDir = process.env.PLUGIN_DATA;
 // getClaudeDir() rather than building a path from undefined.
 if (isCopilot) stateDir = process.env.COPILOT_PLUGIN_DATA || getClaudeDir();
 if (isQoder) stateDir = getQoderDir();
+if (isDsh) stateDir = getDshDir();
 
 // IDs are opaque host input, never path components. Qoder supplies its ID via
 // environment; older hosts without either ID retain the unscoped legacy store.
@@ -104,9 +107,10 @@ function writeHookOutput(event, mode, context = '') {
     writeOut(JSON.stringify(output));
     return;
   }
-  if (isQoder) {
-    // Qoder: hookSpecificOutput JSON, same shape as Codex minus systemMessage.
-    // UserPromptSubmit additionalContext is injected into the Agent's conversation.
+  if (isQoder || isDsh) {
+    // Qoder and DeepSeek Harness (dsh-hook-protocol): hookSpecificOutput JSON
+    // without systemMessage. Raw plain-text stdout is ignored by dsh-hook-protocol
+    // on exit 0; structured hookSpecificOutput injects additionalContext cleanly.
     const output = {};
     if (context) {
       output.hookSpecificOutput = {
@@ -146,5 +150,6 @@ module.exports = {
   isCodex,
   isCopilot,
   isQoder,
+  isDsh,
   writeHookOutput,
 };

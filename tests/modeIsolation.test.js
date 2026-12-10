@@ -9,13 +9,14 @@ const hooks = path.join(__dirname, '..', 'hooks');
 function fixture(t, host = 'claude') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis sessions '));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const state = path.join(dir, host === 'qoder' ? '.qoder' : 'state');
+  const state = path.join(dir, host === 'qoder' ? '.qoder' : host === 'dsh' ? '.dsh' : 'state');
   const env = {
     ...process.env, HOME: dir, USERPROFILE: dir, CLAUDE_CONFIG_DIR: state,
     XDG_CONFIG_HOME: path.join(dir, 'config'), APPDATA: path.join(dir, 'appdata'),
     MITOSIS_DEFAULT_MODE: '', PONYTAIL_DEFAULT_MODE: '', MITOSIS_SUBAGENT_MATCHER: '',
     PLUGIN_DATA: host === 'codex' ? state : '', COPILOT_PLUGIN_DATA: host === 'copilot' ? state : '',
     QODER_SESSION_ID: host === 'qoder' ? 'environment-session' : '', CLAUDE_PLUGIN_ROOT: '',
+    MITOSIS_HOST: host === 'dsh' ? 'dsh' : '', DSH_HOME: host === 'dsh' ? state : '', DSH_CONFIG_DIR: '',
   };
   function run(script, payload, extra = {}) {
     const result = spawnSync(process.execPath, [path.join(hooks, script)], {
@@ -96,7 +97,7 @@ test('bare queries inspect legacy state and defaults without migration', t => {
   assert.deepEqual(snapshot(f.dir), before, 'known new session must use default, not shared legacy selection');
 });
 
-for (const host of ['claude', 'codex', 'copilot', 'qoder']) {
+for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
   test(`${host}: off persists and shared defaults affect only new selections`, t => {
     const f = fixture(t, host);
     f.prompt('A', '/mitosis ultra');
