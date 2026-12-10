@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-面向 Claude Code 的软件工程插件，内置 32 项技能与 12 个专职子代理，并配有 4 条确定性动态工作流。项目在洁净室自研组件之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），统一收敛在 `mitosis:` 命名空间下。
+面向 Claude Code 的软件工程插件，内置 33 项技能与 12 个专职子代理，并配有 4 条确定性动态工作流。项目在洁净室自研组件之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），统一收敛在 `mitosis:` 命名空间下。
 
 ## 设计动机
 
@@ -34,13 +34,13 @@ claude plugin install mitosis@mitosis --scope user
 
 ### DeepSeek Harness（`dsh`）部署适配
 
-若需将 32 项技能、5 类生命周期钩子（`MITOSIS_HOST=dsh` 结构化协议适配）、12 个工具级读写隔离的专业子代理预设（`mitosis-architect` 至 `mitosis-task-validator`）以及 4 条适配 `dsh-workflow-ptc` 的确定性工作流一键部署到本机 DeepSeek Harness（`dsh`）profile：
+若需将原生 `@local/dsh-mitosis` Cordis 套件部署到本机 DeepSeek Harness（`dsh`）profile——包含增量 `mitosis-skills` 技能提供器（零 `$DSH_HOME/skills` 软链污染地挂载全部 33 项技能）、进程内 `ctx.tools.guard` 命令守卫、原生 `/mitosis` 斜杠调档命令、生命周期与编辑后检查钩子（`MITOSIS_HOST=dsh`）、12 个工具级读写隔离的专业子代理预设（`mitosis-architect` 至 `mitosis-task-validator`），以及直通专家预设的 `mitosis_workflow` PTC 确定性工作流工具：
 
 ```sh
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-更新 Mitosis 仓库后重跑 `npm run deploy:dsh` 即可刷新子代理预设与工作流产物（技能目录默认以符号链接挂载至 `$DSH_HOME/skills`）。可通过 `node scripts/deployDsh.js --help` 查看 `--dsh-home`、`--bundle-dir`、`--profile` 等自定义参数。
+更新 Mitosis 仓库后重跑 `npm run deploy:dsh` 即可刷新子代理预设与编译后的 PTC 工作流（技能目录通过独立 `@deepseek-ai/dsh-skill-filesystem` 实例直读当前仓库，并自动清理旧版遗留软链）。可通过 `node scripts/deployDsh.js --help` 查看 `--dsh-home`、`--bundle-dir`、`--profile` 或离线 `--copy-skills` 等参数。
 
 ### 宿主规则边界
 
@@ -74,7 +74,7 @@ stop mitosis                                 # 关闭当前强度档位
 
 ### 需求建模
 
-- **[`grilling`](skills/grilling/SKILL.md)** 与 **[`domain-modeling`](skills/domain-modeling/SKILL.md)**：在编码前围绕歧义点开展有据质询，配合限界上下文划分与统一术语表（`GLOSSARY.md`，含架构决策记录 ADR）收敛模型边界。
+- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**、**[`grilling`](skills/grilling/SKILL.md)** 与 **[`domain-modeling`](skills/domain-modeling/SKILL.md)**：结合信息溯源（Context Provenance：代码库入口、黄金标准参照物与承重墙不变量）及 Altitude / Depth / Range 三维野心框架升级提示词与 `/goal` 自治目标（`prompt-brief`），配合多轮歧义质询（`grilling`）及限界上下文统一术语表（`GLOSSARY.md` + ADR）。
 - **[`tdd`](skills/tdd/SKILL.md)**：遵循红绿重构循环；当两个候选方案仅靠纸面推演难以取舍时，先构建可运行的最小白模在同一组场景下对比实测。
 
 ### 形式化核验
@@ -108,7 +108,7 @@ stop mitosis                                 # 关闭当前强度档位
 
 | 分类 | 技能清单 |
 | --- | --- |
-| **任务编排** | [`grilling`](skills/grilling/SKILL.md) · [`chart`](skills/chart/SKILL.md) · [`work`](skills/work/SKILL.md) · [`ship`](skills/ship/SKILL.md) · [`triage`](skills/triage/SKILL.md) · [`tracker-setup`](skills/tracker-setup/SKILL.md) |
+| **任务编排** | [`prompt-brief`](skills/prompt-brief/SKILL.md) · [`grilling`](skills/grilling/SKILL.md) · [`chart`](skills/chart/SKILL.md) · [`work`](skills/work/SKILL.md) · [`ship`](skills/ship/SKILL.md) · [`triage`](skills/triage/SKILL.md) · [`tracker-setup`](skills/tracker-setup/SKILL.md) |
 | **领域架构** | [`domain-modeling`](skills/domain-modeling/SKILL.md) · [`codebase-design`](skills/codebase-design/SKILL.md) · [`deliberate`](skills/deliberate/SKILL.md) |
 | **测试核验** | [`tdd`](skills/tdd/SKILL.md) · [`case-check`](skills/case-check/SKILL.md) · [`diagnosing-bugs`](skills/diagnosing-bugs/SKILL.md) · [`property-testing`](skills/property-testing/SKILL.md) · [`verify-harness`](skills/verify-harness/SKILL.md) · [`statechart`](skills/statechart/SKILL.md) · [`audit-map`](skills/audit-map/SKILL.md) |
 | **代码审查** | [`code-review`](skills/code-review/SKILL.md) · [`spec-audit`](skills/spec-audit/SKILL.md) · [`patch-validation`](skills/patch-validation/SKILL.md) · [`sharp-edges`](skills/sharp-edges/SKILL.md) · [`mitosis-review`](skills/mitosis-review/SKILL.md) · [`code-improver`](skills/code-improver/SKILL.md) |
@@ -136,7 +136,7 @@ stop mitosis                                 # 关闭当前强度档位
 ## 适用边界
 
 - **如果你希望每次提问都被强制流程接管**：Mitosis 有意不对日常轻改动设卡。若你倾向于让代理在任何任务开始前都无例外地强制执行头脑风暴与书面规划，[Superpowers](https://github.com/obra/superpowers) 的全托管设计更契合这种工作方式。
-- **日常工作以单文件小脚本或零散小修补为主**：Claude Code 原生工具与内置审查已足够应对独立的小范围改动，不必额外引入 32 项技能的目录开销。
+- **日常工作以单文件小脚本或零散小修补为主**：Claude Code 原生工具与内置审查已足够应对独立的小范围改动，不必额外引入 33 项技能的目录开销。
 - **本地环境无法升级至 Node.js `22.18+`**：为了在不执行 `npm install` 的前提下直接运行钩子、打包器与确定性工作流校验器，仓库依赖新版 Node.js 内置能力。
 - **形式化验证模块带有按需安装的外部依赖**：核心技能仅需 Node.js 与 Python 3 标准库即可运行；仅在使用 `case-check` 的通用非线性约束求解时需安装 `z3`，运行 `statechart` 的 TLA+ 模型检测需 Java 11+，运行 Lean 证明审计需安装对应 Lean 4 工具链（`v4.34.1`）。
 

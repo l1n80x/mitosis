@@ -2,7 +2,7 @@
 
 English · [简体中文](README_zh.md)
 
-Mitosis is a Claude Code plugin containing 32 engineering skills, 12 specialist subagents, and 4 deterministic workflows. It combines clean-room skills with adapted work from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) into a single coherent namespace.
+Mitosis is a Claude Code plugin containing 33 engineering skills, 12 specialist subagents, and 4 deterministic workflows. It combines clean-room skills with adapted work from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) into a single coherent namespace.
 
 ## Why Mitosis?
 
@@ -34,13 +34,13 @@ claude plugin install mitosis@mitosis --scope user
 
 ### DeepSeek Harness (`dsh`) Deployment
 
-To deploy all 32 skills, 5 lifecycle hooks (`MITOSIS_HOST=dsh`), 12 tool-isolated specialist subagent presets (`mitosis-architect` through `mitosis-task-validator`), and 4 PTC-adapted deterministic workflows into a local DeepSeek Harness (`dsh`) profile:
+To deploy the native `@local/dsh-mitosis` Cordis bundle into a local DeepSeek Harness (`dsh`) profile — mounting an additive `mitosis-skills` provider for all 33 skills (zero `$DSH_HOME/skills` symlinks), an in-process `ctx.tools.guard` command guard, a native `/mitosis` slash command, lifecycle hooks (`MITOSIS_HOST=dsh`), 12 tool-isolated specialist subagent presets (`mitosis-architect` through `mitosis-task-validator`), and the `mitosis_workflow` PTC engine tool routing specialist roles directly to their isolated presets:
 
 ```sh
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-Re-run `npm run deploy:dsh` after updating your Mitosis checkout to refresh agent presets and workflow adapters (skill directories are live-symlinked into `$DSH_HOME/skills`). Run `node scripts/deployDsh.js --help` for custom `--dsh-home`, `--bundle-dir`, or `--profile` flags.
+Re-run `npm run deploy:dsh` after updating your Mitosis checkout to refresh agent presets and compiled PTC workflows (skills load live from your checkout via `@deepseek-ai/dsh-skill-filesystem`). Run `node scripts/deployDsh.js --help` for `--dsh-home`, `--bundle-dir`, `--profile`, or offline `--copy-skills` flags.
 
 ### Host Rules (`CLAUDE.md`)
 
@@ -74,7 +74,7 @@ stop mitosis                                 # clear active intensity mode
 
 ### Specification
 
-- **[`grilling`](skills/grilling/SKILL.md)** & **[`domain-modeling`](skills/domain-modeling/SKILL.md)**: Structured ambiguity interviews before implementation, paired with ubiquitous-language glossaries (`GLOSSARY.md`), bounded contexts, and ADRs.
+- **[`prompt-brief`](skills/prompt-brief/SKILL.md)**, **[`grilling`](skills/grilling/SKILL.md)**, & **[`domain-modeling`](skills/domain-modeling/SKILL.md)**: Single-shot prompt & `/goal` upgrading combining Context Provenance (where truth & gold-standard exemplars live) with Altitude, Depth, and Range (`prompt-brief`), multi-round ambiguity interviews (`grilling`), and ubiquitous-language glossaries (`GLOSSARY.md`) with ADRs (`domain-modeling`).
 - **[`tdd`](skills/tdd/SKILL.md)**: Red-green-refactor workflow with runnable white-model comparisons when competing designs cannot be settled reliably on paper.
 
 ### Verification
@@ -107,7 +107,7 @@ Skills are invoked as `/mitosis:<name>` (or matched automatically from their des
 
 | Category | Skills |
 | --- | --- |
-| **Planning** | [`grilling`](skills/grilling/SKILL.md) · [`chart`](skills/chart/SKILL.md) · [`work`](skills/work/SKILL.md) · [`ship`](skills/ship/SKILL.md) · [`triage`](skills/triage/SKILL.md) · [`tracker-setup`](skills/tracker-setup/SKILL.md) |
+| **Planning** | [`prompt-brief`](skills/prompt-brief/SKILL.md) · [`grilling`](skills/grilling/SKILL.md) · [`chart`](skills/chart/SKILL.md) · [`work`](skills/work/SKILL.md) · [`ship`](skills/ship/SKILL.md) · [`triage`](skills/triage/SKILL.md) · [`tracker-setup`](skills/tracker-setup/SKILL.md) |
 | **Architecture** | [`domain-modeling`](skills/domain-modeling/SKILL.md) · [`codebase-design`](skills/codebase-design/SKILL.md) · [`deliberate`](skills/deliberate/SKILL.md) |
 | **Verification** | [`tdd`](skills/tdd/SKILL.md) · [`case-check`](skills/case-check/SKILL.md) · [`diagnosing-bugs`](skills/diagnosing-bugs/SKILL.md) · [`property-testing`](skills/property-testing/SKILL.md) · [`verify-harness`](skills/verify-harness/SKILL.md) · [`statechart`](skills/statechart/SKILL.md) · [`audit-map`](skills/audit-map/SKILL.md) |
 | **Review** | [`code-review`](skills/code-review/SKILL.md) · [`spec-audit`](skills/spec-audit/SKILL.md) · [`patch-validation`](skills/patch-validation/SKILL.md) · [`sharp-edges`](skills/sharp-edges/SKILL.md) · [`mitosis-review`](skills/mitosis-review/SKILL.md) · [`code-improver`](skills/code-improver/SKILL.md) |
