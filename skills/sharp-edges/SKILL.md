@@ -1,6 +1,11 @@
 ---
 name: sharp-edges
-description: "Identifies error-prone APIs, unsafe config defaults, and footgun auth/crypto designs. Use when auditing config schemas, API ergonomics, or primitives for misuse resistance. NOT for general PR diff review (mitosis:code-review)."
+description: >-
+  Audits APIs, configuration schemas, CLI flags, and auth/crypto wrappers for
+  misuse-prone defaults and silent footguns. Use when designing or reviewing
+  public interfaces, config options, or security primitives so callers fail
+  closed instead of misconfiguring them. NOT for general PR bug review
+  (mitosis:code-review) or exploit patch runs (mitosis:patch-validation).
 argument-hint: "[<path | api | config>]"
 license: CC-BY-SA-4.0
 ---

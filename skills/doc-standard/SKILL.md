@@ -1,10 +1,11 @@
 ---
 name: doc-standard
 description: >-
-  Locates canonical topic docs and reconciles policy authority, runtime facts,
-  and links. Use when writing, editing, or resolving conflicts in project docs
-  and plans. NOT for AGENTS.md trees (mitosis:agents-md) or domain glossaries
-  (mitosis:domain-modeling).
+  Writes, updates, and reconciles project docs so design docs, runbooks, and
+  READMEs match actual code behavior and links. Use when docs contradict each
+  other, drift from runtime reality, or need a canonical home. NOT for
+  AGENTS.md instruction trees (mitosis:agents-md) or domain glossaries and
+  ADRs (mitosis:domain-modeling).
 user-invocable: false
 ---
 

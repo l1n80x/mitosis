@@ -1,6 +1,11 @@
 ---
 name: spec-audit
-description: "Aligns code against external specs, RFCs, or whitepapers with clause tracing and refutation. Use when checking multi-requirement documents against an implementation. NOT for single-diff PR review (mitosis:code-review Spec axis) or undocumented code (mitosis:audit-map)."
+description: >-
+  Verifies code clause-by-clause against an external specification, RFC,
+  protocol standard, or whitepaper with cited evidence. Use when auditing
+  compliance against a formal multi-requirement document to catch divergences
+  or missing behaviors. NOT for routine single-PR review (mitosis:code-review)
+  or reverse-engineering undocumented code (mitosis:audit-map).
 argument-hint: "<path> [--spec <doc>] [--limit <1..30>] [--out <dir>]"
 license: CC-BY-SA-4.0
 ---

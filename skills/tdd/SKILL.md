@@ -1,6 +1,11 @@
 ---
 name: tdd
-description: "Develops features and fixes test-first, comparing runnable white-models for unsettled designs. Use when implementing behavior via red-green-refactor or comparing candidate models/UI. NOT for unknown bug causes (mitosis:diagnosing-bugs) or generator fuzzing (mitosis:property-testing)."
+description: >-
+  Implements features and known fixes via red-green-refactor TDD, or compares
+  competing designs with runnable prototypes. Use when building behavior
+  test-first or settling an architectural/UI trade-off empirically with
+  side-by-side working code. NOT for diagnosing unknown bug causes
+  (mitosis:diagnosing-bugs) or generator fuzzing (mitosis:property-testing).
 argument-hint: "[<feature | bug | decision>]"
 ---
 

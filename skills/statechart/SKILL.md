@@ -1,10 +1,11 @@
 ---
 name: statechart
 description: >-
-  Checks TLA+ specs with TLC and audits Lean 4 proofs into Mermaid statecharts,
-  proof trees, and reports. Use when checking .tla models, inspecting Lean 4
-  proofs, or running /mitosis:statechart (TLA+ 模型检测 / Lean 证明状态图). NOT for
-  fuzzing (mitosis:property-testing) or RFC alignment (mitosis:spec-audit).
+  Model-checks TLA+ specs with TLC and audits Lean 4 proofs into Mermaid
+  statecharts, proof trees, and soundness reports. Use when verifying
+  concurrent protocols, distributed state machines (.tla), or formal Lean 4
+  theorems. NOT for tabular branch completeness (mitosis:case-check) or random
+  property fuzzing (mitosis:property-testing).
 argument-hint: "<SPEC.tla | FILE.lean THEOREM> [--config FILE] [--no-vacuous] [--view FILE] [--tactics] [--out DIR]"
 license: MIT
 ---

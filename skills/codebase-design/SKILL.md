@@ -1,6 +1,12 @@
 ---
 name: codebase-design
-description: "Designs deep module interfaces, test seams, and ranked codebase-deepening audits. Use when shaping module boundaries, locality, or testability. NOT for bloat/debt ledgers (mitosis:mitosis-review) or domain glossaries (mitosis:domain-modeling)."
+description: >-
+  Reshapes coupled code into deep modules with narrow interfaces, clean
+  dependency ownership, and testable seams. Use when untangling tightly
+  coupled packages, designing module boundaries, or improving testability
+  without brittle mocks. NOT for deleting dead bloat or tracking deferred debt
+  (mitosis:mitosis-review) or defining domain glossaries
+  (mitosis:domain-modeling).
 argument-hint: "[<path | module>] [audit | html-report]"
 ---
 

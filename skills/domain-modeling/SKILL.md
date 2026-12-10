@@ -1,9 +1,11 @@
 ---
 name: domain-modeling
 description: >-
-  Sharpens ubiquitous language, bounded contexts, and invariants via edge cases.
-  Use when settling domain terms or writing CONTEXT.md, GLOSSARY.md, and ADRs. NOT for
-  module/seam refactoring (mitosis:codebase-design) or open scope interviews
+  Defines crisp domain terminology, bounded contexts, invariants, and
+  Architecture Decision Records (GLOSSARY.md, ADRs). Use when terms are
+  overloaded across services, business invariants are implicit, or
+  architectural trade-offs need durable records. NOT for code-level module
+  refactoring (mitosis:codebase-design) or open requirement scoping
   (mitosis:grilling).
 argument-hint: "[<context | term | adr-topic>]"
 ---

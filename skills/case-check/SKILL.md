@@ -1,11 +1,11 @@
 ---
 name: case-check
 description: >-
-  Compiles decision tables, branch guards, and state-event matrices to catch
-  missing, conflicting, or shadowed cases. Use when designing specs, auditing
-  complex conditions, or preventing omitted edge cases (穷尽分支完备性校验 / 防漏判建模). NOT
-  for concurrency traces (mitosis:statechart) or fuzzing
-  (mitosis:property-testing).
+  Solves decision tables, multi-branch guards, and state-event matrices to
+  expose missing, conflicting, or shadowed cases. Use when designing complex
+  business rules, permission matrices, tier logic, or guard chains where edge
+  cases cannot slip through. NOT for concurrent state-space traces
+  (mitosis:statechart) or random input fuzzing (mitosis:property-testing).
 argument-hint: "<spec.json | -> [--backend auto|python|z3] [--format json|markdown]"
 license: MIT
 ---

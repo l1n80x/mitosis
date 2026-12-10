@@ -1,6 +1,11 @@
 ---
 name: session-manager
-description: Manages isolated psm.sh Git worktree plus tmux sessions per PR, issue, or feature. Use when launching, listing, or cleaning up ~/.psm parallel CLI sessions. NOT for reviewing PR diffs (mitosis:code-review) or standard git worktree/branch ops (mitosis:git-master).
+description: >-
+  Manages isolated parallel terminal workspaces (dedicated Git worktree + tmux
+  session) per PR, issue, or feature branch. Use when working on multiple
+  branches or agent sessions side-by-side without clobbering the main
+  checkout. NOT for standard Git branch/rebase history ops
+  (mitosis:git-master) or reviewing PR diffs (mitosis:code-review).
 argument-hint: "<review|fix|feature|list|attach|kill|cleanup|status> [args]"
 ---
 

@@ -1,10 +1,11 @@
 ---
 name: grilling
 description: >-
-  Sharpens ambiguous ideas, plans, or specs via an evidence-informed interview.
-  Use when interpretations change scope or behavior, or to stress-test a design
-  (需求质询). NOT for ticketing settled specs (recommend /mitosis:chart) or glossary
-  upkeep (mitosis:domain-modeling).
+  Stress-tests vague ideas, feature requests, or draft plans via a
+  codebase-grounded interview to surface hidden edge cases. Use when
+  requirements have multiple plausible interpretations or unexamined failure
+  modes before coding. NOT for rewriting a prompt in one shot
+  (mitosis:prompt-brief) or ticketing a settled spec (/mitosis:chart).
 argument-hint: "[<idea | spec | path>] [deep]"
 ---
 

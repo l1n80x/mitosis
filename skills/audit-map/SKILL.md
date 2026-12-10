@@ -1,6 +1,11 @@
 ---
 name: audit-map
-description: "Maps unfamiliar code into per-function invariants and a system dossier on disk. Use when starting security audits, threat models, or deep bug hunts. NOT for vulnerability verdicts or fixes (use mitosis:code-review or mitosis:security-auditor)."
+description: >-
+  Maps unfamiliar or complex modules into per-function invariants, call
+  assumptions, and an on-disk dossier. Use when onboarding to intricate code,
+  tracing cross-file dataflow, or building context before a security audit or
+  deep bug hunt. NOT for final bug or security verdicts (mitosis:code-review)
+  or updating AGENTS.md (mitosis:agents-md).
 argument-hint: "<path> [--focus <subpath>] [--limit <1..40>] [--out <dir>]"
 license: CC-BY-SA-4.0
 ---

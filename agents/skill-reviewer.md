@@ -79,9 +79,10 @@ Keep four evidence classes strictly separate and never conflate them:
 3. **Trigger description**:
    - `description` (`< 1024` chars, zero `<` or `>` characters; aim `<= 420` chars with
      self-contained first `~160` chars for truncated listings) uses third-person voice,
-     states *what* the skill delivers and *when* to invoke it in real user phrasing
-     (including bilingual triggers when applicable), and names explicit negative
-     boundaries (`NOT for...`).
+     states *what* the skill delivers and *when* to invoke it in real user intent/symptom
+     phrasing (in the skill's primary language without multi-language keyword padding
+     or internal implementation jargon), and names closed-loop negative boundaries
+     (`NOT for...` pointing only to real siblings).
    - The skill encodes domain facts, fragile procedures, tool/script contracts, or
      decision criteria the model lacks — not generic boilerplate or a central router
      duplicating sibling descriptions.

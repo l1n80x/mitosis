@@ -1,10 +1,11 @@
 ---
 name: mitosis
 description: >-
-  Controls the Mitosis intensity dial (lite, full, ultra, off), defaults, and
-  command help. Use when the user asks to check or switch Mitosis mode or view
-  Mitosis help. NOT for simplifying code or auditing over-engineering (use
-  mitosis:mitosis-review).
+  Switches or inspects the Mitosis session intensity mode (lite, full, ultra,
+  off), default settings, and command catalog. Use when checking active
+  Mitosis status, changing ceremony level, or asking what Mitosis commands
+  exist. NOT for auditing code bloat, over-engineering, or deferred technical
+  debt (mitosis:mitosis-review).
 argument-hint: "[help | lite | full | ultra | off | default <lite|full|ultra|off>]"
 disable-model-invocation: true
 license: MIT

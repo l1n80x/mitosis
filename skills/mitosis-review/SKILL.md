@@ -1,6 +1,12 @@
 ---
 name: mitosis-review
-description: "Audits diffs, paths, or repos read-only for over-engineering and scans mitosis: ceiling debt. Use when asked what to delete, whether code is bloated, or to list debt/upgrade triggers. NOT for in-place edits (/simplify), bug review (mitosis:code-review), or seam design (mitosis:codebase-design)."
+description: >-
+  Audits code read-only for over-engineering, speculative abstractions, dead
+  paths, and deferred technical-debt comments. Use when asking whether a
+  design is bloated, what code can be deleted or simplified, or which
+  temporary workarounds are overdue. NOT for defect/security PR review
+  (mitosis:code-review) or restructuring module seams
+  (mitosis:codebase-design).
 argument-hint: "[diff | repo | <path> | debt [repo|<path>]]"
 ---
 

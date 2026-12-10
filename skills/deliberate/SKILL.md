@@ -1,11 +1,12 @@
 ---
 name: deliberate
 description: >-
-  Orchestrates independent subagents with same-source audits, red-team
-  refutation, and clean-room delta verification. Use when high-stakes design,
-  review, or root-cause choices need multi-perspective challenge or blind
-  post-fix verification (多视角评审 / 盲审复核). NOT for 1-on-1 user interviews
-  (mitosis:grilling).
+  Runs adversarial multi-agent review, red-team refutation, and clean-room
+  verification across independent subagents. Use when a high-stakes
+  architectural choice, subtle root cause, or critical fix needs blind
+  challenge rather than single-pass agreement. NOT for 1-on-1 requirement
+  interviews with the user (mitosis:grilling) or routine diff review
+  (mitosis:code-review).
 argument-hint: "<decision, design, review, or root-cause question>"
 disable-model-invocation: true
 ---

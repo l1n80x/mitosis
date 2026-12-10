@@ -1,6 +1,12 @@
 ---
 name: code-review
-description: "Reviews a pinned diff, snapshot, or path on Standards, Spec, and Security axes. Use when auditing PRs, branches, staged edits, or trust-boundary changes. NOT for bloat ledgers (mitosis:mitosis-review), full RFCs (mitosis:spec-audit), or auto-fix loops."
+description: >-
+  Audits a diff, PR, branch, or directory across Spec compliance, engineering
+  Standards, and Security trust boundaries. Use when reviewing staged or
+  committed changes, PRs, or risky auth, input, and concurrency edits before
+  merge. NOT for auto-fix loops (mitosis:code-improver),
+  over-engineering/dead-code audits (mitosis:mitosis-review), or full RFC
+  tracing (mitosis:spec-audit).
 argument-hint: "[<target>] [standards|spec|security ...] [report]"
 ---
 

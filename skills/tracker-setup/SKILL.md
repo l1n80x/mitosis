@@ -1,10 +1,11 @@
 ---
 name: tracker-setup
 description: >-
-  Configures project issue-tracker docs, triage labels, and
-  CONTEXT.md/GLOSSARY.md/ADR paths. Use when initializing or revising tracker conventions for
-  /mitosis:chart or /mitosis:triage. NOT for Mitosis mode/statusline config
-  (/mitosis:mitosis) or app dependency setup.
+  Configures repository issue-tracker docs, triage labels, and canonical paths
+  for CONTEXT.md, GLOSSARY.md, and ADRs. Use when initializing or updating
+  tracker and architecture-doc conventions before /mitosis:triage or
+  /mitosis:chart. NOT for switching Mitosis session intensity
+  (/mitosis:mitosis) or installing app dependencies.
 disable-model-invocation: true
 argument-hint: "[tracker | labels | domain]"
 ---

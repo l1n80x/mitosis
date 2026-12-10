@@ -1,10 +1,11 @@
 ---
 name: chart
 description: >-
-  Turns a settled spec or design into an effort map with dependency-ordered
-  tickets. Use when multi-session or multi-worker work needs ticketing (拆票建图).
-  NOT for open design interviews (use mitosis:grilling), single-session plans,
-  or data plots.
+  Breaks an approved spec into an on-disk effort map of dependency-ordered
+  tickets with file ownership and gates. Use when a multi-step feature or
+  migration spans multiple sessions or parallel subagents. NOT for clarifying
+  ambiguous requirements (mitosis:grilling), small single-session tasks
+  (mitosis:tdd), or plotting data.
 disable-model-invocation: true
 argument-hint: "[<spec path | issue | url>] [spec-only]"
 ---

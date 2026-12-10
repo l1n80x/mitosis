@@ -1,10 +1,11 @@
 ---
 name: triage
 description: >-
-  Triages tracker issues and external PRs: categorize, verify claims, grill
-  gaps, and write briefs. Use when a maintainer asks what needs attention or
-  wants incoming issues/PRs triaged. NOT for charting settled specs
-  (/mitosis:chart) or full diff review (mitosis:code-review).
+  Triages incoming issues and external PRs by verifying claims against code,
+  surfacing gaps, and drafting actionable briefs. Use when a maintainer wants
+  a backlog swept, bug reports checked against source, or contributor PRs
+  prioritized. NOT for splitting an approved spec into tickets
+  (/mitosis:chart) or line-by-line diff review (mitosis:code-review).
 argument-hint: "[<#number | url | attention>]"
 disable-model-invocation: true
 ---

@@ -1,6 +1,11 @@
 ---
 name: ui-design
-description: "Designs, builds, and reviews web, mobile, and desktop UI via a 23-stack UI/UX database. Use when creating or auditing landing pages, apps, dashboards, design systems, or UI charts. NOT for UI-less plotting scripts (use dataviz) or autonomous fix loops (mitosis:code-improver)."
+description: >-
+  Designs, builds, and critiques web, mobile, and desktop interfaces across
+  brand pages, editorial sites, and dense apps. Use when creating or reviewing
+  components, layouts, dashboards, design tokens, accessibility, or
+  interactive data views. NOT for headless offline plotting scripts without a
+  UI or automated review-fix loops (mitosis:code-improver).
 argument-hint: "[<page | component | path>]"
 ---
 

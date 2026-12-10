@@ -1,10 +1,11 @@
 ---
 name: skill-craft
 description: >-
-  Creates, distills, evaluates, reviews, searches, and governs agent skills
-  (supersedes skill-creator). Use when authoring SKILL.md, running evals/audits,
-  or distilling work (把这次 session 做成 skill / 沉淀对话 / 提炼喜好). NOT for fix
-  loops (mitosis:code-improver) or AGENTS.md (mitosis:agents-md).
+  Authors, distills, benchmarks, audits, and governs agent skills (SKILL.md
+  bundles, trigger tuning, and surface visibility). Use when creating or
+  editing a skill, evaluating skill quality, fixing skill discovery, or
+  turning a solved workflow into a reusable skill. NOT for directory AGENTS.md
+  files (mitosis:agents-md) or auto-fix loops (mitosis:code-improver).
 argument-hint: "[<skill-path | query | mode>]"
 ---
 
@@ -121,10 +122,11 @@ the skill bundle so updates never wipe user state.
 
 Write `description` in third person under `1024` characters (aim for `200–420` chars).
 Make the first `~160` characters self-contained (`<what it does>. Use when <primary
-trigger>`) because compact host catalogs truncate long listings. Include 2–4 natural
-user phrasings (English and Chinese where relevant) plus explicit negative boundaries
-(`NOT for <sibling case> (use <sibling>)`). Put operational rules in the body, not the
-description.
+trigger>`) because compact host catalogs truncate long listings. Focus on concrete user intent and symptoms rather than internal script names or
+methodology jargon — never pad multi-language keyword glosses into an English
+description (models route cross-lingually by intent). End with closed-loop negative
+boundaries (`NOT for <sibling case> (<real sibling>)`) and keep operational rules in
+the body.
 
 ### 4. Invocation frontmatter
 

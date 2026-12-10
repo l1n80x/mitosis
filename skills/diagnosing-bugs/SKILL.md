@@ -1,6 +1,11 @@
 ---
 name: diagnosing-bugs
-description: "Diagnoses bugs, flaky tests, and regressions via hypotheses and reproducers. Use when behavior is broken, flaky, throwing, or slow with an unknown cause. NOT for implementing known fixes (mitosis:tdd) or post-fix patch runs (mitosis:patch-validation)."
+description: >-
+  Isolates the root cause of bugs, flaky tests, crashes, and regressions via
+  falsifiable hypotheses and minimal reproducers. Use when something fails,
+  hangs, or regresses for an unknown reason before attempting a fix. NOT for
+  implementing already-understood changes (mitosis:tdd) or validating finished
+  security patches (mitosis:patch-validation).
 argument-hint: "[<symptom | test | path>]"
 ---
 

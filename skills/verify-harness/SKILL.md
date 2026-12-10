@@ -1,10 +1,11 @@
 ---
 name: verify-harness
 description: >-
-  Generates and maintains project-local live-app (verify-* + feature maps) and
-  formal (TLA+, Lean 4, SMT) verification skills. Use when creating or auditing a
-  repo's verify-* or formal check skill (生成实机核验技能 / 维护特性地图与形式化验证). NOT for
-  generic skill authoring (mitosis:skill-craft) or PBT alone
+  Creates and maintains repo-local verification skills that drive the live
+  running app (verify-*) or formal proof checks. Use when setting up
+  repeatable end-to-end app verification, feature maps, or project
+  formal-check harnesses. NOT for general SKILL.md authoring
+  (mitosis:skill-craft) or unit-level property tests
   (mitosis:property-testing).
 argument-hint: "[live | formal] [create | maintain] [<target-area-or-skill>]"
 license: MIT

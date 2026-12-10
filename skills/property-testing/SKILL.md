@@ -1,6 +1,11 @@
 ---
 name: property-testing
-description: "Designs, writes, and reviews property-based and stateful invariant tests. Use when testing parsers, serializers, normalizers, validators, or invariants. NOT for ordinary example-based TDD slices or design white-models (use mitosis:tdd)."
+description: >-
+  Designs and writes property-based, round-trip, differential, and stateful
+  invariant tests over generated inputs. Use when testing parsers,
+  serializers, normalizers, state machines, or invariants where hand-picked
+  examples miss edge cases. NOT for standard example-based TDD or prototype
+  comparisons (mitosis:tdd) or static branch tables (mitosis:case-check).
 argument-hint: "[<path | function | invariant>]"
 license: CC-BY-SA-4.0
 ---

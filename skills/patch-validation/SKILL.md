@@ -1,6 +1,11 @@
 ---
 name: patch-validation
-description: "Validates security patches via differential base-vs-patched execution in Git worktrees. Use when a security fix or patch file exists and local execution is authorized. NOT for static diff review (mitosis:code-review) or pre-fix bug diagnosis (mitosis:diagnosing-bugs)."
+description: >-
+  Proves whether a security patch blocks an exploit and preserves behavior via
+  base-vs-patched runs in isolated worktrees. Use when a candidate security
+  fix or diff exists and local execution is permitted. NOT for static diff
+  review (mitosis:code-review) or diagnosing an unpatched bug
+  (mitosis:diagnosing-bugs).
 argument-hint: "<finding> --base <vulnerable-ref> [--patch <patched-ref> | --patch-file <path>]"
 license: CC-BY-SA-4.0
 ---

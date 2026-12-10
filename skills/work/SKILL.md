@@ -1,10 +1,11 @@
 ---
 name: work
 description: >-
-  Drives a charted effort map across its ticket frontier with fresh implementers
-  and review gates. Use when advancing or resuming an effort map created by
-  /mitosis:chart. NOT for unmapped single-session tasks (mitosis:tdd) or closing
-  an empty frontier (/mitosis:ship).
+  Executes ready tickets from a /mitosis:chart effort map wave-by-wave via
+  fresh implementer subagents and review gates. Use when advancing or resuming
+  a ticketed multi-session effort on disk. NOT for ad-hoc single-session
+  coding without an effort map (mitosis:tdd) or final branch closeout
+  (/mitosis:ship).
 disable-model-invocation: true
 argument-hint: "<map> [<ticket>]"
 ---

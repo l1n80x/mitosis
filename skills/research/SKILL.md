@@ -1,10 +1,11 @@
 ---
 name: research
 description: >-
-  Investigates external technical questions, broad surveys, and tool trade-offs
-  from primary sources. Use when a decision depends on current specs, docs, or
-  facts outside the codebase. NOT for local codebase mapping (mitosis:audit-map)
-  or session handoffs (mitosis:context-management).
+  Answers external technical questions, API contracts, version behaviors, and
+  tool trade-offs from primary sources and probes. Use when a decision depends
+  on upstream docs, RFCs, changelogs, or ecosystem facts outside the local
+  repo. NOT for mapping local repository code (mitosis:audit-map) or saving
+  session context (mitosis:context-management).
 argument-hint: "<research goal>"
 ---
 

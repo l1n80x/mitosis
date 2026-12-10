@@ -1,9 +1,10 @@
 ---
 name: teach
 description: >-
-  Runs a multi-session curriculum workspace of mission, HTML lessons, and
-  learning records. Use when the user wants structured, multi-session mastery of
-  a topic over time. NOT for quick in-chat explanations or repository onboarding
+  Builds and tracks a multi-session interactive learning curriculum with
+  lessons, exercises, and mastery records on disk. Use when the user wants
+  progressive, structured mastery of a technical subject across sessions. NOT
+  for quick one-turn explanations in chat or mapping an unfamiliar repository
   (mitosis:audit-map).
 disable-model-invocation: true
 argument-hint: "[<topic | next | review>]"
