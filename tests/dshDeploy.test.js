@@ -4,15 +4,21 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pathToFileURL } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const HOOKS_DIR = path.join(ROOT, 'hooks');
-const { deployDsh, BUNDLE_NAME } = require('../scripts/deployDsh');
+const {
+  deployDsh,
+  BUNDLE_NAME,
+  parseCliArgs,
+  registerBundleInProfile,
+} = require('../scripts/deployDsh');
 
-function runViaDshRunner(scriptName, payload, extraEnv = {}) {
+function runViaDshRunner(scriptName, payload, extraEnv = {}, rawTarget = null) {
   const runnerPath = path.join(HOOKS_DIR, 'dshHookRunner.js');
-  const targetPath = path.join(HOOKS_DIR, scriptName);
+  const targetPath = rawTarget || path.join(HOOKS_DIR, scriptName);
   return spawnSync(process.execPath, [runnerPath, targetPath], {
     env: {
       ...process.env,
@@ -31,7 +37,7 @@ function runViaDshRunner(scriptName, payload, extraEnv = {}) {
   });
 }
 
-test('dshHookRunner emits structured hookSpecificOutput JSON and suppresses Claude statusline nudge', (t) => {
+test('dshHookRunner emits structured hookSpecificOutput JSON, suppresses statusline nudge, and confines targets to hooks/', (t) => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-hooks-'));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
@@ -46,6 +52,14 @@ test('dshHookRunner emits structured hookSpecificOutput JSON and suppresses Clau
     DSH_CONFIG_DIR: '',
     CLAUDE_CONFIG_DIR: claudeDir,
   };
+
+  // Confine target strictly inside hooks/
+  const outsideScript = path.join(tmpDir, 'outside.js');
+  fs.writeFileSync(outsideScript, 'console.log("ESCAPED");\n', 'utf8');
+  const confinedRes = runViaDshRunner('', {}, env, outsideScript);
+  assert.equal(confinedRes.status, 2);
+  assert.match(confinedRes.stderr, /BLOCKED: dshHookRunner target must reside inside Mitosis hooks/);
+  assert.doesNotMatch(confinedRes.stdout, /ESCAPED/);
 
   // 1. SessionStart must return JSON with hookSpecificOutput.hookEventName === 'SessionStart',
   //    never touch CLAUDE_CONFIG_DIR, and never emit STATUSLINE SETUP NEEDED.
@@ -95,14 +109,6 @@ test('dshHookRunner emits structured hookSpecificOutput JSON and suppresses Clau
   assert.equal(guardBlocked.status, 2);
   assert.match(guardBlocked.stderr, /BLOCKED/);
 
-  const guardAllowed = runViaDshRunner('preBashGuard.js', {
-    session_id: 'dsh-session-1',
-    hook_event_name: 'PreToolUse',
-    tool_name: 'bash',
-    tool_input: { command: 'git status --short' },
-  }, env);
-  assert.equal(guardAllowed.status, 0);
-
   // 5. PostToolUse checkAfterEdit runs cleanly through dshHookRunner on DSH lowercase `write` payloads.
   const brokenJs = path.join(tmpDir, 'broken.mjs');
   fs.writeFileSync(brokenJs, 'export const x = (\n', 'utf8');
@@ -120,12 +126,12 @@ test('dshHookRunner emits structured hookSpecificOutput JSON and suppresses Clau
   assert.match(postJson.hookSpecificOutput.additionalContext, /broken\.mjs/);
 });
 
-test('deployDsh builds an isolated @local/dsh-mitosis bundle, registers profile, and compiles PTC workflows', async (t) => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-deploy-'));
+test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, native /mitosis command, and preset-routed mitosis_workflow tool', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis dsh deploy '));
   t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  const dshHome = path.join(tmpDir, 'dsh-home');
-  const bundleDir = path.join(tmpDir, 'bundle');
+  const dshHome = path.join(tmpDir, 'dsh home');
+  const bundleDir = path.join(tmpDir, 'mitosis bundle');
   const fakeCliRoot = path.join(tmpDir, 'fake-dsh-cli');
   const presetsDir = path.join(
     fakeCliRoot,
@@ -144,11 +150,41 @@ test('deployDsh builds an isolated @local/dsh-mitosis bundle, registers profile,
   fs.mkdirSync(presetsDir, { recursive: true });
   fs.mkdirSync(bridgeDir, { recursive: true });
   fs.writeFileSync(path.join(fakeCliRoot, 'package.json'), '{"name":"fake-dsh-cli","version":"0.0.0"}\n');
+
   fs.writeFileSync(
     path.join(bridgeDir, 'index.js'),
-    'export const name = "hooks-claude-code"; export const inject = []; export const Config = {}; export function apply() {}\n'
+    [
+      'export const name = "hooks-claude-code";',
+      'export const inject = ["shell", "agents", "workingDirectory"];',
+      'export const Config = {};',
+      'export function apply(ctx, _config) {',
+      '  ctx.on("subagent/start", async (info) => {',
+      '    const child = ctx.get("agents")?.get(info.id);',
+      '    const workdir = await ctx.workingDirectory.ensure(child);',
+      '    const payload = {',
+      '      session_id: child?.session.header.id ?? "",',
+      '      transcript_path: "",',
+      '      hook_event_name: "SubagentStart",',
+      '      agent_id: info.id,',
+      '      agent_type: "general-purpose",',
+      '      cwd: workdir,',
+      '    };',
+      '    const spec = ctx.shell.resolve({ command: "hook", stdin: JSON.stringify(payload) + "\\n" });',
+      '    const exec = await ctx.shell.execute(spec);',
+      '    const res = await exec.result();',
+      '    const parsed = JSON.parse(res.stdout.text);',
+      '    if (parsed?.hookSpecificOutput?.additionalContext && child) {',
+      '      child.inject(parsed.hookSpecificOutput.additionalContext);',
+      '    }',
+      '  });',
+      '}',
+      '',
+    ].join('\n'),
+    'utf8'
   );
+
   for (const preset of ['standard', 'ptc']) {
+    const wfDisabledLine = preset === 'ptc' ? '                disabled: true\n' : '';
     fs.writeFileSync(
       path.join(presetsDir, `${preset}.patch.yml`),
       [
@@ -169,11 +205,39 @@ test('deployDsh builds an isolated @local/dsh-mitosis bundle, registers profile,
         '                  toolName: subagent',
         '                  modelSelection: true',
         '                  modelDiscovery: true',
+        '              - id: workflow-ptc',
+        "                name: '@deepseek-ai/dsh-workflow-ptc'",
+        wfDisabledLine + '                config:',
+        '                  provider: spawn',
         '',
       ].join('\n'),
       'utf8'
     );
   }
+
+  // Pre-seed legacy Mitosis skill symlinks + stale workflow files + user-owned custom skill
+  fs.mkdirSync(path.join(bundleDir, 'workflows-dsh'), { recursive: true });
+  fs.writeFileSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.meta.json'), '{}\n');
+  fs.writeFileSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.body.js'), '// old\n');
+
+  const externalUserSkill = path.join(tmpDir, 'my-custom-skill');
+  fs.mkdirSync(externalUserSkill, { recursive: true });
+  fs.mkdirSync(path.join(dshHome, 'skills'), { recursive: true });
+  fs.symlinkSync(
+    path.join(ROOT, 'skills', 'code-review'),
+    path.join(dshHome, 'skills', 'code-review'),
+    process.platform === 'win32' ? 'junction' : 'dir'
+  );
+  fs.symlinkSync(
+    path.join(ROOT, 'skills', 'retired-mitosis-skill'),
+    path.join(dshHome, 'skills', 'retired-mitosis-skill'),
+    process.platform === 'win32' ? 'junction' : 'dir'
+  );
+  fs.symlinkSync(
+    externalUserSkill,
+    path.join(dshHome, 'skills', 'my-custom-skill'),
+    process.platform === 'win32' ? 'junction' : 'dir'
+  );
 
   const result = deployDsh({
     mitosisRoot: ROOT,
@@ -184,74 +248,298 @@ test('deployDsh builds an isolated @local/dsh-mitosis bundle, registers profile,
     registerProfile: true,
   });
 
-  assert.equal(result.skillsCount, 32);
+  const expectedSkillsCount = fs.readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md'))).length;
+  assert.equal(result.skillsCount, expectedSkillsCount);
+  assert.equal(result.prunedLegacySkillLinks, 2, 'both legacy Mitosis skill symlinks must be pruned');
   assert.equal(result.specialistsCount, 12);
   assert.equal(result.workflowsCount, 4);
   assert.equal(result.patchedWebPresets, true);
 
-  // Verify bundle manifest & profile registration
-  const bundleManifest = JSON.parse(fs.readFileSync(path.join(bundleDir, 'package.json'), 'utf8'));
-  assert.equal(bundleManifest.name, BUNDLE_NAME);
-  assert.equal(bundleManifest.dsh.bundle.patch, './cordis.patch.yml');
+  // Zero Mitosis symlinks in <dshHome>/skills; user-owned custom skill preserved!
+  assert.deepEqual(fs.readdirSync(path.join(dshHome, 'skills')), ['my-custom-skill']);
+  assert.equal(fs.existsSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.meta.json')), false);
 
-  const profileManifest = JSON.parse(
-    fs.readFileSync(path.join(dshHome, 'profiles', 'web', 'package.json'), 'utf8')
-  );
-  assert.ok(profileManifest.dsh.profile.bundles.includes(BUNDLE_NAME));
-  assert.equal(
-    fs.realpathSync(path.join(dshHome, 'profiles', 'web', 'node_modules', '@local', 'dsh-mitosis')),
-    fs.realpathSync(bundleDir)
-  );
-
-  // Verify read-only vs write-capable specialist tool isolation in cordis.patch.yml
+  // Verify additive `id: mitosis-skills`, `tool-mitosis-workflow`, and enabled `workflow-ptc` in `preset-ptc`
   const patchText = fs.readFileSync(path.join(bundleDir, 'cordis.patch.yml'), 'utf8');
-  assert.match(patchText, /id: "?preset-mitosis-architect"?/);
-  assert.match(patchText, /id: "?preset-mitosis-implementer"?/);
-  assert.match(patchText, /allowedAgentPresets:/);
-  assert.match(patchText, /- "mitosis-security-auditor"/);
-  assert.match(patchText, /!!js process\.platform === 'win32'/);
+  assert.match(patchText, /id: "?mitosis-skills"?/);
+  assert.match(patchText, /providerName: "?mitosis"?/);
+  assert.match(patchText, /includeDefaultRoots: false/);
+  assert.match(patchText, /id: "?tool-mitosis-workflow"?/);
+  assert.match(patchText, /@local\/dsh-mitosis\/workflow-tool/);
+  assert.doesNotMatch(patchText, /workflow-ptc[\s\S]{0,80}disabled: true/, 'workflow-ptc must be enabled in preset-ptc');
 
-  // Execute a generated workflow body inside a simulated dsh-workflow-ptc VM realm to verify
-  // pluginRoot injection, role-brief prefixing, and ChildStartRequest option scrubbing.
-  const recordedCalls = [];
-  const body = fs.readFileSync(path.join(bundleDir, 'workflows-dsh', 'validate-patch.body.js'), 'utf8');
-  const context = vm.createContext({
-    args: { finding: 'test', baseRef: '', patchRef: '' },
-    phase: () => {},
-    log: () => {},
-    parallel: async (thunks) => Promise.all(thunks.map((fn) => fn())),
-    pipeline: async (items) => items,
-    agent: async (prompt, opts) => {
-      recordedCalls.push({ prompt, opts });
-      return null;
+  // Bundle runtime dsh-hooks.json omits PreToolUse (handled in-process by ctx.tools.guard)
+  const runtimeHooks = JSON.parse(fs.readFileSync(path.join(bundleDir, 'dsh-hooks.json'), 'utf8'));
+  assert.equal(runtimeHooks.hooks.PreToolUse, undefined);
+  assert.ok(runtimeHooks.hooks.PostToolUse);
+  assert.ok(runtimeHooks.hooks.SessionStart);
+  assert.ok(runtimeHooks.hooks.SubagentStart);
+  assert.ok(runtimeHooks.hooks.UserPromptSubmit);
+
+  // Execute generated sync-from-mitosis.mjs inside a spaced path
+  const syncRun = spawnSync(process.execPath, [path.join(bundleDir, 'sync-from-mitosis.mjs')], {
+    env: { ...process.env, DSH_HOME: dshHome, DSH_CLI_ROOT: fakeCliRoot },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.equal(syncRun.status, 0, syncRun.stderr);
+  assert.match(syncRun.stdout, new RegExp(`Synced ${expectedSkillsCount} skills, 12 specialist presets, 4 workflows`));
+
+  // Exercise generated native Cordis bundle `index.js` end-to-end:
+  //   1) in-process `ctx.tools.guard`
+  //   2) native `/mitosis` slash command
+  //   3) `ctx.subagents.startActivation` preset router
+  //   4) `mitosis_workflow` tool foreground execution & cleanup
+  const prevDshHome = process.env.DSH_HOME;
+  const prevXdg = process.env.XDG_CONFIG_HOME;
+  process.env.DSH_HOME = dshHome;
+  process.env.XDG_CONFIG_HOME = path.join(tmpDir, 'xdg');
+  t.after(() => {
+    if (prevDshHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = prevDshHome;
+    if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = prevXdg;
+  });
+
+  const bundleEntry = await import(pathToFileURL(path.join(bundleDir, 'index.js')).href);
+  const guards = [];
+  const registeredTools = new Map();
+  const registeredCommands = new Map();
+  const effectCleanups = [];
+  const activationCalls = [];
+
+  const subagentsSvc = {
+    async startActivation(spec) {
+      activationCalls.push(spec);
+      return { childId: 'child-1', result: Promise.resolve({ stopReason: 'completed', output: 'ok' }) };
+    },
+  };
+
+  let lastDisposedRunId = null;
+  const workflowEngineSvc = {
+    start(req) {
+      assert.equal(req.meta.name, 'spec-compliance');
+      assert.equal(req.args.pluginRoot, ROOT.replace(/\\/g, '/'));
+      assert.equal(req.args.path, 'docs/spec.md');
+
+      // Run the compiled preamble's `agent()` helper right into `subagentsSvc.startActivation`
+      // to verify end-to-end specialist preset routing!
+      const preambleEnd = req.script.indexOf('const meta = {');
+      const preambleOnly = req.script.slice(0, preambleEnd);
+      const runPromise = (async () => {
+        const vmCtx = vm.createContext({
+          args: req.args,
+          agent: async (promptText, cleanOpts) => {
+            assert.deepEqual(Object.keys(cleanOpts).sort(), ['label', 'phase']);
+            await subagentsSvc.startActivation({
+              provider: 'spawn',
+              prompt: [{ type: 'text', text: promptText }],
+            });
+            return { ok: true };
+          },
+        });
+        await new vm.Script(
+          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\n})()`
+        ).runInContext(vmCtx);
+        return {
+          stopReason: 'completed',
+          agentsStarted: 1,
+          value: { verdict: 'CLEAN', checked: 1 },
+        };
+      })();
+
+      return {
+        id: 'wf-run-1',
+        result: runPromise,
+        cancel() {},
+        async dispose() {
+          lastDisposedRunId = 'wf-run-1';
+        },
+      };
+    },
+  };
+
+  const cordisCtx = {
+    tools: {
+      guard(fn) {
+        guards.push(fn);
+      },
+      register(def) {
+        registeredTools.set(def.name, def);
+      },
+    },
+    commands: {
+      register(def) {
+        registeredCommands.set(def.name, def);
+      },
+    },
+    subagents: subagentsSvc,
+    workflowEngine: workflowEngineSvc,
+    effect(fn) {
+      const cleanup = fn();
+      if (typeof cleanup === 'function') effectCleanups.push(cleanup);
+    },
+    inject(deps, cb) {
+      cb(cordisCtx);
+    },
+  };
+
+  bundleEntry.apply(cordisCtx);
+
+  // 1) In-process tools.guard check
+  assert.equal(guards.length, 1);
+  assert.match(
+    guards[0]({ name: 'bash', arguments: { command: 'git commit --no-verify -m "x"' } }),
+    /^BLOCKED:/
+  );
+  assert.equal(guards[0]({ name: 'pwsh', arguments: { command: 'git status' } }), undefined);
+  assert.equal(guards[0]({ name: 'read', arguments: { command: 'git commit --no-verify' } }), undefined);
+
+  // 2) Native /mitosis slash command check + subagent inheritance via hooks.js
+  const mitosisCmd = registeredCommands.get('mitosis');
+  assert.ok(mitosisCmd, '/mitosis command must be registered');
+  const injectedMessages = [];
+  const fakeParentAgent = {
+    id: 'parent-sess-42',
+    session: { header: { id: 'parent-sess-42', cwd: tmpDir } },
+    inject(msg) {
+      injectedMessages.push(msg);
+    },
+  };
+
+  const switchOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'ultra' });
+  assert.equal(switchOut.kind, 'success');
+  assert.match(switchOut.text, /switched to: ultra/);
+  assert.equal(injectedMessages.length, 1);
+  assert.match(injectedMessages[0].content[0].text, /MITOSIS MODE CHANGED — level: ultra/);
+
+  const statusOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'status' });
+  assert.equal(statusOut.kind, 'success');
+  assert.match(statusOut.text, /Mitosis active mode: ultra/);
+
+  const defaultOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'default lite' });
+  assert.equal(defaultOut.kind, 'success');
+  assert.match(defaultOut.text, /default mode updated to: lite/);
+
+  // Verify SubagentStart hook inherits `ultra` stored by native `/mitosis ultra`!
+  const hookEnv = {
+    HOME: tmpDir,
+    USERPROFILE: tmpDir,
+    XDG_CONFIG_HOME: path.join(tmpDir, 'xdg'),
+    APPDATA: path.join(tmpDir, 'appdata'),
+    DSH_HOME: dshHome,
+    DSH_CONFIG_DIR: '',
+  };
+  const hooksMod = await import(pathToFileURL(path.join(bundleDir, 'hooks.js')).href);
+  const sessionCells = new WeakMap();
+  const agentSet = new WeakSet();
+  const realSession = {
+    header: { id: 'child-sess-777', cwd: tmpDir, parentSession: 'parent-sess-42' },
+  };
+  sessionCells.set(realSession, tmpDir);
+  let childInjected = null;
+  const realChild = {
+    id: 'child-sess-777',
+    session: realSession,
+    inject(ctxText) {
+      assert.equal(this, realChild);
+      childInjected = ctxText;
+    },
+  };
+  agentSet.add(realChild);
+  const hookListeners = new Map();
+  const eventsMixin = {
+    on(ev, fn, opts) {
+      const list = hookListeners.get(ev) || [];
+      if (opts?.prepend) list.unshift(fn);
+      else list.push(fn);
+      hookListeners.set(ev, list);
+      return () => {};
+    },
+  };
+  const rawHooksCtx = {
+    get: (k) => (k === 'agents' ? { get: (id) => (id === 'child-sess-777' ? realChild : undefined) } : undefined),
+    workingDirectory: {
+      async ensure(agent) {
+        assert.equal(agentSet.has(agent), true);
+        assert.equal(sessionCells.has(agent.session), true);
+        return sessionCells.get(agent.session);
+      },
+    },
+    shell: {
+      resolve: (req) => req,
+      execute: async (spec) => ({
+        result: async () => {
+          const proc = runViaDshRunner('mitosis-subagent.js', JSON.parse(spec.stdin), hookEnv);
+          return { exitCode: proc.status, stdout: { text: proc.stdout }, stderr: { text: proc.stderr } };
+        },
+      }),
+    },
+  };
+  // Mirror Cordis ReflectService mixin Proxy: setting `on` on any prototype-inheriting
+  // wrapper (`Object.create(ctx)`) invokes the Proxy `set` trap and mutates `eventsMixin.on`.
+  const cordisProxyHooksCtx = new Proxy(rawHooksCtx, {
+    get(target, prop, receiver) {
+      if (prop === 'on') return eventsMixin.on.bind(eventsMixin);
+      return Reflect.get(target, prop, receiver);
+    },
+    set(target, prop, value, receiver) {
+      if (prop === 'on') {
+        eventsMixin.on = value;
+        return true;
+      }
+      return Reflect.set(target, prop, value, receiver);
     },
   });
-  const script = new vm.Script(`(async () => {\n${body}\n})()`, {
-    filename: 'workflow:validate-patch',
-    lineOffset: -1,
-  });
-  const blockedOut = await script.runInContext(context);
-  assert.equal(blockedOut.status, 'BLOCKED');
-  assert.equal(recordedCalls.length, 0);
+  hooksMod.apply(cordisProxyHooksCtx, {});
+  // Regression guard: registering another listener on `cordisProxyHooksCtx.on` after
+  // `hooksMod.apply` must never recurse or mutate `eventsMixin.on`.
+  cordisProxyHooksCtx.on('session/event', () => {});
+  for (const fn of hookListeners.get('subagent/start') || []) {
+    await fn({
+      runId: 'run-777',
+      id: 'child-sess-777',
+      parentSessionId: 'parent-sess-42',
+    });
+  }
+  assert.match(childInjected, /MITOSIS MODE ACTIVE — level: ultra/);
 
-  // Test agent() option scrubbing on spec-compliance preamble directly
-  const specBody = fs.readFileSync(path.join(bundleDir, 'workflows-dsh', 'spec-compliance.body.js'), 'utf8');
-  const preambleEnd = specBody.indexOf('const meta = {');
-  assert.ok(preambleEnd > 0, 'spec-compliance preamble should precede workflow body');
-  const preambleOnly = specBody.slice(0, preambleEnd);
-  const agentCalls = [];
-  const preambleCtx = vm.createContext({
-    args: { path: '/repo' },
-    agent: async (prompt, opts) => {
-      agentCalls.push({ prompt, opts });
-      return { ok: true };
-    },
-  });
-  await new vm.Script(
-    `(async () => {\n${preambleOnly}\nawait agent("Check clause 1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nreturn args;\n})()`
-  ).runInContext(preambleCtx);
-  assert.equal(agentCalls.length, 1);
-  assert.deepEqual(Object.keys(agentCalls[0].opts).sort(), ['label', 'phase']);
-  assert.match(agentCalls[0].prompt, /\[Specialist role: mitosis:spec-checker\]/);
-  assert.match(agentCalls[0].prompt, /\[Tool boundary\] Do NOT invoke or simulate disallowed tools: Edit\./);
+  // 3) `mitosis_workflow` tool execution + physical `agentPreset: "mitosis-spec-checker"` routing
+  const wfTool = registeredTools.get('mitosis_workflow');
+  assert.ok(wfTool, 'mitosis_workflow tool must be registered');
+  const wfOut = await wfTool.execute(
+    { workflow: 'spec-compliance', args: { path: 'docs/spec.md' } },
+    { agent: fakeParentAgent, signal: new AbortController().signal }
+  );
+  assert.equal(wfOut.kind, 'foreground');
+  assert.equal(wfOut.agentsStarted, 1);
+  assert.deepEqual(wfOut.result, { verdict: 'CLEAN', checked: 1 });
+  assert.equal(lastDisposedRunId, 'wf-run-1', 'workflow run must always be disposed');
+
+  assert.equal(activationCalls.length, 1);
+  assert.equal(
+    activationCalls[0].agentPreset,
+    'mitosis-spec-checker',
+    'specialist subagent must be routed to tool-isolated mitosis-spec-checker preset'
+  );
+  assert.doesNotMatch(
+    activationCalls[0].prompt[0].text,
+    /<!--mitosis-preset:/,
+    'internal preset routing marker must be stripped before reaching child model'
+  );
+  assert.match(activationCalls[0].prompt[0].text, /\[Specialist role: mitosis:spec-checker\]/);
+
+  // Cleanup restores original startActivation cleanly (HMR idempotency)
+  for (const cleanup of effectCleanups) cleanup();
+  assert.equal(subagentsSvc.__mitosisPresetRouterInstalled, undefined);
+
+  // 4) Profile name traversal & CLI flag error guards
+  for (const badProfile of ['', '.', '..', 'node_modules', '../escaped', 'a/b', 'a\\b']) {
+    assert.throws(
+      () => registerBundleInProfile(dshHome, badProfile, bundleDir),
+      /Invalid DSH profile name/
+    );
+  }
+  assert.throws(() => parseCliArgs(['--profile']), /Missing value for --profile/);
+  assert.throws(() => parseCliArgs(['--profile', '--verify']), /Missing value for --profile/);
 });

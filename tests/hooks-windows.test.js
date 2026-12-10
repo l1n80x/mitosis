@@ -16,6 +16,7 @@ const { spawn, spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const HOOKS_JSON = 'hooks/claude-codex-hooks.json';
+const HOOK_MANIFESTS = [HOOKS_JSON, 'hooks/dsh-hooks.json'];
 const HOST_PLUGIN_MANIFESTS = ['.claude-plugin/plugin.json'];
 // PowerShell 5.1 rejects these POSIX shell guards when a host runs `command`.
 const POSIX_GUARD_SYNTAX = /\bcommand\s+-v\b|&&|\|\||>\/dev\/null|2>&1/;
@@ -25,10 +26,12 @@ const HOOK_SCRIPT = /hooks[\\/]([\w.-]+\.(?:js|mjs|cjs|ps1|sh))/;
 // Read inside each case so a missing/malformed file fails as a clean assertion,
 // not a load-time crash.
 function commandHooks() {
-  const config = JSON.parse(fs.readFileSync(path.join(root, HOOKS_JSON), 'utf8'));
-  return Object.values(config.hooks)
-    .flat()
-    .flatMap((entry) => entry.hooks);
+  return HOOK_MANIFESTS.flatMap((rel) => {
+    const config = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+    return Object.values(config.hooks)
+      .flat()
+      .flatMap((entry) => entry.hooks);
+  });
 }
 
 // commandWindows is not part of the supported hooks schema on the Claude.ai
