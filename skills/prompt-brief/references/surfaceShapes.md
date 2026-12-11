@@ -66,7 +66,7 @@ When the task is analytical, strategic, or cross-disciplinary:
 
 ## 3. Autonomous `/goal` Shape (`--for goal` — Provenance + Altitude + Depth)
 
-Persisted session goals (`/goal` / `create_goal`) run across unattended
+Persisted session goals (`/goal` / `create_goal` on hosts with native goal tools such as DSH, or the multi-line contract with `/mitosis:work` elsewhere) run across unattended
 continuation rounds. Combine **Context Provenance** (exact entry directories,
 gold-standard exemplar, local `AGENTS.md` rules), **Altitude** (closed-loop
 verification plumbing), and **Depth** (outside-judge completion gate + bounded
@@ -96,7 +96,7 @@ Objective: <Outcome-level mission ("goal beyond the point task") on exact repo p
 
 ### Single-line `/goal <objective>` command form
 
-Always accompany `--for goal` with a ready-to-paste single-line slash command:
+On hosts with native `/goal` support (such as DSH), accompany `--for goal` with a ready-to-paste single-line slash command:
 
 ```text
 /goal <Outcome mission + hard target on exact paths>. Align with gold standard `<exemplar path>` and local `AGENTS.md`; start from raw sources (`<files/logs>`, baseline `<cmd>`), adversarially test assumptions via `<method + real instruments/scripts>`, and protect load-bearing invariants within `<scope>`. Mark complete ONLY when outside judge `<verify cmd + repro/invariant/benchmark check>` exits 0 on a fresh run; mark blocked if external inputs are missing or 3 distinct hypotheses fail.

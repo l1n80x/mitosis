@@ -78,9 +78,9 @@ Deliver a cited synthesis stating what is verified, what still needs a runnable
 probe, an explicit unresolved/conflicts summary whenever primary sources
 disagree or data is missing, and any user choices for `mitosis:grilling`. For
 high-stakes or number-heavy decisions, verify critical citations in a fresh pass
-before finalizing. Update an existing ticket or doc in place; otherwise save reusable syntheses to
-`.scratch/research/<slug>.md` and reply with the recommendation and link, keeping
-quick lookups inline.
+before finalizing. When writable and note output is allowed, update an existing ticket or doc in place
+or save reusable syntheses to `.scratch/research/<slug>.md` and reply with the
+recommendation and link; keep read-only runs and quick lookups inline.
 
 Research goal:
 $ARGUMENTS

@@ -104,7 +104,7 @@ Shape the rewritten prompt using [references/surfaceShapes.md](references/surfac
 | Surface | Best pairing | Key structural guarantees |
 |---------|--------------|---------------------------|
 | **`prompt`** (default) | **Provenance + Depth** (+ *One-Two Punch* for unmounted codebases; + optional **Altitude / Range**) | Exact folder/file + gold-standard pointers (or raw dataset anchors), load-bearing constraints, instrument/throwaway-script requirement, and executable outside judge |
-| **`goal`** | **Provenance + Altitude + Depth** | Durable multi-round `/goal` / `create_goal` contract: primary-source baseline, gold-standard alignment, disk progress anchor, load-bearing scope fence, **outside-judge completion gate**, and **3-hypothesis block policy**. Emits both multi-line and single-line `/goal ...` forms |
+| **`goal`** | **Provenance + Altitude + Depth** | Durable multi-round objective contract: primary-source baseline, gold-standard alignment, disk progress anchor, load-bearing scope fence, **outside-judge completion gate**, and **3-hypothesis block policy**. Emits the multi-line contract (plus single-line `/goal ...` when the host provides native goal tools) |
 | **`delegation`** | **Provenance + Depth** (or **Range** specialist fan-out) | Self-contained zero-history subagent brief: exact file/symbol coordinates, gold-standard exemplar, explicit write/read-only scope, and raw outside-judge evidence to return |
 
 ## Output structure
@@ -112,14 +112,17 @@ Shape the rewritten prompt using [references/surfaceShapes.md](references/surfac
 Scale diagnosis density to task size and write in the user's input language
 (preserving exact English code symbols, paths, tool names, and CLI commands):
 
-1. **深挖诊断 / Pre-Rewrite Diagnosis**:
+1. **Pre-Rewrite Diagnosis**:
    - *Small, localized task*: fold **Provenance + Depth 1–4** into **4 crisp
      single-line bullets** (no ceremony).
-   - *Substantial or `/goal` task*: list **Context & Gold Standard**, **Depth
+   - *Substantial or `--for goal` task*: list **Context & Gold Standard**, **Depth
      1–4**, and active **Altitude / Range** shifts explicitly.
-2. **重写提示词 / Rewritten Prompt**:
+2. **Rewritten Prompt**:
    - One surgical, copy-ready fenced block with zero filler or persona fluff.
-   - For `--for goal`, also emit the single-line `/goal <objective>` command.
+   - For `--for goal`, emit the single-line `/goal <objective>` command when the host provides native goal tools (e.g., DSH); otherwise use the multi-line contract directly (or with `/mitosis:work`).
    - *Codebase leverage note (1 line, optional)*: when a recurring operational
      `how-to` had to be spelled out because no local `AGENTS.md` or diagnostic
      dump script exists yet, note the 1-line `AGENTS.md` trail worth saving later.
+
+Input (if omitted, rewrite the user's immediately preceding draft or ask briefly for the raw request):
+$ARGUMENTS

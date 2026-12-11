@@ -87,7 +87,7 @@ without asking the user to repeat known facts or approve every detail.
 
 Apply a **depth-over-breadth probe**: ask what a domain expert would verify here that was not requested, whether the design starts from pre-digested toy inputs instead of raw real-world inputs, and what independent oracle outside the author and agent proves the output right. On `deep` interviews or open architecture forks where execution is authorized, test empirically decidable forks via `/tmp` probes or white-models ([Compare before settling](#compare-before-settling)) before asking preference questions.
 
-Maintain settled design state in place (the target file or `.scratch/<slug>/spec.md`);
+When writable, maintain settled design state in place (an existing spec doc — never a source file — or `.scratch/<slug>/spec.md`), otherwise summarize in chat;
 apply `mitosis:domain-modeling` only when repository glossaries or ADRs are requested.
 
 Converge when purpose, scope, success criteria, constraints, behavioral model,
