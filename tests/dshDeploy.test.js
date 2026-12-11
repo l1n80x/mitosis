@@ -384,6 +384,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     },
   };
 
+  const registeredSections = new Map();
   const cordisCtx = {
     tools: {
       guard(fn) {
@@ -391,6 +392,20 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
       },
       register(def) {
         registeredTools.set(def.name, def);
+      },
+      get(toolName, scope) {
+        if (toolName === 'write' && scope !== 'readonly-specialist') {
+          return { name: 'write' };
+        }
+        return undefined;
+      },
+    },
+    systemPrompt: {
+      getSectionOrder(key) {
+        return key === 'DELIVERABLE_FILE_REFERENCES' ? 9000 : undefined;
+      },
+      section(def) {
+        registeredSections.set(def.name, def);
       },
     },
     commands: {
@@ -419,6 +434,14 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   );
   assert.equal(guards[0]({ name: 'pwsh', arguments: { command: 'git status' } }), undefined);
   assert.equal(guards[0]({ name: 'read', arguments: { command: 'git commit --no-verify' } }), undefined);
+
+  // 1b) Living-document artifact-discipline prompt section (order 9050 > DELIVERABLE_FILE_REFERENCES 9000)
+  const artifactSection = registeredSections.get('mitosis:artifact-discipline');
+  assert.ok(artifactSection, 'mitosis:artifact-discipline section must be registered');
+  assert.equal(artifactSection.order, 9050);
+  assert.equal(artifactSection.interpolate, false);
+  assert.match(artifactSection.text({ scope: 'standard-session' }), /living Markdown documents on disk/);
+  assert.equal(artifactSection.text({ scope: 'readonly-specialist' }), '', 'read-only specialist subagents must omit write guidance');
 
   // 2) Native /mitosis slash command check + subagent inheritance via hooks.js
   const mitosisCmd = registeredCommands.get('mitosis');
