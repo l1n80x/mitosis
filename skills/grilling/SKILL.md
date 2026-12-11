@@ -44,13 +44,20 @@ conditions. Question dependencies order the interview; they do not imply the
 system itself is a tree or pipeline.
 
 Each round asks the current **frontier**: independent, material questions whose
-prerequisites are settled. Prefer the host's interactive question tool whenever
-available — put the recommended option first with its trade-off, use multiple
-choice for distinct alternatives and open questions when domain knowledge is
-missing. A question depending on an unanswered question waits for a later round;
-after each answer, update the frontier rather than following a prewritten
-checklist. Fall back to numbered text (accepting concise replies like `1b 2a`
-or `"defaults"`) only when no question tool is available.
+prerequisites are settled. Number them, give a recommended answer with its
+reason, word recommended-answer questions so `"yes"` directly accepts the
+recommendation, and use multiple choice when alternatives are distinct and open
+questions when domain knowledge is missing. A question depending on an unanswered question
+waits for a later round. After the answers, update the frontier rather than
+continuing a prewritten checklist. Accept concise replies such as `1b 2a` or
+"defaults".
+
+Always use the host's question tool when available (putting the recommended
+option first); fall back to text only when no question tool exists:
+
+> **Q1 (decision):** Question and meaningful alternatives.
+>
+> **Recommendation:** Proposed answer and its trade-off.
 
 If a fact needs investigation, only dependent questions wait; continue with
 independent ones and with authorized work. The user decides goals, constraints,
