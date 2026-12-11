@@ -836,7 +836,7 @@ function buildBundleIndexSource({
     '    ctx.inject(["systemPrompt", "tools"], (spCtx) => {',
     '      if (typeof spCtx.on !== "function") return;',
     '      const INLINE_PREFIX = "Prefer showing the primary results within your final response alongside a brief explanation.";',
-    '      const DISK_FIRST = "Keep work that outlives the current turn in one file on disk — updating the owning project document in place, or a working file under .scratch/ when none owns it — and use your response for the summary, what changed, open decisions, and the file link; answer one-turn questions directly in chat.";',
+    '      const DISK_FIRST = "Maintain multi-turn work in one file on disk (the owning doc or .scratch/), replying with the delta and link; answer one-off questions inline.";',
     '      spCtx.on("system-prompt/assemble", async (assembly, context, next) => {',
     '        const current = await next();',
     '        if (spCtx.tools?.get?.("write", context?.scope) === undefined) return current;',

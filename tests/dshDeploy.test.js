@@ -445,7 +445,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   );
   assert.equal(writableAssembly.sections.length, 1, 'must rewrite in place without adding a patch section');
   assert.doesNotMatch(writableAssembly.sections[0].text, /Prefer showing the primary results/);
-  assert.match(writableAssembly.sections[0].text, /Keep work that outlives the current turn in one file on disk/);
+  assert.match(writableAssembly.sections[0].text, /Maintain multi-turn work in one file on disk/);
   assert.match(writableAssembly.sections[0].text, /Use \[Description\]\(<path\/to\/file\.md>\)/);
 
   const readonlyAssembly = await assembleHandler(

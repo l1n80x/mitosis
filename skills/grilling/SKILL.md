@@ -87,18 +87,15 @@ without asking the user to repeat known facts or approve every detail.
 
 Apply a **depth-over-breadth probe**: ask what a domain expert would verify here that was not requested, whether the design starts from pre-digested toy inputs instead of raw real-world inputs, and what independent oracle outside the author and agent proves the output right. On `deep` interviews or open architecture forks where execution is authorized, test empirically decidable forks via `/tmp` probes or white-models ([Compare before settling](#compare-before-settling)) before asking preference questions.
 
-Record settled design state to a single working spec on disk (updating a supplied
-file path in place, or `.scratch/<slug>/spec.md`) as rounds progress, keeping chat
-turns focused on the active frontier questions and what changed. Tracked domain
-glossaries and ADRs (`mitosis:domain-modeling`) remain opt-in when repository
-documentation is part of the goal.
+Maintain settled design state in place (the target file or `.scratch/<slug>/spec.md`);
+apply `mitosis:domain-modeling` only when repository glossaries or ADRs are requested.
 
 Converge when purpose, scope, success criteria, constraints, behavioral model,
 contract surfaces and consequential trade-offs are understood. Before implementation
 you can state what will be delivered, any explicit exclusions, and how completion
 will be checked. Name genuine unknowns and how they will be resolved. Confirm the
-converged spec on disk (linking its path with a brief delta) before production
-implementation, without repeating an approval already given.
+spec (linking its path and delta) before production implementation, without
+repeating an approval already given.
 
 Continue with the appropriate next step: direct execution, further `mitosis:tdd`
 white-models, or — when the work outlives this session — recommending
