@@ -25,10 +25,36 @@ function fixture(t, host = 'claude') {
     assert.equal(result.status, 0, result.stderr || result.error?.message);
     return result.stdout;
   }
+  function runAsync(script, payload, extra = {}) {
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [path.join(hooks, script)], {
+        env: { ...env, ...extra }, stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.setEncoding('utf8');
+      child.stderr.setEncoding('utf8');
+      child.stdout.on('data', c => { stdout += c; });
+      child.stderr.on('data', c => { stderr += c; });
+      const guard = setTimeout(() => { child.kill('SIGKILL'); reject(new Error(script + ' timed out')); }, 15000);
+      child.on('error', err => { clearTimeout(guard); reject(err); });
+      child.on('close', code => {
+        clearTimeout(guard);
+        try {
+          assert.equal(code, 0, stderr);
+          resolve(stdout);
+        } catch (err) {
+          reject(err);
+        }
+      });
+      child.stdin.end(JSON.stringify(payload));
+    });
+  }
   const prompt = (id, text, extra) => run('mitosis-mode-tracker.js', { session_id: id, prompt: text }, extra);
+  const promptAsync = (id, text, extra) => runAsync('mitosis-mode-tracker.js', { session_id: id, prompt: text }, extra);
   const start = (id, source = 'startup') => run('mitosis-activate.js', { session_id: id, source });
   const sub = (id, extra) => run('mitosis-subagent.js', { session_id: id, agent_id: 'child', agent_type: 'Explore' }, extra);
-  return { dir, state, env, run, prompt, start, sub };
+  return { dir, state, env, run, runAsync, prompt, promptAsync, start, sub };
 }
 function snapshot(dir) {
   if (!fs.existsSync(dir)) return null;
@@ -97,6 +123,7 @@ test('bare queries inspect legacy state and defaults without migration', t => {
   assert.deepEqual(snapshot(f.dir), before, 'known new session must use default, not shared legacy selection');
 });
 
+test.describe('per-host session and read-only query isolation', { concurrency: 3 }, () => {
 for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
   test(`${host}: off persists and shared defaults affect only new selections`, t => {
     const f = fixture(t, host);
@@ -120,7 +147,7 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
     if (host !== 'copilot') level(f.prompt('A', '/mitosis'), 'full');
   });
 
-  test(`${host}: help, debt and queries leave session and legacy trees byte-for-byte unchanged`, t => {
+  test(`${host}: help, debt and queries leave session and legacy trees byte-for-byte unchanged`, { concurrency: true }, async t => {
     const f = fixture(t, host);
     const legacyConfig = path.join(f.dir, 'config', 'ponytail');
     fs.mkdirSync(legacyConfig, { recursive: true });
@@ -134,30 +161,35 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
     // Any first prompt initializes a Qoder session; settle C and the env
     // session with an ordinary message so skill prompts below are steady-state.
     for (const id of ['C', undefined]) f.prompt(id, 'ordinary message');
+    const before = snapshot(f.dir);
+    const readOnlyPrompts = [
+      '/mitosis',
+      '/mitosis:mitosis',
+      '@mitosis help',
+      '/mitosis:mitosis help',
+      '/mitosis review',
+      '/mitosis debt',
+      '/mitosis bogus',
+      '/mitosis:mitosis review',
+      '/mitosis:mitosis debt',
+      '/mitosis:mitosis bogus',
+      '/mitosis-review repo',
+      '/mitosis-review debt repo',
+      '$mitosis:mitosis-review debt src',
+    ];
     for (const id of ['A', 'B', 'C', 'D', undefined]) {
-      for (const text of [
-        '/mitosis',
-        '/mitosis:mitosis',
-        '@mitosis help',
-        '/mitosis:mitosis help',
-        '/mitosis review',
-        '/mitosis debt',
-        '/mitosis bogus',
-        '/mitosis:mitosis review',
-        '/mitosis:mitosis debt',
-        '/mitosis:mitosis bogus',
-        '/mitosis-review repo',
-        '/mitosis-review debt repo',
-        '$mitosis:mitosis-review debt src',
-      ]) {
-        const before = snapshot(f.dir);
-        const out = f.prompt(id, text);
-        assert.deepEqual(snapshot(f.dir), before, `${id}/${text}`);
-        assert.doesNotMatch(out, /MITOSIS MODE CHANGED/, `${id}/${text} must not emit mode changed`);
+      for (let offset = 0; offset < readOnlyPrompts.length; offset += 4) {
+        const batch = readOnlyPrompts.slice(offset, offset + 4);
+        const outs = await Promise.all(batch.map(text => f.promptAsync(id, text)));
+        assert.deepEqual(snapshot(f.dir), before, `${host}/${id} must leave state tree byte-for-byte unchanged`);
+        batch.forEach((text, i) => {
+          assert.doesNotMatch(outs[i], /MITOSIS MODE CHANGED/, `${id}/${text} must not emit mode changed`);
+        });
       }
     }
   });
 }
+});
 
 test('legacy defaults migrate on authorized activation and preserve custom settings on default writes', t => {
   const f = fixture(t);

@@ -18,7 +18,11 @@ const MARKER_LEVELS = 5;
 const BIN_LEVELS = 5;
 // settings.json 里本 hook 的 timeout（20s）必须大于此值 + node 启动开销，
 // 否则检查器慢时 hook 先被杀，graceful 路径永远跑不到，错误静默丢失
-const CHECK_TIMEOUT_MS = 15000;
+const rawCheckTimeout = Number(process.env.MITOSIS_CHECK_TIMEOUT_MS);
+const CHECK_TIMEOUT_MS =
+  Number.isSafeInteger(rawCheckTimeout) && rawCheckTimeout >= 50 && rawCheckTimeout <= 60000
+    ? rawCheckTimeout
+    : 15000;
 const THROTTLE_MS = 10000;
 // 上次超时（典型：cargo 冷编译依赖树）→ 节流窗拉长，冷缓存期别每次编辑白付 15s；
 // cargo/tsc 被杀也保留已完成部分的缓存，退避几轮自然转热

@@ -3,7 +3,7 @@
 // Inspects user input for /mitosis commands and writes mode to flag file
 
 const { getDefaultMode, isDeactivationCommand, normalizeMode, writeDefaultMode } = require('./mitosis-config');
-const { createModeStore, isCodex, isQoder, isDsh, writeHookOutput } = require('./mitosis-runtime');
+const { createModeStore, resolveHost, writeHookOutput } = require('./mitosis-runtime');
 const { getMitosisInstructions } = require('./mitosis-instructions');
 const { readStdinRaw } = require('./hookInput');
 
@@ -11,6 +11,7 @@ function handleInput(raw) {
   try {
     const data = JSON.parse(raw);
     const prompt = (data.prompt || '').trim().toLowerCase();
+    const { isCodex, isQoder, isDsh } = resolveHost();
     const { clearMode, readMode, setMode } = createModeStore(data);
 
     // Only the mode command touches state. `/mitosis:mitosis-review` and other
@@ -109,6 +110,10 @@ function handleInput(raw) {
   }
 }
 
-readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
-  handleInput(raw);
-});
+if (require.main === module) {
+  readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
+    handleInput(raw);
+  });
+}
+
+module.exports = { handleInput };

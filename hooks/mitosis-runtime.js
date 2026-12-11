@@ -1,6 +1,5 @@
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { createHash } = require('crypto');
 const { getClaudeDir, getQoderDir, getDshDir, normalizeMode, writeAtomic } = require('./mitosis-config');
 const { readStdinRaw } = require('./hookInput');
@@ -19,24 +18,28 @@ function isVsCodeCopilotRoot(pluginRoot) {
     pluginRoot.toLowerCase().includes('.vscode');
 }
 
-const isCopilot = Boolean(process.env.COPILOT_PLUGIN_DATA) ||
-  isVsCodeCopilotRoot(process.env.CLAUDE_PLUGIN_ROOT);
-const isCodex = !isCopilot && Boolean(process.env.PLUGIN_DATA);
-const isQoder = !isCopilot && !isCodex && Boolean(process.env.QODER_SESSION_ID);
-const isDsh = !isCopilot && !isCodex && !isQoder &&
-  String(process.env.MITOSIS_HOST || '').trim().toLowerCase() === 'dsh';
+function resolveHost() {
+  const isCopilot = Boolean(process.env.COPILOT_PLUGIN_DATA) ||
+    isVsCodeCopilotRoot(process.env.CLAUDE_PLUGIN_ROOT);
+  const isCodex = !isCopilot && Boolean(process.env.PLUGIN_DATA);
+  const isQoder = !isCopilot && !isCodex && Boolean(process.env.QODER_SESSION_ID);
+  const isDsh = !isCopilot && !isCodex && !isQoder &&
+    String(process.env.MITOSIS_HOST || '').trim().toLowerCase() === 'dsh';
 
-let stateDir = getClaudeDir();
-if (isCodex) stateDir = process.env.PLUGIN_DATA;
-// COPILOT_PLUGIN_DATA is unset under VS Code Copilot, so fall back to
-// getClaudeDir() rather than building a path from undefined.
-if (isCopilot) stateDir = process.env.COPILOT_PLUGIN_DATA || getClaudeDir();
-if (isQoder) stateDir = getQoderDir();
-if (isDsh) stateDir = getDshDir();
+  let stateDir = getClaudeDir();
+  if (isCodex) stateDir = process.env.PLUGIN_DATA;
+  // COPILOT_PLUGIN_DATA is unset under VS Code Copilot, so fall back to
+  // getClaudeDir() rather than building a path from undefined.
+  if (isCopilot) stateDir = process.env.COPILOT_PLUGIN_DATA || getClaudeDir();
+  if (isQoder) stateDir = getQoderDir();
+  if (isDsh) stateDir = getDshDir();
+  return { isCopilot, isCodex, isQoder, isDsh, stateDir };
+}
 
 // IDs are opaque host input, never path components. Qoder supplies its ID via
 // environment; older hosts without either ID retain the unscoped legacy store.
 function createModeStore(payload = {}) {
+  const { isQoder, stateDir } = resolveHost();
   const sessionId = typeof payload?.session_id === 'string' && payload.session_id
     ? payload.session_id
     : isQoder ? process.env.QODER_SESSION_ID : null;
@@ -77,10 +80,19 @@ function createModeStore(payload = {}) {
   return { clearMode, readMode, setMode };
 }
 
+let outputSink = null;
+function setOutputSink(sink) {
+  outputSink = typeof sink === 'function' ? sink : null;
+}
+
 // Synchronous stdout write (#1043, #1112): lifecycle hooks exit right after
 // emitting JSON, and an async pipe write on macOS/Windows can drop pending bytes.
 function writeOut(text) {
   if (!text) return;
+  if (outputSink) {
+    outputSink(text);
+    return;
+  }
   try {
     fs.writeSync(1, text);
   } catch (err) {
@@ -90,6 +102,7 @@ function writeOut(text) {
 }
 
 function writeHookOutput(event, mode, context = '') {
+  const { isCopilot, isCodex, isQoder, isDsh } = resolveHost();
   if (isCopilot) {
     // Copilot reads additionalContext on SessionStart; ignores output elsewhere.
     writeOut(JSON.stringify(
@@ -147,9 +160,11 @@ if (require.main === module && process.argv[2] === '--statusline') {
 
 module.exports = {
   createModeStore,
-  isCodex,
-  isCopilot,
-  isQoder,
-  isDsh,
+  resolveHost,
+  setOutputSink,
+  get isCodex() { return resolveHost().isCodex; },
+  get isCopilot() { return resolveHost().isCopilot; },
+  get isQoder() { return resolveHost().isQoder; },
+  get isDsh() { return resolveHost().isDsh; },
   writeHookOutput,
 };

@@ -70,6 +70,56 @@ function run(script, env, input = '') {
   });
 }
 
+const runtimeMod = require('../hooks/mitosis-runtime');
+const trackerMod = require('../hooks/mitosis-mode-tracker');
+const activateMod = require('../hooks/mitosis-activate');
+const subagentMod = require('../hooks/mitosis-subagent');
+
+// In-process runner for high-cardinality state-machine matrix loops (identical
+// env isolation + stdout capture without 1,700+ cold V8 startups). Process/pipe
+// boundary tests continue using real spawnSync via run().
+function runInProcess(script, env, input = '') {
+  const merged = {
+    ...process.env,
+    CLAUDE_PLUGIN_ROOT: '', PLUGIN_DATA: '', COPILOT_PLUGIN_DATA: '', QODER_SESSION_ID: '',
+    MITOSIS_DEFAULT_MODE: '', PONYTAIL_DEFAULT_MODE: '', MITOSIS_SUBAGENT_MATCHER: '',
+    MITOSIS_HOST: '', DSH_HOME: '', DSH_CONFIG_HOME: '', DSH_CONFIG_DIR: '',
+    XDG_CONFIG_HOME: path.join(env.HOME || temp, '.config'),
+    ...env,
+  };
+  const saved = {};
+  const keys = new Set([...Object.keys(process.env), ...Object.keys(merged)]);
+  for (const k of keys) {
+    saved[k] = Object.prototype.hasOwnProperty.call(process.env, k) ? process.env[k] : undefined;
+    if (merged[k] === undefined) delete process.env[k];
+    else process.env[k] = String(merged[k]);
+  }
+  const chunks = [];
+  runtimeMod.setOutputSink((t) => chunks.push(t));
+  try {
+    if (script === 'mitosis-mode-tracker.js') {
+      trackerMod.handleInput(input);
+    } else if (script === 'mitosis-activate.js') {
+      let payload = {};
+      try { payload = JSON.parse(input) || {}; } catch {}
+      activateMod.activate(payload);
+    } else if (script === 'mitosis-subagent.js') {
+      subagentMod.handleSubagent(input);
+    } else {
+      throw new Error('Unsupported in-process script: ' + script);
+    }
+    return { status: 0, stdout: chunks.join(''), stderr: '' };
+  } catch (err) {
+    return { status: 1, stdout: chunks.join(''), stderr: String(err && err.stack || err) };
+  } finally {
+    runtimeMod.setOutputSink(null);
+    for (const k of keys) {
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
+    }
+  }
+}
+
 // Keep the base env clean so the default-dir / native-Claude checks are
 // deterministic; the CLAUDE_CONFIG_DIR and codex/copilot cases set these
 // explicitly where needed. run() spreads process.env, so a PLUGIN_DATA /
@@ -582,7 +632,8 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder']) {
       }
       for (const prompt of ['/mitosis help', '/mitosis:mitosis help', '/mitosis review', '/mitosis debt', '/mitosis bogus', '/mitosis:mitosis review', '/mitosis:mitosis debt', '/mitosis:mitosis bogus']) {
         const before = snapshotFiles(fixture);
-        const report = run('mitosis-mode-tracker.js', env, JSON.stringify({ prompt }));
+        const runner = state === 'lite' && config === 'existing' && prompt === '/mitosis help' ? run : runInProcess;
+        const report = runner('mitosis-mode-tracker.js', env, JSON.stringify({ prompt }));
         assert.equal(report.status, 0, report.stderr);
         assert.deepEqual(snapshotFiles(fixture), before, `${host}/${state}/${config}: ${prompt} must be strictly read-only`);
         assert.doesNotMatch(report.stdout, /MITOSIS MODE (ACTIVE|CHANGED|OFF)|MITOSIS DEFAULT SET/, 'report must not announce a mode transition');
@@ -594,8 +645,8 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder']) {
         fs.cpSync(fixture, plainFixture, { recursive: true });
         const plainEnv = Object.fromEntries(Object.entries(env).map(([key, value]) =>
           [key, typeof value === 'string' ? value.split(fixture).join(plainFixture) : value]));
-        const plain = run('mitosis-mode-tracker.js', plainEnv, JSON.stringify({ prompt: 'hello there' }));
-        const skill = run('mitosis-mode-tracker.js', env, JSON.stringify({ prompt }));
+        const plain = runInProcess('mitosis-mode-tracker.js', plainEnv, JSON.stringify({ prompt: 'hello there' }));
+        const skill = runInProcess('mitosis-mode-tracker.js', env, JSON.stringify({ prompt }));
         assert.equal(skill.status, 0, skill.stderr);
         const strip = (tree) => tree && tree.map(([name, ...rest]) => [name, ...(Array.isArray(rest[0]) ? [strip(rest[0])] : rest.slice(0, 1))]);
         assert.deepEqual(strip(snapshotFiles(fixture)), strip(snapshotFiles(plainFixture)), `${host}/${state}/${config}: ${prompt} must behave like an ordinary prompt`);
@@ -635,7 +686,8 @@ for (const selected of ['lite', 'full', 'ultra', 'review', 'off', 'absent']) {
       };
       const expected = source === 'startup' || source === 'clear'
         ? defaultMode : selected === 'absent' || selected === 'review' ? 'off' : selected;
-      const started = run('mitosis-activate.js', env, JSON.stringify({ source }));
+      const lcRun = selected === 'lite' && source === 'startup' && defaultMode === 'ultra' ? run : runInProcess;
+      const started = lcRun('mitosis-activate.js', env, JSON.stringify({ source }));
       assert.equal(started.status, 0, started.stderr);
       assert.equal(fs.existsSync(flag) ? fs.readFileSync(flag, 'utf8') : 'off', expected, `${source}/${selected}/${defaultMode}`);
       const startedOutput = JSON.parse(started.stdout);
@@ -644,7 +696,7 @@ for (const selected of ['lite', 'full', 'ultra', 'review', 'off', 'absent']) {
       if (expected === 'off') assert.equal(context, '');
       else assert.match(context, new RegExp(`MITOSIS MODE ACTIVE — level: ${expected}`));
       const before = snapshotFiles(stateDir);
-      const subagent = run('mitosis-subagent.js', env);
+      const subagent = lcRun('mitosis-subagent.js', env);
       assert.equal(subagent.status, 0, subagent.stderr);
       assert.equal(JSON.parse(subagent.stdout).hookSpecificOutput?.additionalContext || '', context);
       assert.deepEqual(snapshotFiles(stateDir), before, 'subagent must not change the selected mode');

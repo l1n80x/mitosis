@@ -165,7 +165,7 @@ test('checker timeouts remain non-blocking and back off', { skip: process.platfo
   fs.writeFileSync(path.join(bin, 'ruff'), '#!' + process.execPath + '\nsetTimeout(() => {}, 30000);\n', { mode: 0o755 });
   const file = path.join(dir, 'test.py'); fs.writeFileSync(file, 'x = 1\n');
   const payload = { tool_name: 'Write', tool_input: { file_path: file }, session_id: 'timeout' };
-  const result = run(path.join(root, 'hooks', 'checkAfterEdit.mjs'), dir, payload, { PATH: bin });
+  const result = run(path.join(root, 'hooks', 'checkAfterEdit.mjs'), dir, payload, { PATH: bin, MITOSIS_CHECK_TIMEOUT_MS: '200' });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), { continue: true });
   const state = JSON.parse(fs.readFileSync(path.join(dir, 'config', 'state', 'checkAfterEdit-timeout.json')));

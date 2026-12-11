@@ -13,17 +13,15 @@ const { getSessionInstructions } = require('./workflowProtocol');
 const { getEffortContext } = require('./effortMap');
 const {
   createModeStore,
-  isCodex,
-  isCopilot,
-  isDsh,
+  resolveHost,
   writeHookOutput,
 } = require('./mitosis-runtime');
 const { readStdinRaw } = require('./hookInput');
 
-const claudeDir = getClaudeDir();
-const settingsPath = path.join(claudeDir, 'settings.json');
-
-function activate(payload) {
+function activate(payload = {}) {
+  const claudeDir = getClaudeDir();
+  const settingsPath = path.join(claudeDir, 'settings.json');
+  const { isCodex, isCopilot, isDsh } = resolveHost();
   const { source } = payload;
   const { clearMode, readMode, setMode } = createModeStore(payload);
   migrateLegacyConfig();
@@ -110,8 +108,12 @@ function activate(payload) {
   }
 }
 
-readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
-  let payload = {};
-  try { payload = JSON.parse(raw) || {}; } catch {}
-  activate(payload);
-});
+if (require.main === module) {
+  readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
+    let payload = {};
+    try { payload = JSON.parse(raw) || {}; } catch {}
+    activate(payload);
+  });
+}
+
+module.exports = { activate };
