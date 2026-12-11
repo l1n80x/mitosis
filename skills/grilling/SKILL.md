@@ -87,23 +87,18 @@ without asking the user to repeat known facts or approve every detail.
 
 Apply a **depth-over-breadth probe**: ask what a domain expert would verify here that was not requested, whether the design starts from pre-digested toy inputs instead of raw real-world inputs, and what independent oracle outside the author and agent proves the output right. On `deep` interviews or open architecture forks where execution is authorized, test empirically decidable forks via `/tmp` probes or white-models ([Compare before settling](#compare-before-settling)) before asking preference questions.
 
-Keep tracked repository docs separate from working specs: apply
-`mitosis:domain-modeling` to write tracked `GLOSSARY.md` / `CONTEXT.md` or
-`docs/adr/` records when domain documentation is requested or an owning project
-doc is targeted. For multi-round interviews or non-trivial designs (outside plan
-mode and explicit chat-only asks), maintain one living working spec on disk —
-updating the supplied `<path>` in place when `$ARGUMENTS` names a file, otherwise
-`.scratch/<slug>/spec.md` — evolving settled goals, scope boundaries, decisions,
-rejected alternatives, and verification criteria in place as rounds settle
-rather than dumping repeated long summaries in chat.
+Record settled design state to a single working spec on disk (updating a supplied
+file path in place, or `.scratch/<slug>/spec.md`) as rounds progress, keeping chat
+turns focused on the active frontier questions and what changed. Tracked domain
+glossaries and ADRs (`mitosis:domain-modeling`) remain opt-in when repository
+documentation is part of the goal.
 
 Converge when purpose, scope, success criteria, constraints, behavioral model,
 contract surfaces and consequential trade-offs are understood. Before implementation
 you can state what will be delivered, any explicit exclusions, and how completion
-will be checked. Name genuine unknowns and how they will be resolved. Update the
-living spec on disk, reply in chat with a concise decision summary, any open
-confirmation items, and the spec path, and get confirmation before production
-implementation without repeating an approval already given.
+will be checked. Name genuine unknowns and how they will be resolved. Confirm the
+converged spec on disk (linking its path with a brief delta) before production
+implementation, without repeating an approval already given.
 
 Continue with the appropriate next step: direct execution, further `mitosis:tdd`
 white-models, or — when the work outlives this session — recommending

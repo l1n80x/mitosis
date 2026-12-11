@@ -384,7 +384,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     },
   };
 
-  const registeredSections = new Map();
+  const eventListeners = new Map();
   const cordisCtx = {
     tools: {
       guard(fn) {
@@ -400,13 +400,9 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
         return undefined;
       },
     },
-    systemPrompt: {
-      getSectionOrder(key) {
-        return key === 'DELIVERABLE_FILE_REFERENCES' ? 9000 : undefined;
-      },
-      section(def) {
-        registeredSections.set(def.name, def);
-      },
+    systemPrompt: {},
+    on(eventName, handler) {
+      eventListeners.set(eventName, handler);
     },
     commands: {
       register(def) {
@@ -435,13 +431,29 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(guards[0]({ name: 'pwsh', arguments: { command: 'git status' } }), undefined);
   assert.equal(guards[0]({ name: 'read', arguments: { command: 'git commit --no-verify' } }), undefined);
 
-  // 1b) Living-document artifact-discipline prompt section (order 9050 > DELIVERABLE_FILE_REFERENCES 9000)
-  const artifactSection = registeredSections.get('mitosis:artifact-discipline');
-  assert.ok(artifactSection, 'mitosis:artifact-discipline section must be registered');
-  assert.equal(artifactSection.order, 9050);
-  assert.equal(artifactSection.interpolate, false);
-  assert.match(artifactSection.text({ scope: 'standard-session' }), /living Markdown documents on disk/);
-  assert.equal(artifactSection.text({ scope: 'readonly-specialist' }), '', 'read-only specialist subagents must omit write guidance');
+  // 1b) In-place system-prompt/assemble rewrite of ui:deliverable-file-references (no competing patch section)
+  const assembleHandler = eventListeners.get('system-prompt/assemble');
+  assert.equal(typeof assembleHandler, 'function', 'system-prompt/assemble waterfall must be registered');
+  const dshOriginalSection = {
+    name: 'ui:deliverable-file-references',
+    text: 'Prefer showing the primary results within your final response alongside a brief explanation. Use [Description](<path/to/file.md>) when listing files.',
+  };
+  const writableAssembly = await assembleHandler(
+    { sections: [dshOriginalSection] },
+    { scope: 'standard-session' },
+    async () => ({ sections: [dshOriginalSection] })
+  );
+  assert.equal(writableAssembly.sections.length, 1, 'must rewrite in place without adding a patch section');
+  assert.doesNotMatch(writableAssembly.sections[0].text, /Prefer showing the primary results/);
+  assert.match(writableAssembly.sections[0].text, /Keep work that outlives the current turn in one file on disk/);
+  assert.match(writableAssembly.sections[0].text, /Use \[Description\]\(<path\/to\/file\.md>\)/);
+
+  const readonlyAssembly = await assembleHandler(
+    { sections: [dshOriginalSection] },
+    { scope: 'readonly-specialist' },
+    async () => ({ sections: [dshOriginalSection] })
+  );
+  assert.equal(readonlyAssembly.sections[0].text, dshOriginalSection.text, 'read-only subagents must keep inline-results guidance');
 
   // 2) Native /mitosis slash command check + subagent inheritance via hooks.js
   const mitosisCmd = registeredCommands.get('mitosis');

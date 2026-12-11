@@ -78,13 +78,11 @@ Deliver a cited synthesis stating what is verified, what still needs a runnable
 probe, an explicit unresolved/conflicts summary whenever primary sources
 disagree or data is missing, and any user choices for `mitosis:grilling`. For
 high-stakes or number-heavy decisions, verify critical citations in a fresh pass
-before finalizing. Update the owning ticket or project doc in place when researching for an
-existing record rather than creating duplicates. For multi-source comparisons,
-version/migration surveys, or deep investigations (outside plan mode and
-explicit chat-only asks), maintain the full cited synthesis on disk at
-`.scratch/research/<slug>.md` (or the user-specified path) and keep the chat
-reply to a concise decision summary, key trade-offs, open unknowns, and the
-file link; answer narrow single-fact lookups directly in chat.
+before finalizing. Update an existing ticket or owning document in place rather than creating
+duplicates. When findings will be referenced beyond the current turn, maintain
+the full cited synthesis in `.scratch/research/<slug>.md` (or the target file)
+and report only the recommendation, key trade-offs, and file link in chat; keep
+single-fact answers inline.
 
 Research goal:
 $ARGUMENTS
