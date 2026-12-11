@@ -53,8 +53,10 @@ function fixture(t, host = 'claude') {
   const prompt = (id, text, extra) => run('mitosis-mode-tracker.js', { session_id: id, prompt: text }, extra);
   const promptAsync = (id, text, extra) => runAsync('mitosis-mode-tracker.js', { session_id: id, prompt: text }, extra);
   const start = (id, source = 'startup') => run('mitosis-activate.js', { session_id: id, source });
+  const startAsync = (id, source = 'startup') => runAsync('mitosis-activate.js', { session_id: id, source });
   const sub = (id, extra) => run('mitosis-subagent.js', { session_id: id, agent_id: 'child', agent_type: 'Explore' }, extra);
-  return { dir, state, env, run, runAsync, prompt, promptAsync, start, sub };
+  const subAsync = (id, extra) => runAsync('mitosis-subagent.js', { session_id: id, agent_id: 'child', agent_type: 'Explore' }, extra);
+  return { dir, state, env, run, runAsync, prompt, promptAsync, start, startAsync, sub, subAsync };
 }
 function snapshot(dir) {
   if (!fs.existsSync(dir)) return null;
@@ -123,28 +125,28 @@ test('bare queries inspect legacy state and defaults without migration', t => {
   assert.deepEqual(snapshot(f.dir), before, 'known new session must use default, not shared legacy selection');
 });
 
-test.describe('per-host session and read-only query isolation', { concurrency: 3 }, () => {
+test.describe('per-host session and read-only query isolation', { concurrency: 5 }, () => {
 for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
-  test(`${host}: off persists and shared defaults affect only new selections`, t => {
+  test(`${host}: off persists and shared defaults affect only new selections`, async t => {
     const f = fixture(t, host);
-    f.prompt('A', '/mitosis ultra');
-    f.prompt('B', '/mitosis lite');
-    f.prompt('A', '/mitosis off');
-    f.prompt('A', 'ordinary task');
-    f.prompt('B', '/mitosis default full');
+    await f.promptAsync('A', '/mitosis ultra');
+    await f.promptAsync('B', '/mitosis lite');
+    await f.promptAsync('A', '/mitosis off');
+    await f.promptAsync('A', 'ordinary task');
+    await f.promptAsync('B', '/mitosis default full');
     const before = snapshot(f.dir);
     if (host !== 'copilot') {
-      level(f.prompt('A', '/mitosis'), 'off');
-      level(f.prompt('B', '/mitosis'), 'lite');
-      level(f.prompt('C', '/mitosis'), 'full');
+      level(await f.promptAsync('A', '/mitosis'), 'off');
+      level(await f.promptAsync('B', '/mitosis'), 'lite');
+      level(await f.promptAsync('C', '/mitosis'), 'full');
     }
     assert.deepEqual(snapshot(f.dir), before);
-    assert.doesNotMatch(f.sub('A'), /MITOSIS MODE ACTIVE/);
-    if (host !== 'copilot') level(f.sub('B'), 'lite');
-    f.prompt('B', '/mitosis default review');
+    assert.doesNotMatch(await f.subAsync('A'), /MITOSIS MODE ACTIVE/);
+    if (host !== 'copilot') level(await f.subAsync('B'), 'lite');
+    await f.promptAsync('B', '/mitosis default review');
     assert.deepEqual(snapshot(f.dir), before, 'an unknown default value is a no-op');
-    f.start('A', 'clear');
-    if (host !== 'copilot') level(f.prompt('A', '/mitosis'), 'full');
+    await f.startAsync('A', 'clear');
+    if (host !== 'copilot') level(await f.promptAsync('A', '/mitosis'), 'full');
   });
 
   test(`${host}: help, debt and queries leave session and legacy trees byte-for-byte unchanged`, { concurrency: true }, async t => {
@@ -155,12 +157,12 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
     fs.mkdirSync(f.state, { recursive: true });
     fs.writeFileSync(path.join(f.state, '.ponytail-active'), 'ultra');
     fs.writeFileSync(path.join(f.state, '.mitosis-off'), 'host sentinel');
-    f.prompt('A', '/mitosis ultra');
-    f.prompt('B', '/mitosis off');
-    f.prompt('D', '/mitosis lite');
+    await f.promptAsync('A', '/mitosis ultra');
+    await f.promptAsync('B', '/mitosis off');
+    await f.promptAsync('D', '/mitosis lite');
     // Any first prompt initializes a Qoder session; settle C and the env
     // session with an ordinary message so skill prompts below are steady-state.
-    for (const id of ['C', undefined]) f.prompt(id, 'ordinary message');
+    for (const id of ['C', undefined]) await f.promptAsync(id, 'ordinary message');
     const before = snapshot(f.dir);
     const readOnlyPrompts = [
       '/mitosis',
@@ -178,8 +180,8 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder', 'dsh']) {
       '$mitosis:mitosis-review debt src',
     ];
     for (const id of ['A', 'B', 'C', 'D', undefined]) {
-      for (let offset = 0; offset < readOnlyPrompts.length; offset += 4) {
-        const batch = readOnlyPrompts.slice(offset, offset + 4);
+      for (let offset = 0; offset < readOnlyPrompts.length; offset += 5) {
+        const batch = readOnlyPrompts.slice(offset, offset + 5);
         const outs = await Promise.all(batch.map(text => f.promptAsync(id, text)));
         assert.deepEqual(snapshot(f.dir), before, `${host}/${id} must leave state tree byte-for-byte unchanged`);
         batch.forEach((text, i) => {

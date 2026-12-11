@@ -1599,27 +1599,81 @@ function runBatchedSyntaxChecks(rootDir, errors) {
   }
 
   if (jsFiles.length > 0) {
-    const jsProc = spawnSync(process.execPath, ['-e', NODE_BATCH_CHECK_SCRIPT], {
-      input: JSON.stringify(jsFiles),
-      encoding: 'utf8',
-    });
-    if (jsProc.error || jsProc.status !== 0) {
-      // Fallback to direct per-file node --check if batch runner failed unexpectedly
-      for (const jsFile of jsFiles) {
-        const proc = spawnSync(process.execPath, ['--check', jsFile], { encoding: 'utf8' });
-        if (proc.error || proc.status !== 0) {
-          const rel = toPosix(path.relative(rootDir, jsFile));
-          const detail = proc.error ? proc.error.message : (proc.stderr || proc.stdout || '').trim();
-          errors.push(`${rel}: Node syntax check failed: ${detail}`);
+    // Fast in-process CJS syntax compilation via V8 vm.compileFunction (same engine
+    // primitive as node --check for CommonJS). ESM candidates (.mjs, type:module
+    // subtrees, files mentioning import/export/await, or any compileFunction throw)
+    // delegate to node --check so ESM semantics and exact error messages match 100%.
+    const dirModuleTypeCache = new Map();
+    const isEsmDir = (dir) => {
+      const resolved = path.resolve(dir);
+      if (dirModuleTypeCache.has(resolved)) return dirModuleTypeCache.get(resolved);
+      let esm = false;
+      const pkgPath = path.join(resolved, 'package.json');
+      if (fs.existsSync(pkgPath)) {
+        try {
+          esm = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))?.type === 'module';
+        } catch {
+          esm = true;
+        }
+      } else {
+        const parent = path.dirname(resolved);
+        if (parent !== resolved && resolved.startsWith(path.resolve(rootDir))) {
+          esm = isEsmDir(parent);
         }
       }
-    } else {
-      const failures = JSON.parse(jsProc.stdout || '[]');
-      const failureMap = new Map(failures);
-      for (const jsFile of jsFiles) {
-        if (failureMap.has(jsFile)) {
-          const rel = toPosix(path.relative(rootDir, jsFile));
-          errors.push(`${rel}: Node syntax check failed: ${failureMap.get(jsFile)}`);
+      dirModuleTypeCache.set(resolved, esm);
+      return esm;
+    };
+
+    const needsSubprocessCheck = [];
+    for (const jsFile of jsFiles) {
+      if (jsFile.endsWith('.mjs') || isEsmDir(path.dirname(jsFile))) {
+        needsSubprocessCheck.push(jsFile);
+        continue;
+      }
+      try {
+        let code = fs.readFileSync(jsFile, 'utf8');
+        if (code.charCodeAt(0) === 0xfeff) code = code.slice(1);
+        if (code.startsWith('#!')) {
+          const nl = code.indexOf('\n');
+          code = nl === -1 ? '' : code.slice(nl);
+        }
+        if (/\b(?:import|export|await)\b/.test(code)) {
+          needsSubprocessCheck.push(jsFile);
+          continue;
+        }
+        vm.compileFunction(
+          code,
+          ['exports', 'require', 'module', '__filename', '__dirname'],
+          { filename: jsFile }
+        );
+      } catch {
+        needsSubprocessCheck.push(jsFile);
+      }
+    }
+
+    if (needsSubprocessCheck.length > 0) {
+      const jsProc = spawnSync(process.execPath, ['-e', NODE_BATCH_CHECK_SCRIPT], {
+        input: JSON.stringify(needsSubprocessCheck),
+        encoding: 'utf8',
+      });
+      if (jsProc.error || jsProc.status !== 0) {
+        for (const jsFile of needsSubprocessCheck) {
+          const proc = spawnSync(process.execPath, ['--check', jsFile], { encoding: 'utf8' });
+          if (proc.error || proc.status !== 0) {
+            const rel = toPosix(path.relative(rootDir, jsFile));
+            const detail = proc.error ? proc.error.message : (proc.stderr || proc.stdout || '').trim();
+            errors.push(`${rel}: Node syntax check failed: ${detail}`);
+          }
+        }
+      } else {
+        const failures = JSON.parse(jsProc.stdout || '[]');
+        const failureMap = new Map(failures);
+        for (const jsFile of needsSubprocessCheck) {
+          if (failureMap.has(jsFile)) {
+            const rel = toPosix(path.relative(rootDir, jsFile));
+            errors.push(`${rel}: Node syntax check failed: ${failureMap.get(jsFile)}`);
+          }
         }
       }
     }
@@ -1985,7 +2039,7 @@ function validateHookManifests(rootDir, errors) {
 
 // --- Main Bundle Check ---
 
-function checkBundle(rootDir = path.resolve(__dirname, '..')) {
+function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
   const ROOT = path.resolve(rootDir);
   const errors = [];
   const check = (condition, message) => {
@@ -2446,7 +2500,9 @@ function checkBundle(rootDir = path.resolve(__dirname, '..')) {
   scanBundleDangerousUnicode(ROOT, errors);
 
   // 12. Script syntax checks (skills, scripts, hooks, tests)
-  runBatchedSyntaxChecks(ROOT, errors);
+  if (!options.skipSyntaxChecks) {
+    runBatchedSyntaxChecks(ROOT, errors);
+  }
 
   const summary = `Validated ${skillsMap.size} skills, ${AGENTS.size} agents, ${WORKFLOWS.size} workflows, references and manifests.`;
   return {

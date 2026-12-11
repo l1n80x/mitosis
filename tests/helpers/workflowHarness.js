@@ -459,6 +459,8 @@ function extractFunctionFromSource(rawSource, fnName, filename = '<workflow>') {
   throw new Error(`Function '${fnName}' not found as a top-level function declaration in ${filename}`);
 }
 
+const LOAD_WORKFLOW_CACHE = new Map();
+
 function loadWorkflow(target, options = {}) {
   let source;
   let filename;
@@ -488,8 +490,14 @@ function loadWorkflow(target, options = {}) {
     throw new TypeError('loadWorkflow expected a file path, workflow source string, or { filePath | source }');
   }
 
+  const allowInvalid = options.allowInvalidMeta === true;
+  const cacheKey = `${filename}\0${checkFileStem ? 1 : 0}\0${allowInvalid ? 1 : 0}\0${source}`;
+  if (LOAD_WORKFLOW_CACHE.has(cacheKey)) {
+    return LOAD_WORKFLOW_CACHE.get(cacheKey);
+  }
+
   const { transformed, meta, metaErrors } = transformWorkflowBody(source, filename, checkFileStem);
-  if (metaErrors.length > 0 && options.allowInvalidMeta !== true) {
+  if (metaErrors.length > 0 && !allowInvalid) {
     const first = metaErrors[0];
     throw new Error(`${filename}:${first.line}:${first.col}: ${first.message}`);
   }
@@ -498,7 +506,7 @@ function loadWorkflow(target, options = {}) {
     '(async function(args,log,phase,agent,parallel,pipeline,budget,workflow){\n' + transformed + '\n})';
   const script = new vm.Script(wrapperSource, { filename, lineOffset: -1 });
 
-  return {
+  const compiled = {
     filename,
     source,
     meta,
@@ -512,6 +520,12 @@ function loadWorkflow(target, options = {}) {
       return extractFunctionFromSource(source, fnName, filename);
     },
   };
+  if (LOAD_WORKFLOW_CACHE.size >= 128) {
+    const firstKey = LOAD_WORKFLOW_CACHE.keys().next().value;
+    LOAD_WORKFLOW_CACHE.delete(firstKey);
+  }
+  LOAD_WORKFLOW_CACHE.set(cacheKey, compiled);
+  return compiled;
 }
 
 function buildBudgetController(budgetOpt) {

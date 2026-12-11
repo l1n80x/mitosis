@@ -7,18 +7,34 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 
+const PY_SHARD_SCRIPT = "import sys, unittest\nstart_dir, pattern, shard_idx, num_shards = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])\nsuite = unittest.defaultTestLoader.discover(start_dir=start_dir, pattern=pattern)\ncases = []\ndef collect(s):\n    for item in s:\n        if isinstance(item, unittest.TestSuite): collect(item)\n        else: cases.append(item)\ncollect(suite)\nif not cases:\n    sys.stderr.write(f\"No tests discovered in {start_dir} ({pattern})\\n\")\n    sys.exit(2)\nselected = cases[shard_idx::num_shards]\nsub = unittest.TestSuite(selected)\nres = unittest.TextTestRunner(verbosity=0).run(sub)\nsys.exit(0 if res.wasSuccessful() else 1)";
+
+function pyShards(name, flags, dir, pattern, shards) {
+  const out = [];
+  for (let i = 0; i < shards; i++) {
+    out.push({
+      group: name,
+      name: `${name}[${i + 1}/${shards}]`,
+      cmd: 'python3',
+      args: [...flags, '-c', PY_SHARD_SCRIPT, dir, pattern, String(i), String(shards)],
+    });
+  }
+  return out;
+}
+
 const SUITES = [
-  { name: 'bundle', cmd: process.execPath, args: ['scripts/checkBundle.js'] },
-  { name: 'ui-design:data', cmd: 'python3', args: ['-IB', 'skills/ui-design/scripts/validate_data.py'] },
-  { name: 'ui-design:tests', cmd: 'python3', args: ['-B', '-m', 'unittest', 'discover', '-s', 'skills/ui-design/scripts/tests', '-q'] },
+  { group: 'bundle', name: 'bundle', cmd: process.execPath, args: ['scripts/checkBundle.js'] },
+  { group: 'ui-design:data', name: 'ui-design:data', cmd: 'python3', args: ['-IB', 'skills/ui-design/scripts/validate_data.py'] },
+  ...pyShards('ui-design:tests', ['-B'], 'skills/ui-design/scripts/tests', 'test*.py', 3),
   ...(fs.existsSync(path.join(ROOT, 'evals', 'promptQuality', 'fixtureTests.py'))
-    ? [{ name: 'promptQuality', cmd: 'python3', args: ['-B', '-m', 'unittest', 'discover', '-s', 'evals/promptQuality', '-p', 'fixtureTests.py', '-q'] }]
+    ? pyShards('promptQuality', ['-B'], 'evals/promptQuality', 'fixtureTests.py', 3)
     : []),
-  { name: 'code-improver', cmd: 'python3', args: ['-IB', '-m', 'unittest', 'discover', '-s', 'skills/code-improver/scripts/tests', '-q'] },
-  { name: 'patch-validation', cmd: 'python3', args: ['-IB', '-m', 'unittest', 'discover', '-s', 'skills/patch-validation/scripts/tests', '-q'] },
-  { name: 'skill-craft', cmd: 'python3', args: ['-IB', '-m', 'unittest', 'discover', '-s', 'skills/skill-craft/scripts/tests', '-q'] },
-  { name: 'case-check', cmd: 'python3', args: ['-IB', '-m', 'unittest', 'discover', '-s', 'skills/case-check/scripts/tests', '-q'] },
+  { group: 'code-improver', name: 'code-improver', cmd: 'python3', args: ['-IB', '-m', 'unittest', 'discover', '-s', 'skills/code-improver/scripts/tests', '-q'] },
+  ...pyShards('patch-validation', ['-IB'], 'skills/patch-validation/scripts/tests', 'test*.py', 4),
+  ...pyShards('skill-craft', ['-IB'], 'skills/skill-craft/scripts/tests', 'test*.py', 3),
+  ...pyShards('case-check', ['-IB'], 'skills/case-check/scripts/tests', 'test*.py', 2),
   {
+    group: 'statechart',
     name: 'statechart',
     cmd: process.execPath,
     args: [
@@ -72,25 +88,36 @@ function runSuite(suite) {
 async function main() {
   const t0 = performance.now();
   const results = await Promise.all(SUITES.map(runSuite));
-  let failed = 0;
 
+  const groups = new Map();
   for (const r of results) {
-    const ok = r.code === 0 && !r.signal;
-    if (!ok) failed++;
-    const tag = ok ? 'PASS' : 'FAIL';
-    process.stdout.write(`[${tag}] ${r.suite.name} (${r.ms}ms)\n`);
-    if (!ok || r.suite.name === 'bundle') {
-      if (r.stdout.trim()) process.stdout.write(r.stdout.trimEnd() + '\n');
-      if (r.stderr.trim()) process.stderr.write(r.stderr.trimEnd() + '\n');
+    const g = groups.get(r.suite.group) || { ok: true, maxMs: 0, items: [] };
+    const itemOk = r.code === 0 && !r.signal;
+    if (!itemOk) g.ok = false;
+    if (r.ms > g.maxMs) g.maxMs = r.ms;
+    g.items.push({ ...r, itemOk });
+    groups.set(r.suite.group, g);
+  }
+
+  let failedGroups = 0;
+  for (const [groupName, g] of groups) {
+    if (!g.ok) failedGroups++;
+    const tag = g.ok ? 'PASS' : 'FAIL';
+    process.stdout.write(`[${tag}] ${groupName} (${g.maxMs}ms)\n`);
+    for (const r of g.items) {
+      if (!r.itemOk || groupName === 'bundle') {
+        if (r.stdout.trim()) process.stdout.write(r.stdout.trimEnd() + '\n');
+        if (r.stderr.trim()) process.stderr.write(r.stderr.trimEnd() + '\n');
+      }
     }
   }
 
   const totalMs = Math.round(performance.now() - t0);
-  if (failed > 0) {
-    process.stderr.write(`check failed: ${failed}/${results.length} suites failed in ${totalMs}ms\n`);
+  if (failedGroups > 0) {
+    process.stderr.write(`check failed: ${failedGroups}/${groups.size} suites failed in ${totalMs}ms\n`);
     process.exit(1);
   }
-  process.stdout.write(`All ${results.length} check suites passed in ${totalMs}ms.\n`);
+  process.stdout.write(`All ${groups.size} check suites passed in ${totalMs}ms.\n`);
 }
 
 main();
