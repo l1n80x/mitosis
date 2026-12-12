@@ -62,9 +62,10 @@ Match investigation breadth to question scope rather than fan-outing by reflex:
   following host delegation rules (`mitosis:deliberate`; execute sequentially
   when single-threaded or inline when subagents are unavailable). Give each
   `mitosis:researcher` a distinct angle, pinned versions, time frame, source
-  scope, and an explicit budget of `8–12` external lookups or tool steps so
-  workers return verified partial findings plus remaining gaps on budget
-  exhaustion instead of looping.
+  scope, a dedicated `.scratch/research/<topic>-<angle>.md` note path for
+  incremental writes, and an explicit budget of `8–12` external lookups or tool
+  steps so workers persist verified findings incrementally and return a concise
+  summary + link on completion or budget exhaustion.
 - **Straggler containment**: review findings as tracks complete; if peer tracks
   have finished and one worker stalls without progress, stop the stalled worker
   cleanly (`TaskStop`) rather than blocking indefinitely, and run at most one
@@ -78,9 +79,10 @@ Deliver a cited synthesis stating what is verified, what still needs a runnable
 probe, an explicit unresolved/conflicts summary whenever primary sources
 disagree or data is missing, and any user choices for `mitosis:grilling`. For
 high-stakes or number-heavy decisions, verify critical citations in a fresh pass
-before finalizing. When writable and note output is allowed, update an existing ticket or doc in place
-or save reusable syntheses to `.scratch/research/<slug>.md` and reply with the
-recommendation and link; keep read-only runs and quick lookups inline.
+before finalizing. Write and refine the synthesis incrementally in place on disk as findings land
+(the owning ticket/doc or `.scratch/research/<slug>.md`) rather than bulk-reading
+and one-shotting into chat, replying with the recommendation and link; keep only
+trivial single-fact lookups inline.
 
 Research goal:
 $ARGUMENTS

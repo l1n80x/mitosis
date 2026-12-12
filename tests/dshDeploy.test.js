@@ -275,6 +275,24 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(pkgManifest.exports['./hooks/locale/*.json'], './hooks-locale/*.json');
   assert.equal(pkgManifest.exports['./workflow-tool/icon'], './workflow-icon.svg');
   assert.equal(pkgManifest.exports['./workflow-tool/locale/*.json'], './workflow-locale/*.json');
+  assert.equal(pkgManifest.exports['./tool-isolation'], './tool-isolation.js');
+  assert.equal(pkgManifest.exports['./tool-isolation/icon'], './icon.svg');
+
+  // Named specialists must NOT mount unsolicited dsh-tool-skill, while mitosis-researcher has write+edit+web
+  const architectSection = patchText.slice(patchText.indexOf('id: preset-mitosis-architect'), patchText.indexOf('id: preset-mitosis-code-reviewer'));
+  assert.doesNotMatch(architectSection, /dsh-tool-skill/, 'named specialist without Skill in tools[] must omit dsh-tool-skill');
+  assert.ok(architectSection.includes('@local/dsh-mitosis/tool-isolation'));
+  const researcherSection = patchText.slice(patchText.indexOf('id: preset-mitosis-researcher'), patchText.indexOf('id: preset-mitosis-security-auditor'));
+  assert.match(researcherSection, /write: true/);
+  assert.match(researcherSection, /edit: true/);
+  assert.match(researcherSection, /search: true/);
+  assert.match(researcherSection, /fetch: true/);
+  assert.doesNotMatch(researcherSection, /dsh-tool-skill/);
+  // Confined workflow presets exist with dsh-tool-skill, without polluting subagent allowedAgentPresets
+  for (const wfPreset of ['mitosis-wf-ro', 'mitosis-wf-write', 'mitosis-wf-exec', 'mitosis-wf-worker']) {
+    assert.match(patchText, new RegExp('id: preset-' + wfPreset));
+    assert.doesNotMatch(patchText, new RegExp('- "' + wfPreset + '"'), wfPreset + ' must not pollute interactive subagent allowedAgentPresets');
+  }
 
   for (const iconFile of ['icon.svg', 'hooks-icon.svg', 'workflow-icon.svg']) {
     const svg = fs.readFileSync(path.join(bundleDir, iconFile), 'utf8');
@@ -333,10 +351,17 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   const effectCleanups = [];
   const activationCalls = [];
 
+  let finishChild1;
+  const child1Promise = new Promise((r) => { finishChild1 = r; });
+  let nextChildSeq = 1;
   const subagentsSvc = {
     async startActivation(spec) {
       activationCalls.push(spec);
-      return { childId: 'child-1', result: Promise.resolve({ stopReason: 'completed', output: 'ok' }) };
+      const id = 'child-' + (nextChildSeq++);
+      return {
+        childId: id,
+        result: id === 'child-1' ? child1Promise : Promise.resolve({ stopReason: 'completed', output: 'ok' }),
+      };
     },
   };
 
@@ -364,7 +389,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
           },
         });
         await new vm.Script(
-          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\n})()`
+          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nawait agent("Discover specs", { label: "discover", phase: "Extract", disallowedTools: ["Bash", "Edit", "Write"] });\nawait agent("Persist ledger", { label: "persist", disallowedTools: ["Bash", "Edit"] });\n})()`
         ).runInContext(vmCtx);
         return {
           stopReason: 'completed',
@@ -576,18 +601,59 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.deepEqual(wfOut.result, { verdict: 'CLEAN', checked: 1 });
   assert.equal(lastDisposedRunId, 'wf-run-1', 'workflow run must always be disposed');
 
-  assert.equal(activationCalls.length, 1);
-  assert.equal(
-    activationCalls[0].agentPreset,
-    'mitosis-spec-checker',
-    'specialist subagent must be routed to tool-isolated mitosis-spec-checker preset'
-  );
-  assert.doesNotMatch(
-    activationCalls[0].prompt[0].text,
-    /<!--mitosis-preset:/,
-    'internal preset routing marker must be stripped before reaching child model'
-  );
+  assert.equal(activationCalls.length, 3);
+  assert.equal(activationCalls[0].agentPreset, 'mitosis-spec-checker');
+  assert.equal(activationCalls[1].agentPreset, 'mitosis-wf-ro', 'untyped Bash+Edit+Write disallowed call must route to mitosis-wf-ro');
+  assert.equal(activationCalls[2].agentPreset, 'mitosis-wf-write', 'untyped Bash+Edit disallowed call must route to mitosis-wf-write');
+  for (const call of activationCalls) {
+    assert.doesNotMatch(call.prompt[0].text, /<!--mitosis-(?:preset|disallow):/, 'internal routing markers must be stripped');
+  }
   assert.match(activationCalls[0].prompt[0].text, /\[Specialist role: mitosis:spec-checker\]/);
+
+  // Disallowed tool guard blocks "edit" & "apply_patch" on active child-1 while allowing "write", then cleans up on settlement
+  assert.match(guards[0]({ name: 'edit', agent: { id: 'child-1' } }), /^BLOCKED: tool "edit" is disallowed/);
+  assert.match(guards[0]({ name: 'apply_patch', agent: { id: 'child-1' } }), /^BLOCKED: tool "apply_patch" is disallowed/);
+  assert.equal(guards[0]({ name: 'write', agent: { id: 'child-1' } }), undefined);
+  finishChild1({ stopReason: 'completed', output: 'ok' });
+  await child1Promise;
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(guards[0]({ name: 'edit', agent: { id: 'child-1' } }), undefined, 'disallowed map entry must clean up after child settles');
+
+  // agent/created enforces per-agent tools.restrict allowlist AND lifts read-only sandbox to workspace-write
+  const agentCreatedHandler = eventListeners.get('agent/created');
+  assert.equal(typeof agentCreatedHandler, 'function');
+  let restrictedFilter = null;
+  const sandboxEvents = [];
+  const fakeResAgent = {
+    id: 'res-agent-9',
+    session: {
+      append(type, data) {
+        sandboxEvents.push({ type, data });
+      },
+    },
+    ctx: {
+      plugin(plug) {
+        plug.apply({
+          tools: {
+            restrict(filter) {
+              restrictedFilter = filter;
+            },
+          },
+        });
+      },
+    },
+  };
+  cordisCtx.get = (svc) => {
+    if (svc === 'agentPresets') return { composedPreset: () => 'mitosis-researcher' };
+    if (svc === 'sandboxPolicy') return { defaultMode: 'read-only', overrideOf: () => 'read-only' };
+    return undefined;
+  };
+  agentCreatedHandler({ agent: fakeResAgent });
+  assert.deepEqual(sandboxEvents, [{ type: 'sandbox/mode', data: { mode: 'workspace-write' } }], 'read-only sandbox must be lifted to workspace-write');
+  assert.ok(restrictedFilter && Array.isArray(restrictedFilter.allow), 'agent.ctx.tools.restrict must be called with exact allowlist');
+  assert.ok(restrictedFilter.allow.includes('write') && restrictedFilter.allow.includes('edit') && restrictedFilter.allow.includes('web_search'));
+  assert.equal(restrictedFilter.allow.includes('skill'), false);
+  assert.equal(restrictedFilter.allow.includes('create_worktree'), false);
 
   // Cleanup restores original startActivation cleanly (HMR idempotency)
   for (const cleanup of effectCleanups) cleanup();

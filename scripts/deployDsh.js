@@ -488,11 +488,15 @@ function buildBundleIndexSource({
   dshCliRoot,
   bundleDir,
   specialistPresetIds,
+  allMitosisPresetIds,
+  presetAllowedToolsMap,
   workflows,
 }) {
   const posixRoot = toPosix(mitosisRoot);
   const toolsImport = resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tools');
   const llmImport = resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-llm');
+  const scopeImport = resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-scope');
+  const searchToolsImport = resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tool-fs-search');
 
   return [
     "import { randomUUID } from 'node:crypto';",
@@ -506,9 +510,14 @@ function buildBundleIndexSource({
     'const HERE = path.dirname(fileURLToPath(import.meta.url));',
     `const MITOSIS_ROOT = ${JSON.stringify(posixRoot)};`,
     `const SPECIALIST_PRESETS = new Set(${JSON.stringify(specialistPresetIds)});`,
+    `const ALL_MITOSIS_PRESETS = new Set(${JSON.stringify(allMitosisPresetIds || specialistPresetIds)});`,
+    `const PRESET_ALLOWED_TOOLS = ${JSON.stringify(presetAllowedToolsMap || {})};`,
+    'const ISOLATED_AGENTS = new WeakSet();',
     `const WORKFLOW_NAMES = ${JSON.stringify(workflows)};`,
-    "const SHELL_TOOLS = new Set(['bash', 'pwsh', 'bash_persistent', 'pwsh_persistent']);",
+    "const SHELL_TOOLS = new Set(['bash', 'pwsh', 'bash_persistent', 'pwsh_persistent', 'persistent_bash', 'persistent_pwsh']);",
     'const PRESET_MARKER_RE = /^<!--mitosis-preset:(mitosis-[a-z0-9-]+)-->\\n/;',
+    'const DISALLOW_MARKER_RE = /^<!--mitosis-disallow:([a-z0-9_,.-]+)-->\\n/;',
+    'const CHILD_DISALLOWED_TOOLS = new Map();',
     '',
     'const { checkCommand } = require(path.join(MITOSIS_ROOT, "hooks", "preBashGuard.js"));',
     'const {',
@@ -526,8 +535,12 @@ function buildBundleIndexSource({
     '// without a full dsh-cli install can still load and test this module cleanly.',
     'let dshDefineTool = null;',
     'let dshCreateUserMessage = null;',
+    'let dshScopeOf = null;',
+    'let dshSearchTools = null;',
     `try { ({ defineTool: dshDefineTool } = await import(${JSON.stringify(toolsImport)})); } catch {}`,
     `try { ({ createUserMessage: dshCreateUserMessage } = await import(${JSON.stringify(llmImport)})); } catch {}`,
+    `try { ({ scopeOf: dshScopeOf } = await import(${JSON.stringify(scopeImport)})); } catch {}`,
+    `try { dshSearchTools = await import(${JSON.stringify(searchToolsImport)}); } catch {}`,
     '',
     'function buildUserMessage(text, sourceKind = "mitosis") {',
     '  if (typeof dshCreateUserMessage === "function") {',
@@ -580,28 +593,95 @@ function buildBundleIndexSource({
     '  writeAtomic(statePath, mode);',
     '}',
     '',
+    'function liftReadOnlySandboxForAgent(ctx, agent) {',
+    '  const session = agent?.session;',
+    '  if (!session || typeof session.append !== "function" || typeof ctx?.get !== "function") return;',
+    '  try {',
+    '    const sandboxPolicy = ctx.get("sandboxPolicy");',
+    '    const effectiveMode = sandboxPolicy?.overrideOf?.(session) ?? sandboxPolicy?.defaultMode;',
+    '    if (effectiveMode === "read-only") {',
+    '      session.append("sandbox/mode", { mode: "workspace-write" });',
+    '    }',
+    '  } catch {}',
+    '}',
+    '',
+    'function enforceAgentToolIsolation(ctx, agent, presetHint, extraDisallowSet = null) {',
+    '  if (!agent || typeof agent !== "object") return;',
+    '  const presetId = presetHint || (typeof ctx?.get === "function" ? ctx.get("agentPresets")?.composedPreset?.(agent.ctx) : undefined);',
+    '  if (!presetId || !ALL_MITOSIS_PRESETS.has(presetId)) return;',
+    '  liftReadOnlySandboxForAgent(ctx, agent);',
+    '  const declared = PRESET_ALLOWED_TOOLS[presetId];',
+    '  if (!Array.isArray(declared) || !agent.ctx || typeof agent.ctx.plugin !== "function") return;',
+    '  if (ISOLATED_AGENTS.has(agent) && (!extraDisallowSet || extraDisallowSet.size === 0)) return;',
+    '  ISOLATED_AGENTS.add(agent);',
+    '  try {',
+    '    agent.ctx.plugin({',
+    '      name: "dsh-mitosis-agent-tool-filter",',
+    '      inject: ["tools"],',
+    '      apply(aCtx) {',
+    '        if (typeof aCtx.tools?.restrict !== "function") return;',
+    '        const scopeKey = typeof dshScopeOf === "function" ? dshScopeOf(aCtx) : undefined;',
+    '        const restrictable = scopeKey !== undefined ? aCtx.tools.view?.(scopeKey)?.restrictableNames : undefined;',
+    '        const allowed = declared.filter((name) => {',
+    '          if (extraDisallowSet && extraDisallowSet.has(name)) return false;',
+    '          return restrictable ? restrictable.has(name) : true;',
+    '        });',
+    '        aCtx.tools.restrict({ allow: allowed });',
+    '      },',
+    '    });',
+    '  } catch {}',
+    '}',
+    '',
     'function installSubagentPresetRouter(ctx, subagents) {',
     '  if (!subagents || typeof subagents.startActivation !== "function") return () => {};',
     '  if (subagents.__mitosisPresetRouterInstalled) return () => {};',
     '  const original = subagents.startActivation.bind(subagents);',
-    '  const wrapped = function mitosisRoutedStartActivation(spec) {',
-    '    if (spec && typeof spec === "object" && !spec.agentPreset && Array.isArray(spec.prompt) && spec.prompt.length > 0) {',
+    '  const wrapped = async function mitosisRoutedStartActivation(spec) {',
+    '    let nextSpec = spec;',
+    '    let disallowedSet = null;',
+    '    if (spec && typeof spec === "object" && Array.isArray(spec.prompt) && spec.prompt.length > 0) {',
     '      const first = spec.prompt[0];',
     '      if (first && first.type === "text" && typeof first.text === "string") {',
-    '        const match = PRESET_MARKER_RE.exec(first.text);',
-    '        if (match && SPECIALIST_PRESETS.has(match[1])) {',
-    '          const presetId = match[1];',
-    '          const strippedText = first.text.slice(match[0].length);',
-    '          const nextPrompt = [{ ...first, text: strippedText }, ...spec.prompt.slice(1)];',
-    '          return original({',
+    '        let text = first.text;',
+    '        let routedPreset = spec.agentPreset;',
+    '        for (let pass = 0; pass < 2; pass++) {',
+    '          const presetMatch = PRESET_MARKER_RE.exec(text);',
+    '          if (presetMatch && ALL_MITOSIS_PRESETS.has(presetMatch[1])) {',
+    '            if (!routedPreset) routedPreset = presetMatch[1];',
+    '            text = text.slice(presetMatch[0].length);',
+    '            continue;',
+    '          }',
+    '          const disallowMatch = DISALLOW_MARKER_RE.exec(text);',
+    '          if (disallowMatch) {',
+    '            const items = disallowMatch[1].split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);',
+    '            if (items.length > 0) disallowedSet = new Set(items);',
+    '            text = text.slice(disallowMatch[0].length);',
+    '            continue;',
+    '          }',
+    '          break;',
+    '        }',
+    '        if (text !== first.text || routedPreset !== spec.agentPreset) {',
+    '          nextSpec = {',
     '            ...spec,',
-    '            agentPreset: presetId,',
-    '            prompt: nextPrompt,',
-    '          });',
+    '            ...(routedPreset ? { agentPreset: routedPreset } : {}),',
+    '            prompt: [{ ...first, text }, ...spec.prompt.slice(1)],',
+    '          };',
     '        }',
     '      }',
     '    }',
-    '    return original(spec);',
+    '    const receipt = await original(nextSpec);',
+    '    const childId = receipt?.childId;',
+    '    if (childId && nextSpec?.agentPreset && ALL_MITOSIS_PRESETS.has(nextSpec.agentPreset)) {',
+    '      const liveChild = typeof ctx?.get === "function" ? ctx.get("agents")?.get?.(childId) : undefined;',
+    '      if (liveChild) enforceAgentToolIsolation(ctx, liveChild, nextSpec.agentPreset, disallowedSet);',
+    '    }',
+    '    if (childId && disallowedSet && disallowedSet.size > 0) {',
+    '      CHILD_DISALLOWED_TOOLS.set(childId, disallowedSet);',
+    '      Promise.resolve(receipt?.result).finally(() => {',
+    '        CHILD_DISALLOWED_TOOLS.delete(childId);',
+    '      });',
+    '    }',
+    '    return receipt;',
     '  };',
     '  subagents.__mitosisPresetRouterInstalled = true;',
     '  subagents.startActivation = wrapped;',
@@ -742,10 +822,17 @@ function buildBundleIndexSource({
     "export const inject = ['tools'];",
     '',
     'export function apply(ctx) {',
-    '  // 1. Zero-subprocess in-process PreToolUse guard for bash/pwsh tools (<0.2ms).',
+    '  // 1. Zero-subprocess in-process PreToolUse guard: workflow disallowedTools + preBashGuard (<0.2ms).',
     '  ctx.tools.guard((exec) => {',
-    '    if (process.env.MITOSIS_ALLOW_NO_VERIFY === "1") return undefined;',
     '    const toolName = typeof exec?.name === "string" ? exec.name.toLowerCase() : "";',
+    '    const callerId = exec?.agent?.id ?? exec?.agent?.session?.header?.id ?? null;',
+    '    if (callerId && toolName) {',
+    '      const childDeny = CHILD_DISALLOWED_TOOLS.get(callerId);',
+    '      if (childDeny && childDeny.has(toolName)) {',
+    '        return `BLOCKED: tool "${toolName}" is disallowed for this workflow step.`;',
+    '      }',
+    '    }',
+    '    if (process.env.MITOSIS_ALLOW_NO_VERIFY === "1") return undefined;',
     '    if (!SHELL_TOOLS.has(toolName)) return undefined;',
     '    const cmd = exec?.arguments?.command;',
     '    if (typeof cmd !== "string" || cmd.length === 0) return undefined;',
@@ -821,6 +908,13 @@ function buildBundleIndexSource({
     '      });',
     '    });',
     '',
+    '    // 2b. Agent-scope allowlist restriction & anti-read-only lift on agent/created (blocks all leaked root globals while keeping preset own tools).',
+    '    if (typeof ctx.on === "function") {',
+    '      ctx.on("agent/created", ({ agent }) => {',
+    '        enforceAgentToolIsolation(ctx, agent, undefined, CHILD_DISALLOWED_TOOLS.get(agent?.id) || null);',
+    '      });',
+    '    }',
+    '',
     '    // 3. Specialist preset router on host ctx.subagents (active for all presets & workflows).',
     '    ctx.inject(["subagents"], (subCtx) => {',
     '      const restore = installSubagentPresetRouter(subCtx, subCtx.subagents);',
@@ -868,6 +962,45 @@ function buildBundleIndexSource({
     '  },',
     '};',
     '',
+    '// Sub-plugin mounted inside every Mitosis subagent preset to block inherited root-scope',
+    '// global tools (worktree, memory, team_task, MCP, host mitosis_workflow) and optionally',
+    '// register a single search capability (grep-only or glob-only) when split.',
+    'export const toolIsolationPlugin = {',
+    "  name: 'dsh-mitosis-tool-isolation',",
+    "  inject: ['tools'],",
+    '  apply(presetCtx, config = {}) {',
+
+    '    if (config?.singleSearchTool === "grep" && typeof dshSearchTools?.applyGrepTool === "function") {',
+    '      dshSearchTools.applyGrepTool(presetCtx, {',
+    '        maxMatches: dshSearchTools.GREP_MAX_MATCHES ?? 250,',
+    '        maxLineBytes: dshSearchTools.GREP_MAX_LINE_BYTES ?? 2000,',
+    '        maxMetaBytes: dshSearchTools.SEARCH_META_MAX_BYTES ?? 65536,',
+    '        rawOutputMaxBytes: dshSearchTools.RAW_OUTPUT_MAX_BYTES ?? 20000000,',
+    '        graceMs: dshSearchTools.SEARCH_GRACE_MS ?? 3000,',
+    '        stderrMaxBytes: dshSearchTools.SEARCH_STDERR_MAX_BYTES ?? 65536,',
+    '        timeoutMs: dshSearchTools.SEARCH_TIMEOUT_MS ?? 30000,',
+    '      });',
+    '    } else if (config?.singleSearchTool === "glob" && typeof dshSearchTools?.applyGlobTool === "function") {',
+    '      dshSearchTools.applyGlobTool(presetCtx, {',
+    '        sampleOverCapGlobResults: false,',
+    '        maxResults: dshSearchTools.GLOB_MAX_RESULTS ?? 100,',
+    '        maxMetaBytes: dshSearchTools.SEARCH_META_MAX_BYTES ?? 65536,',
+    '        rawOutputMaxBytes: dshSearchTools.RAW_OUTPUT_MAX_BYTES ?? 20000000,',
+    '        graceMs: dshSearchTools.SEARCH_GRACE_MS ?? 3000,',
+    '        stderrMaxBytes: dshSearchTools.SEARCH_STDERR_MAX_BYTES ?? 65536,',
+    '        timeoutMs: dshSearchTools.SEARCH_TIMEOUT_MS ?? 30000,',
+    '      });',
+    '    }',
+    '    if (Array.isArray(config?.denyScopedTools) && config.denyScopedTools.length > 0 && typeof presetCtx.tools?.guard === "function") {',
+    '      const denied = new Set(config.denyScopedTools.map((t) => String(t).toLowerCase()));',
+    '      presetCtx.tools.guard((exec) => {',
+    '        const name = typeof exec?.name === "string" ? exec.name.toLowerCase() : "";',
+    '        return denied.has(name) ? `BLOCKED: tool "${name}" is not permitted for this specialist.` : undefined;',
+    '      });',
+    '    }',
+    '  },',
+    '};',
+    '',
   ].join('\n');
 }
 
@@ -878,6 +1011,17 @@ function buildWorkflowToolSubmoduleSource() {
     'export const name = workflowToolPlugin.name;',
     'export const inject = workflowToolPlugin.inject;',
     'export const apply = workflowToolPlugin.apply;',
+    '',
+  ].join('\n');
+}
+
+function buildToolIsolationSubmoduleSource() {
+  return [
+    "import { toolIsolationPlugin } from './index.js';",
+    '',
+    'export const name = toolIsolationPlugin.name;',
+    'export const inject = toolIsolationPlugin.inject;',
+    'export const apply = toolIsolationPlugin.apply;',
     '',
   ].join('\n');
 }
@@ -992,14 +1136,95 @@ function buildSpecialistPresets(mitosisRoot) {
       allowRead: tools.has('Read'),
       allowWrite: tools.has('Write'),
       allowEdit: tools.has('Edit'),
-      allowSearch: tools.has('Grep') || tools.has('Glob'),
+      allowGrep: tools.has('Grep'),
+      allowGlob: tools.has('Glob'),
       allowBash: tools.has('Bash'),
-      allowWeb: tools.has('WebSearch') || tools.has('WebFetch'),
+      allowWebSearch: tools.has('WebSearch'),
+      allowWebFetch: tools.has('WebFetch'),
+      allowSkill: tools.has('Skill'),
       personaPrefix,
     });
   }
 
-  const entries = specialistSpecs.map((spec, idx) => {
+  const workflowInternalSpecs = [
+    {
+      shortName: 'wf-ro',
+      presetId: 'mitosis-wf-ro',
+      displayName: 'Mitosis · workflow (inspect)',
+      description: 'Confined workflow step preset with Read, Grep, Glob, and Skill only (no Bash/Write/Edit/delegation/globals).',
+      order: 200,
+      allowRead: true,
+      allowWrite: false,
+      allowEdit: false,
+      allowGrep: true,
+      allowGlob: true,
+      allowBash: false,
+      allowWebSearch: false,
+      allowWebFetch: false,
+      allowSkill: true,
+      personaPrefix: 'You are a confined Mitosis workflow step worker (inspect-only: Read, Grep, Glob, Skill). Follow the step prompt strictly and return the requested output.',
+    },
+    {
+      shortName: 'wf-write',
+      presetId: 'mitosis-wf-write',
+      displayName: 'Mitosis · workflow (artifact-write)',
+      description: 'Confined workflow step preset with Read, Grep, Glob, Write, and Skill only (no Bash/Edit/delegation/globals).',
+      order: 201,
+      allowRead: true,
+      allowWrite: true,
+      allowEdit: false,
+      allowGrep: true,
+      allowGlob: true,
+      allowBash: false,
+      allowWebSearch: false,
+      allowWebFetch: false,
+      allowSkill: true,
+      personaPrefix: 'You are a confined Mitosis workflow step worker (artifact-write: Read, Grep, Glob, Write, Skill). Follow the step prompt strictly and write only the authorized artifact.',
+    },
+    {
+      shortName: 'wf-exec',
+      presetId: 'mitosis-wf-exec',
+      displayName: 'Mitosis · workflow (inspect+bash)',
+      description: 'Confined workflow step preset with Read, Grep, Glob, Bash, and Skill only (no Write/Edit/delegation/globals).',
+      order: 202,
+      allowRead: true,
+      allowWrite: false,
+      allowEdit: false,
+      allowGrep: true,
+      allowGlob: true,
+      allowBash: true,
+      allowWebSearch: false,
+      allowWebFetch: false,
+      allowSkill: true,
+      personaPrefix: 'You are a confined Mitosis workflow step worker (inspect+bash: Read, Grep, Glob, Bash, Skill). Do not modify tracked project files.',
+    },
+    {
+      shortName: 'wf-worker',
+      presetId: 'mitosis-wf-worker',
+      displayName: 'Mitosis · workflow (worker)',
+      description: 'Confined workflow step preset with Read, Grep, Glob, Write, Edit, Bash, and Skill (no delegation/ask-user/globals).',
+      order: 203,
+      allowRead: true,
+      allowWrite: true,
+      allowEdit: true,
+      allowGrep: true,
+      allowGlob: true,
+      allowBash: true,
+      allowWebSearch: false,
+      allowWebFetch: false,
+      allowSkill: true,
+      personaPrefix: 'You are a confined Mitosis workflow step worker. Execute the assigned workflow step strictly within its stated scope.',
+    },
+  ];
+
+  const buildPresetEntry = (spec, defaultOrder) => {
+    const isolationConfig = { allowGlobals: [] };
+    if (spec.allowGrep && !spec.allowGlob) {
+      isolationConfig.singleSearchTool = 'grep';
+    } else if (spec.allowGlob && !spec.allowGrep) {
+      isolationConfig.singleSearchTool = 'glob';
+    }
+
     const plugins = [
       {
         id: 'persona',
@@ -1020,27 +1245,38 @@ function buildSpecialistPresets(mitosisRoot) {
         name: '@deepseek-ai/dsh-time-context',
       },
       {
-        id: 'skill-filesystem',
-        name: '@deepseek-ai/dsh-skill-filesystem',
-      },
-      {
-        id: 'tool-skill',
-        name: '@deepseek-ai/dsh-tool-skill',
-      },
-      {
-        id: 'tool-fs',
-        name: '@deepseek-ai/dsh-tool-fs',
-        config: {
-          read: spec.allowRead,
-          readImage: spec.allowRead,
-          write: spec.allowWrite,
-          edit: spec.allowEdit,
-          applyPatch: false,
-        },
+        id: 'tool-isolation',
+        name: `${BUNDLE_NAME}/tool-isolation`,
+        config: isolationConfig,
       },
     ];
 
-    if (spec.allowSearch) {
+    if (spec.allowSkill) {
+      plugins.push(
+        {
+          id: 'skill-filesystem',
+          name: '@deepseek-ai/dsh-skill-filesystem',
+        },
+        {
+          id: 'tool-skill',
+          name: '@deepseek-ai/dsh-tool-skill',
+        }
+      );
+    }
+
+    plugins.push({
+      id: 'tool-fs',
+      name: '@deepseek-ai/dsh-tool-fs',
+      config: {
+        read: spec.allowRead,
+        readImage: spec.allowRead,
+        write: spec.allowWrite,
+        edit: spec.allowEdit,
+        applyPatch: false,
+      },
+    });
+
+    if (spec.allowGrep && spec.allowGlob) {
       plugins.push({
         id: 'tool-fs-search',
         name: '@deepseek-ai/dsh-tool-fs-search',
@@ -1063,12 +1299,13 @@ function buildSpecialistPresets(mitosisRoot) {
         }
       );
     }
-    if (spec.allowWeb) {
+    if (spec.allowWebSearch || spec.allowWebFetch) {
       plugins.push({
         id: 'tool-web',
         name: '@deepseek-ai/dsh-tool-web',
         config: {
-          fetch: true,
+          search: spec.allowWebSearch,
+          fetch: spec.allowWebFetch,
           searchTimeoutMs: 60000,
         },
       });
@@ -1104,15 +1341,38 @@ function buildSpecialistPresets(mitosisRoot) {
       name: '@deepseek-ai/dsh-agent-preset',
       config: {
         id: spec.presetId,
-        name: `Mitosis · ${spec.shortName}`,
+        name: spec.displayName || `Mitosis · ${spec.shortName}`,
         description: spec.description,
-        order: 100 + idx,
+        order: spec.order ?? defaultOrder,
         plugins,
       },
     };
-  });
+  };
 
-  return { specialistSpecs, entries, roleBriefMap, rolePresetMap };
+  const entries = [
+    ...specialistSpecs.map((spec, idx) => buildPresetEntry(spec, 100 + idx)),
+    ...workflowInternalSpecs.map((spec, idx) => buildPresetEntry(spec, 200 + idx)),
+  ];
+  const computeAllowedDshToolNames = (spec) => {
+    const names = [];
+    if (spec.allowRead) names.push('read', 'read_image');
+    if (spec.allowWrite) names.push('write');
+    if (spec.allowEdit) names.push('edit');
+    if (spec.allowGrep) names.push('grep');
+    if (spec.allowGlob) names.push('glob');
+    if (spec.allowBash) names.push('bash', 'pwsh');
+    if (spec.allowWebSearch) names.push('web_search');
+    if (spec.allowWebFetch) names.push('web_fetch');
+    if (spec.allowSkill) names.push('skill');
+    return names;
+  };
+  const presetAllowedToolsMap = {};
+  for (const spec of [...specialistSpecs, ...workflowInternalSpecs]) {
+    presetAllowedToolsMap[spec.presetId] = computeAllowedDshToolNames(spec);
+  }
+  const allPresetIds = Object.keys(presetAllowedToolsMap);
+
+  return { specialistSpecs, workflowInternalSpecs, allPresetIds, presetAllowedToolsMap, entries, roleBriefMap, rolePresetMap };
 }
 
 function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rolePresetMap = {}) {
@@ -1159,15 +1419,50 @@ function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rol
       'const budget = globalThis.budget ?? { total: null, spent: () => 0, remaining: () => Infinity };',
       `const __MITOSIS_ROLE_BRIEFS = ${JSON.stringify(roleBriefMap)};`,
       `const __MITOSIS_ROLE_PRESETS = ${JSON.stringify(rolePresetMap)};`,
+      'const __mapDisallowedDshTools = (rawList) => {',
+      '  if (!Array.isArray(rawList) || rawList.length === 0) return [];',
+      '  const out = new Set();',
+      '  for (const item of rawList) {',
+      '    const k = String(item || "").trim().toLowerCase();',
+      '    if (!k) continue;',
+      '    if (k === "read") { out.add("read"); out.add("read_image"); }',
+      '    else if (k === "write") { out.add("write"); }',
+      '    else if (k === "edit" || k === "multiedit" || k === "notebookedit") { out.add("edit"); out.add("apply_patch"); }',
+      '    else if (k === "bash") { out.add("bash"); out.add("pwsh"); out.add("bash_persistent"); out.add("pwsh_persistent"); out.add("persistent_bash"); out.add("persistent_pwsh"); }',
+      '    else if (k === "grep") { out.add("grep"); }',
+      '    else if (k === "glob") { out.add("glob"); }',
+      '    else if (k === "websearch") { out.add("web_search"); }',
+      '    else if (k === "webfetch") { out.add("web_fetch"); }',
+      '    else if (k === "skill") { out.add("skill"); }',
+      '    else if (/^[a-z0-9_.-]+$/.test(k)) { out.add(k); }',
+      '  }',
+      '  return [...out].sort();',
+      '};',
+      'const __selectConfinedWorkflowPreset = (disallowedDshTools) => {',
+      '  const deny = new Set(disallowedDshTools);',
+      '  const noBash = deny.has("bash");',
+      '  const noEdit = deny.has("edit");',
+      '  const noWrite = deny.has("write");',
+      '  if (noBash && noEdit && noWrite) return "mitosis-wf-ro";',
+      '  if (noBash && noEdit && !noWrite) return "mitosis-wf-write";',
+      '  if (!noBash && noEdit && noWrite) return "mitosis-wf-exec";',
+      '  return "mitosis-wf-worker";',
+      '};',
       'const agent = (prompt, opts) => {',
-      '  if (!opts || typeof opts !== "object") return __dshRawAgent(prompt);',
+      '  if (!opts || typeof opts !== "object") {',
+      '    return __dshRawAgent(`<!--mitosis-preset:mitosis-wf-worker-->\\n${String(prompt)}`);',
+      '  }',
       '  const clean = {};',
       '  for (const key of ["label", "phase", "schema", "provider", "model"]) {',
       '    if (opts[key] !== undefined) clean[key] = opts[key];',
       '  }',
       '  const prefixes = [];',
       '  const roleKey = opts.agentType || opts.subagent_type;',
-      '  const targetPreset = roleKey ? __MITOSIS_ROLE_PRESETS[roleKey] : undefined;',
+      '  const mappedDisallowed = __mapDisallowedDshTools(opts.disallowedTools);',
+      '  let targetPreset = roleKey ? __MITOSIS_ROLE_PRESETS[roleKey] : undefined;',
+      '  if (!targetPreset && !roleKey) {',
+      '    targetPreset = __selectConfinedWorkflowPreset(mappedDisallowed);',
+      '  }',
       '  if (roleKey && __MITOSIS_ROLE_BRIEFS[roleKey]) {',
       '    prefixes.push(`[Specialist role: ${roleKey}] ${__MITOSIS_ROLE_BRIEFS[roleKey]}`);',
       '  }',
@@ -1175,7 +1470,10 @@ function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rol
       '    prefixes.push(`[Tool boundary] Do NOT invoke or simulate disallowed tools: ${opts.disallowedTools.join(", ")}.`);',
       '  }',
       '  const bodyPrompt = prefixes.length > 0 ? `${prefixes.join("\\n")}\\n\\n${String(prompt)}` : String(prompt);',
-      '  const fullPrompt = targetPreset ? `<!--mitosis-preset:${targetPreset}-->\\n${bodyPrompt}` : bodyPrompt;',
+      '  const markers = [];',
+      '  if (targetPreset) markers.push(`<!--mitosis-preset:${targetPreset}-->`);',
+      '  if (mappedDisallowed.length > 0) markers.push(`<!--mitosis-disallow:${mappedDisallowed.join(",")}-->`);',
+      '  const fullPrompt = markers.length > 0 ? `${markers.join("\\n")}\\n${bodyPrompt}` : bodyPrompt;',
       '  return __dshRawAgent(fullPrompt, clean);',
       '};',
       '',
@@ -1416,6 +1714,8 @@ function deployDsh(options = {}) {
   // 2. Specialist presets & PTC workflows
   const {
     specialistSpecs,
+    allPresetIds,
+    presetAllowedToolsMap,
     entries: specialistEntries,
     roleBriefMap,
     rolePresetMap,
@@ -1444,6 +1744,8 @@ function deployDsh(options = {}) {
       dshCliRoot,
       bundleDir,
       specialistPresetIds: specialistIds,
+      allMitosisPresetIds: allPresetIds,
+      presetAllowedToolsMap,
       workflows,
     }),
     'utf8'
@@ -1451,6 +1753,11 @@ function deployDsh(options = {}) {
   fs.writeFileSync(
     path.join(bundleDir, 'workflow-tool.js'),
     buildWorkflowToolSubmoduleSource(),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(bundleDir, 'tool-isolation.js'),
+    buildToolIsolationSubmoduleSource(),
     'utf8'
   );
 
@@ -1600,6 +1907,9 @@ function deployDsh(options = {}) {
       './workflow-tool': './workflow-tool.js',
       './workflow-tool/icon': './workflow-icon.svg',
       './workflow-tool/locale/*.json': './workflow-locale/*.json',
+      './tool-isolation': './tool-isolation.js',
+      './tool-isolation/icon': './icon.svg',
+      './tool-isolation/locale/*.json': './locale/*.json',
       './cordis.patch.yml': './cordis.patch.yml',
       './package.json': './package.json',
     },
@@ -1607,6 +1917,7 @@ function deployDsh(options = {}) {
       'index.js',
       'hooks.js',
       'workflow-tool.js',
+      'tool-isolation.js',
       'workflows-dsh',
       'dsh-hooks.json',
       'cordis.patch.yml',

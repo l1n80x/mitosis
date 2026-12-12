@@ -30,9 +30,9 @@ Decompose open design, review, or root-cause questions into orthogonal perspecti
 
 | Writability Tier | Mitosis Subagents | Isolation Rule |
 | --- | --- | --- |
-| `READ_ONLY` | `mitosis:architect`, `mitosis:code-reviewer`, `mitosis:security-auditor`, `mitosis:perf-analyst`, `mitosis:skill-reviewer`, `mitosis:task-validator` (plus `mitosis:researcher` when no note output is authorized) | Hold zero file-mutation tools; fan out concurrently without write locks. |
+| `READ_ONLY` | `mitosis:architect`, `mitosis:code-reviewer`, `mitosis:security-auditor`, `mitosis:perf-analyst`, `mitosis:skill-reviewer`, `mitosis:task-validator` | Hold zero file-mutation tools; fan out concurrently without write locks. |
 | `ARTIFACT_WRITER` | `mitosis:function-analyzer`, `mitosis:spec-checker` | Restricted to `Read`, `Grep`, `Glob`, `Write` (`Edit` and `Bash` disabled); assign disjoint `.scratch/` `outDir` paths and never touch tracked source. |
-| `Mutating` | `mitosis:implementer`, `mitosis:fixer`, `mitosis:debug-analyst` (plus `mitosis:researcher` when writing an authorized note or `/tmp` probe) | Modify working trees or run verification suites; partition non-overlapping file ownership (`SCOPE` or brief paths) and set `isolation: "worktree"` whenever concurrent writes could collide. |
+| `Mutating` | `mitosis:implementer`, `mitosis:fixer`, `mitosis:debug-analyst`, `mitosis:researcher` (assign disjoint `.scratch/research/<slug>.md` paths when fanning out) | Modify working trees or run verification suites; partition non-overlapping file ownership (`SCOPE` or brief paths) and set `isolation: "worktree"` whenever concurrent writes could collide. |
 
 Enforce **single-writer ownership on resume**: after resuming an active worker via `SendMessage`, never spawn a duplicate overlapping writer for the same target files ([references/deltaVerification.md](references/deltaVerification.md)).
 
