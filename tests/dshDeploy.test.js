@@ -278,16 +278,25 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(pkgManifest.exports['./tool-isolation'], './tool-isolation.js');
   assert.equal(pkgManifest.exports['./tool-isolation/icon'], './icon.svg');
 
-  // Named specialists must NOT mount unsolicited dsh-tool-skill, while mitosis-researcher has write+edit+web
+  // Each named specialist mounts role-matched agent-skills/<role> + dsh-tool-skill using 100% native @deepseek-ai/* rows
   const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
-  assert.doesNotMatch(architectSection, /dsh-tool-skill/, 'named specialist without Skill in tools[] must omit dsh-tool-skill');
+  assert.match(architectSection, /agent-skills\/architect"/);
+  assert.match(architectSection, /dsh-tool-skill/);
   assert.doesNotMatch(architectSection, /@local\/dsh-mitosis\//, 'specialist presets must use 100% native @deepseek-ai/* rows so live DSH hot-reload never hits subpath exports cache misses');
   const researcherSection = patchText.slice(patchText.indexOf('preset-mitosis-researcher'), patchText.indexOf('preset-mitosis-security-auditor'));
   assert.match(researcherSection, /write: true/);
   assert.match(researcherSection, /edit: true/);
   assert.match(researcherSection, /search: true/);
   assert.match(researcherSection, /fetch: true/);
-  assert.doesNotMatch(researcherSection, /dsh-tool-skill/);
+  assert.match(researcherSection, /agent-skills\/researcher"/);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')).sort(), ['audit-map']);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')).sort(), ['spec-audit']);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'researcher')).sort(), ['context-management', 'doc-standard', 'research', 'tdd']);
+  assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'implementer')).includes('ui-design'), true);
+  assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'implementer')).includes('grilling'), false);
+  // Deployed DSH skill markdown strips Claude-only mitosis:<skill> and mitosis:<agent> namespace prefixes
+  const dshChartSkill = fs.readFileSync(path.join(bundleDir, 'dsh-skills', 'chart', 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(dshChartSkill, /mitosis:(?:grilling|tdd|work|implementer)/);
   // Confined workflow presets exist with dsh-tool-skill, without polluting subagent allowedAgentPresets
   for (const wfPreset of ['mitosis-wf-ro', 'mitosis-wf-write', 'mitosis-wf-exec', 'mitosis-wf-worker']) {
     assert.match(patchText, new RegExp('id: "?preset-' + wfPreset + '"?'));
@@ -652,7 +661,14 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.deepEqual(sandboxEvents, [{ type: 'sandbox/mode', data: { mode: 'workspace-write' } }], 'read-only sandbox must be lifted to workspace-write');
   assert.ok(restrictedFilter && Array.isArray(restrictedFilter.allow), 'agent.ctx.tools.restrict must be called with exact allowlist');
   assert.ok(restrictedFilter.allow.includes('write') && restrictedFilter.allow.includes('edit') && restrictedFilter.allow.includes('web_search'));
-  assert.equal(restrictedFilter.allow.includes('skill'), false);
+  assert.equal(restrictedFilter.allow.includes('skill'), true);
+
+  // tools/execute waterfall normalizes "mitosis:<skill>" and "/mitosis:<skill>" to bare DSH skill names
+  const toolsExecHandler = eventListeners.get('tools/execute');
+  assert.equal(typeof toolsExecHandler, 'function');
+  const skillExecObj = { name: 'skill', arguments: Object.freeze({ name: '/mitosis:code-review' }) };
+  await toolsExecHandler(skillExecObj, async () => 'done');
+  assert.equal(skillExecObj.arguments.name, 'code-review');
   assert.equal(restrictedFilter.allow.includes('create_worktree'), false);
 
   // Cleanup restores original startActivation cleanly (HMR idempotency)

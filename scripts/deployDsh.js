@@ -840,6 +840,20 @@ function buildBundleIndexSource({
     '    return verdict?.blocked ? (verdict.reason || "BLOCKED: git verification hook bypass forbidden.") : undefined;',
     '  });',
     '',
+    '  // 1b. Normalize Claude-namespaced or slash-prefixed skill tool calls ("mitosis:foo", "/mitosis:foo", "/foo" -> "foo").',
+    '  if (typeof ctx.on === "function") {',
+    '    ctx.on("tools/execute", async (exec, next) => {',
+    '      if (exec && typeof exec.name === "string" && exec.name.toLowerCase() === "skill" && exec.arguments && typeof exec.arguments.name === "string") {',
+    '        const raw = exec.arguments.name;',
+    '        const norm = raw.trim().replace(/^[/]+/, "").replace(/^mitosis:/i, "").replace(/^[/]+/, "");',
+    '        if (norm && norm !== raw) {',
+    '          exec.arguments = Object.freeze({ ...exec.arguments, name: norm });',
+    '        }',
+    '      }',
+    '      return next();',
+    '    });',
+    '  }',
+    '',
     '  // 2. Native /mitosis slash command (optional child injection: skipped gracefully on headless/sdk).',
     '  if (typeof ctx.inject === "function") {',
     '    ctx.inject(["commands"], (cmdCtx) => {',
@@ -1026,7 +1040,7 @@ function buildToolIsolationSubmoduleSource() {
   ].join('\n');
 }
 
-function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patchFileName) {
+function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patchFileName, dshSkillsPosixDir = null) {
   const expectedHeader = `- insert:\n    - id: preset-${presetId}`;
   if (!shippedText.includes(expectedHeader)) {
     throw new Error(`Unexpected header layout in shipped ${patchFileName}`);
@@ -1065,6 +1079,21 @@ function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patc
     patched = patched.replace(wfAnchor, mitosisWfRow);
   }
 
+  const toolSkillAnchor = "          - id: tool-skill\n            name: '@deepseek-ai/dsh-tool-skill'";
+  if (dshSkillsPosixDir && patched.includes(toolSkillAnchor)) {
+    const mitosisSkillsRow = [
+      '          - id: mitosis-skills',
+      "            name: '@deepseek-ai/dsh-skill-filesystem'",
+      '            config:',
+      "              providerName: 'mitosis'",
+      '              includeDefaultRoots: false',
+      '              watch: false',
+      `              bundledSkillDir: ${JSON.stringify(dshSkillsPosixDir)}`,
+      toolSkillAnchor,
+    ].join('\n');
+    patched = patched.replace(toolSkillAnchor, mitosisSkillsRow);
+  }
+
   return patched
     .replace('- insert:\n', '')
     .replace(/^    /gm, '');
@@ -1097,28 +1126,42 @@ function discoverAllowedModelsFromProfilePatch(profilePatchPath, dshCliRoot) {
   return [];
 }
 
-function buildSpecialistPresets(mitosisRoot) {
+function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider = true) {
   const agentsDir = path.join(mitosisRoot, 'agents');
+  const allSkillNames = discoverMitosisSkills(mitosisRoot);
+  const availableSkillSet = new Set(allSkillNames);
+  const agentFiles = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).sort();
+  const agentNameSet = new Set(agentFiles.map((f) => f.replace(/\.md$/, '')));
   const specialistSpecs = [];
   const roleBriefMap = {};
   const rolePresetMap = {};
   const posixRoot = toPosix(mitosisRoot);
+  const dshSkillsPosix = toPosix(path.join(bundleDir, 'dsh-skills'));
+  const agentSkillsPosixRoot = toPosix(path.join(bundleDir, 'agent-skills'));
 
-  for (const file of fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).sort()) {
+  for (const file of agentFiles) {
     const fullPath = path.join(agentsDir, file);
     const { frontmatter, body } = extractMarkdownDocument(fs.readFileSync(fullPath, 'utf8'), fullPath);
     const shortName = String(frontmatter.name || '').trim();
     if (!shortName) throw new Error(`Missing agent name in ${fullPath}`);
     const presetId = `mitosis-${shortName}`;
     const tools = new Set(Array.isArray(frontmatter.tools) ? frontmatter.tools.map(String) : []);
-    const description = String(frontmatter.description || '').trim();
+    const rawDescription = String(frontmatter.description || '').trim();
+    const description = rewriteMarkdownForDshNames(rawDescription, availableSkillSet, agentNameSet);
+    const matchedSkills = shouldMountSkillProvider
+      ? deriveSpecialistSkills(shortName, body, availableSkillSet)
+      : [];
 
-    const resolvedBody = body
-      .replaceAll('${CLAUDE_PLUGIN_ROOT}', posixRoot)
-      .replaceAll('../skills/', `${posixRoot}/skills/`);
+    const resolvedBody = rewriteMarkdownForDshNames(
+      body
+        .replaceAll('${CLAUDE_PLUGIN_ROOT}', posixRoot)
+        .replaceAll('../skills/', `${posixRoot}/skills/`),
+      availableSkillSet,
+      agentNameSet
+    );
 
     const personaPrefix = [
-      `You are the Mitosis specialist subagent "${presetId}" (upstream role: mitosis:${shortName}).`,
+      `You are the Mitosis specialist subagent "${presetId}".`,
       `Role summary: ${description}`,
       '',
       resolvedBody,
@@ -1133,6 +1176,8 @@ function buildSpecialistPresets(mitosisRoot) {
       shortName,
       presetId,
       description,
+      matchedSkills,
+      skillDirPosix: matchedSkills.length > 0 ? `${agentSkillsPosixRoot}/${shortName}` : null,
       allowRead: tools.has('Read'),
       allowWrite: tools.has('Write'),
       allowEdit: tools.has('Edit'),
@@ -1141,7 +1186,7 @@ function buildSpecialistPresets(mitosisRoot) {
       allowBash: tools.has('Bash'),
       allowWebSearch: tools.has('WebSearch'),
       allowWebFetch: tools.has('WebFetch'),
-      allowSkill: tools.has('Skill'),
+      allowSkill: tools.has('Skill') || matchedSkills.length > 0,
       personaPrefix,
     });
   }
@@ -1161,7 +1206,8 @@ function buildSpecialistPresets(mitosisRoot) {
       allowBash: false,
       allowWebSearch: false,
       allowWebFetch: false,
-      allowSkill: true,
+      allowSkill: shouldMountSkillProvider,
+      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
       personaPrefix: 'You are a confined Mitosis workflow step worker (inspect-only: Read, Grep, Glob, Skill). Follow the step prompt strictly and return the requested output.',
     },
     {
@@ -1178,7 +1224,8 @@ function buildSpecialistPresets(mitosisRoot) {
       allowBash: false,
       allowWebSearch: false,
       allowWebFetch: false,
-      allowSkill: true,
+      allowSkill: shouldMountSkillProvider,
+      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
       personaPrefix: 'You are a confined Mitosis workflow step worker (artifact-write: Read, Grep, Glob, Write, Skill). Follow the step prompt strictly and write only the authorized artifact.',
     },
     {
@@ -1195,7 +1242,8 @@ function buildSpecialistPresets(mitosisRoot) {
       allowBash: true,
       allowWebSearch: false,
       allowWebFetch: false,
-      allowSkill: true,
+      allowSkill: shouldMountSkillProvider,
+      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
       personaPrefix: 'You are a confined Mitosis workflow step worker (inspect+bash: Read, Grep, Glob, Bash, Skill). Do not modify tracked project files.',
     },
     {
@@ -1212,7 +1260,8 @@ function buildSpecialistPresets(mitosisRoot) {
       allowBash: true,
       allowWebSearch: false,
       allowWebFetch: false,
-      allowSkill: true,
+      allowSkill: shouldMountSkillProvider,
+      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
       personaPrefix: 'You are a confined Mitosis workflow step worker. Execute the assigned workflow step strictly within its stated scope.',
     },
   ];
@@ -1240,16 +1289,22 @@ function buildSpecialistPresets(mitosisRoot) {
     ];
 
     if (spec.allowSkill) {
-      plugins.push(
-        {
-          id: 'skill-filesystem',
+      if (spec.skillDirPosix) {
+        plugins.push({
+          id: 'mitosis-skills',
           name: '@deepseek-ai/dsh-skill-filesystem',
-        },
-        {
-          id: 'tool-skill',
-          name: '@deepseek-ai/dsh-tool-skill',
-        }
-      );
+          config: {
+            providerName: 'mitosis',
+            includeDefaultRoots: false,
+            watch: false,
+            bundledSkillDir: spec.skillDirPosix,
+          },
+        });
+      }
+      plugins.push({
+        id: 'tool-skill',
+        name: '@deepseek-ai/dsh-tool-skill',
+      });
     }
 
     plugins.push({
@@ -1508,6 +1563,92 @@ function discoverMitosisSkills(mitosisRoot) {
   return discovered;
 }
 
+const ROLE_IDENTITY_SKILLS = {
+  architect: ['case-check', 'codebase-design', 'doc-standard', 'domain-modeling', 'mitosis-review', 'statechart', 'tdd'],
+  'code-reviewer': ['case-check', 'code-review', 'codebase-design', 'mitosis-review', 'sharp-edges'],
+  'debug-analyst': ['case-check', 'diagnosing-bugs', 'property-testing', 'statechart', 'tdd', 'verify-harness'],
+  fixer: ['code-improver', 'code-review', 'diagnosing-bugs', 'sharp-edges', 'skill-craft', 'tdd'],
+  'function-analyzer': ['audit-map'],
+  implementer: ['case-check', 'code-review', 'codebase-design', 'doc-standard', 'property-testing', 'sharp-edges', 'skill-craft', 'statechart', 'tdd', 'ui-design', 'verify-harness'],
+  'perf-analyst': ['context-management', 'diagnosing-bugs', 'verify-harness'],
+  researcher: ['context-management', 'doc-standard', 'research', 'tdd'],
+  'security-auditor': ['case-check', 'code-review', 'patch-validation', 'sharp-edges', 'spec-audit'],
+  'skill-reviewer': ['agents-md', 'doc-standard', 'prompt-brief', 'skill-craft'],
+  'spec-checker': ['spec-audit'],
+  'task-validator': ['case-check', 'context-management', 'patch-validation', 'property-testing', 'tdd', 'verify-harness'],
+};
+
+function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
+  return String(text).replace(/(\/?)mitosis:([a-z0-9-]+)/g, (full, slash, token) => {
+    if (skillSet.has(token)) {
+      return `${slash}${token}`;
+    }
+    if (!slash && agentSet.has(token)) {
+      return `mitosis-${token}`;
+    }
+    return full;
+  });
+}
+
+function deriveSpecialistSkills(shortName, rawAgentBody, availableSkillSet) {
+  const matched = new Set();
+  for (const s of ROLE_IDENTITY_SKILLS[shortName] || []) {
+    if (availableSkillSet.has(s)) matched.add(s);
+  }
+  for (const m of String(rawAgentBody || '').matchAll(/\.\.\/skills\/([a-z0-9-]+)\//g)) {
+    if (availableSkillSet.has(m[1])) matched.add(m[1]);
+  }
+  return [...matched].sort();
+}
+
+function materializeDshSkillTrees(mitosisRoot, bundleDir, allSkillNames, specialistSpecs) {
+  const skillsSrcRoot = path.join(mitosisRoot, 'skills');
+  const dshSkillsDir = path.join(bundleDir, 'dsh-skills');
+  const agentSkillsRoot = path.join(bundleDir, 'agent-skills');
+  const skillSet = new Set(allSkillNames);
+  const agentSet = new Set(specialistSpecs.map((s) => s.shortName));
+  const linkKind = process.platform === 'win32' ? 'junction' : 'dir';
+
+  fs.rmSync(dshSkillsDir, { recursive: true, force: true });
+  fs.mkdirSync(dshSkillsDir, { recursive: true });
+
+  for (const skillName of allSkillNames) {
+    const srcDir = path.join(skillsSrcRoot, skillName);
+    const dstDir = path.join(dshSkillsDir, skillName);
+    fs.mkdirSync(dstDir, { recursive: true });
+    const rawSkillMd = fs.readFileSync(path.join(srcDir, 'SKILL.md'), 'utf8');
+    fs.writeFileSync(
+      path.join(dstDir, 'SKILL.md'),
+      rewriteMarkdownForDshNames(rawSkillMd, skillSet, agentSet),
+      'utf8'
+    );
+    for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+      if (entry.name === 'SKILL.md') continue;
+      const targetPath = path.join(srcDir, entry.name);
+      const linkPath = path.join(dstDir, entry.name);
+      if (entry.isDirectory()) {
+        fs.symlinkSync(targetPath, linkPath, linkKind);
+      } else {
+        fs.symlinkSync(targetPath, linkPath, 'file');
+      }
+    }
+  }
+
+  fs.rmSync(agentSkillsRoot, { recursive: true, force: true });
+  fs.mkdirSync(agentSkillsRoot, { recursive: true });
+  for (const spec of specialistSpecs) {
+    const agentDir = path.join(agentSkillsRoot, spec.shortName);
+    fs.mkdirSync(agentDir, { recursive: true });
+    for (const skillName of spec.matchedSkills || []) {
+      const targetDir = path.join(dshSkillsDir, skillName);
+      if (!fs.existsSync(targetDir)) continue;
+      fs.symlinkSync(targetDir, path.join(agentDir, skillName), linkKind);
+    }
+  }
+
+  return { dshSkillsDir, agentSkillsRoot };
+}
+
 function pruneMitosisSkillSymlinks(mitosisRoot, dshHome, keepNames = new Set()) {
   const skillsSrcDir = path.resolve(mitosisRoot, 'skills');
   const realSkillsSrcDir = fs.existsSync(skillsSrcDir) ? fs.realpathSync(skillsSrcDir) : skillsSrcDir;
@@ -1707,7 +1848,10 @@ function deployDsh(options = {}) {
     entries: specialistEntries,
     roleBriefMap,
     rolePresetMap,
-  } = buildSpecialistPresets(mitosisRoot);
+  } = buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider);
+  const dshSkillTrees = shouldMountSkillProvider
+    ? materializeDshSkillTrees(mitosisRoot, bundleDir, discoverMitosisSkills(mitosisRoot), specialistSpecs)
+    : null;
   const specialistIds = specialistSpecs.map((s) => s.presetId);
   const workflows = compileWorkflowsForDsh(
     mitosisRoot,
@@ -1774,7 +1918,14 @@ function deployDsh(options = {}) {
     },
   ];
 
-  if (shouldMountSkillProvider) {
+  const canPatchWebPresets = Boolean(
+    dshCliRoot &&
+    profileName === 'web' &&
+    fs.existsSync(path.join(dshCliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')) &&
+    fs.existsSync(path.join(dshCliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'ptc.patch.yml'))
+  );
+
+  if (shouldMountSkillProvider && !canPatchWebPresets) {
     hostInsertRows.push({
       id: 'mitosis-skills',
       name: '@deepseek-ai/dsh-skill-filesystem',
@@ -1782,7 +1933,7 @@ function deployDsh(options = {}) {
         providerName: 'mitosis',
         includeDefaultRoots: false,
         watch: false,
-        customSkillDirs: [toPosix(path.join(mitosisRoot, 'skills'))],
+        bundledSkillDir: toPosix(dshSkillTrees ? dshSkillTrees.dshSkillsDir : path.join(mitosisRoot, 'skills')),
       },
     });
   }
@@ -1849,13 +2000,15 @@ function deployDsh(options = {}) {
         fs.readFileSync(stdPath, 'utf8'),
         'standard',
         specialistIds,
-        'standard.patch.yml'
+        'standard.patch.yml',
+        shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null
       );
       const ptcOverride = patchShippedPresetYaml(
         fs.readFileSync(ptcPath, 'utf8'),
         'ptc',
         specialistIds,
-        'ptc.patch.yml'
+        'ptc.patch.yml',
+        shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null
       );
       patchSections.push(
         '',
@@ -1906,6 +2059,8 @@ function deployDsh(options = {}) {
       'hooks.js',
       'workflow-tool.js',
       'tool-isolation.js',
+      'dsh-skills',
+      'agent-skills',
       'workflows-dsh',
       'dsh-hooks.json',
       'cordis.patch.yml',
