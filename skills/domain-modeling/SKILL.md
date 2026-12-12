@@ -1,12 +1,11 @@
 ---
 name: domain-modeling
 description: >-
-  Defines crisp domain terminology, bounded contexts, invariants, and
-  Architecture Decision Records (GLOSSARY.md, ADRs). Use when terms are
-  overloaded across services, business invariants are implicit, or
-  architectural trade-offs need durable records. NOT for code-level module
-  refactoring (mitosis:codebase-design) or open requirement scoping
-  (mitosis:grilling).
+  Establishes canonical domain terminology, bounded-context invariants, and
+  Architecture Decision Records (GLOSSARY.md, ADRs). Use when unifying
+  overloaded domain concepts or recording durable architectural decisions. NOT
+  for code-level module restructuring (mitosis:codebase-design) or open
+  requirement discovery (mitosis:grilling).
 argument-hint: "[<context | term | adr-topic>]"
 ---
 

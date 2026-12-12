@@ -1,11 +1,11 @@
 ---
 name: agents-md
 description: >-
-  Generates or updates directory-scoped AGENTS.md and CLAUDE.md files while
-  preserving custom rules. Use when setting up repo or monorepo agent
-  guidelines, splitting bloated root instructions, or syncing stale commands
-  with code. NOT for single-file /init, onboarding to unfamiliar code
-  (mitosis:audit-map), or authoring SKILL.md (mitosis:skill-craft).
+  Authors and maintains directory-scoped AGENTS.md and CLAUDE.md instruction
+  files synced with repository reality. Use when creating or updating repository
+  agent guidelines without losing custom rules. NOT for codebase onboarding
+  dossiers (mitosis:audit-map) or authoring SKILL.md bundles
+  (mitosis:skill-craft).
 argument-hint: "[<path | scope>]"
 ---
 

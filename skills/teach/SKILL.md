@@ -1,10 +1,10 @@
 ---
 name: teach
 description: >-
-  Builds and tracks a multi-session interactive learning curriculum with
-  lessons, exercises, and mastery records on disk. Use when the user wants
-  progressive, structured mastery of a technical subject across sessions. NOT
-  for quick one-turn explanations in chat or mapping an unfamiliar repository
+  Builds and tracks a progressive multi-session learning curriculum on disk
+  tailored to the learner's mastery frontier. Use when the user wants
+  structured, durable mastery of a technical subject across sessions. NOT for
+  one-turn chat explanations or codebase onboarding dossiers
   (mitosis:audit-map).
 argument-hint: "[<topic | next | review>]"
 ---

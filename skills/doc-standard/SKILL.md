@@ -1,11 +1,10 @@
 ---
 name: doc-standard
 description: >-
-  Writes, updates, and reconciles project docs so design docs, runbooks, and
-  READMEs match actual code behavior and links. Use when docs contradict each
-  other, drift from runtime reality, or need a canonical home. NOT for
-  AGENTS.md instruction trees (mitosis:agents-md) or domain glossaries and
-  ADRs (mitosis:domain-modeling).
+  Authors and reconciles project documentation so prose and links match actual
+  code behavior. Use when documentation drifts from implementation, contradicts
+  itself, or lacks a canonical location. NOT for AGENTS.md instruction files
+  (mitosis:agents-md) or domain glossaries and ADRs (mitosis:domain-modeling).
 user-invocable: false
 ---
 

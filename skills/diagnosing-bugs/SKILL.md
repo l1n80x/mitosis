@@ -1,10 +1,10 @@
 ---
 name: diagnosing-bugs
 description: >-
-  Isolates the root cause of bugs, flaky tests, crashes, and regressions via
-  falsifiable hypotheses and minimal reproducers. Use when something fails,
-  hangs, or regresses for an unknown reason before attempting a fix. NOT for
-  implementing already-understood changes (mitosis:tdd) or validating finished
+  Isolates the root cause of unexpected runtime or test failures through
+  falsifiable hypotheses and minimal reproducers. Use when behavior breaks or
+  regresses for an unknown reason before attempting a repair. NOT for
+  implementing already-understood changes (mitosis:tdd) or proving finished
   security patches (mitosis:patch-validation).
 argument-hint: "[<symptom | test | path>]"
 ---

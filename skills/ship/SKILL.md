@@ -1,11 +1,11 @@
 ---
 name: ship
 description: >-
-  Runs end-to-end branch verification, cross-ticket review, and merge/PR
-  handover once an effort map's tickets are complete. Use when /mitosis:work
-  has finished all planned tickets and the integrated branch is ready for
-  final acceptance sign-off. NOT for ad-hoc unmapped commits
-  (mitosis:git-master) or standalone diff reviews (mitosis:code-review).
+  Runs final integrated verification, cross-ticket review, and merge/PR handover
+  once an effort map's tickets are complete. Use when closing out a completed
+  /mitosis:work branch for delivery. NOT for ad-hoc Git commits without an
+  effort map (mitosis:git-master) or standalone diff review
+  (mitosis:code-review).
 argument-hint: "<map> [merge | pr | keep | discard]"
 ---
 

@@ -1,11 +1,11 @@
 ---
 name: prompt-brief
 description: >-
-  Rewrites terse requests into high-leverage engineering prompts, autonomous
-  /goal objectives, or zero-context subagent briefs. Use when sharpening an ask
-  before execution, drafting a durable /goal with outside-judge gates, or
-  framing a delegation brief. NOT for multi-round design interviews
-  (mitosis:grilling) or multi-ticket plans (/mitosis:chart).
+  Distills raw asks into high-leverage execution prompts, autonomous /goal
+  contracts, or zero-context subagent briefs. Use when sharpening task framing
+  and acceptance criteria before execution or delegation. NOT for multi-turn
+  requirement interviews (mitosis:grilling) or multi-ticket effort plans
+  (/mitosis:chart).
 argument-hint: "[<raw request | path>] [--axis auto|depth|altitude|range|all] [--for prompt|goal|delegation]"
 ---
 

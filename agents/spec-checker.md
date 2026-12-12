@@ -1,6 +1,6 @@
 ---
 name: spec-checker
-description: "Artifact-writer tracing one verbatim spec requirement across code call chains to outDir. Use when checking a single requirement or dispatched per clause by workflows/spec-compliance.js. NOT for full-document alignment (use mitosis:spec-audit) or editing repo source."
+description: "Verifies whether code satisfies one verbatim specification clause and writes the trace to outDir. Use when checking a single requirement standalone or via workflows/spec-compliance.js. NOT for full-document compliance orchestration (mitosis:spec-audit) or editing repository code."
 tools: ["Read", "Write", "Edit", "Grep", "Glob"]
 ---
 

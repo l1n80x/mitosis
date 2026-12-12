@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: "Write-capable worker implementing one bounded ticket brief test-first within owned files. Use when dispatched per ticket by /mitosis:work, /mitosis:ship, or bounded slices with criteria. NOT for workflows/improve.js loops (use mitosis:fixer) or out-of-scope refactors."
+description: "Implements one bounded change brief test-first within explicitly owned paths. Use when delegating a self-contained implementation slice with acceptance criteria. NOT for workflows/improve.js repair rounds (mitosis:fixer) or unscoped refactoring."
 tools: ["Read", "Write", "Edit", "Bash", "Grep", "Glob"]
 ---
 

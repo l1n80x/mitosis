@@ -1,11 +1,11 @@
 ---
 name: grilling
 description: >-
-  Stress-tests vague ideas, feature requests, or draft plans via a
-  codebase-grounded interview to surface hidden edge cases. Use when
-  requirements have multiple plausible interpretations or unexamined failure
-  modes before coding. NOT for rewriting a prompt in one shot
-  (mitosis:prompt-brief) or ticketing a settled spec (/mitosis:chart).
+  Stress-tests underspecified ideas or plans through a codebase-grounded
+  interview to resolve hidden decisions before building. Use when requirements
+  admit multiple plausible interpretations or unexamined edge cases. NOT for
+  one-shot prompt rewriting (mitosis:prompt-brief) or ticketing an
+  already-settled spec (/mitosis:chart).
 argument-hint: "[<idea | spec | path>] [deep]"
 ---
 

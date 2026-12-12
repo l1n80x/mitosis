@@ -1,11 +1,11 @@
 ---
 name: property-testing
 description: >-
-  Designs and writes property-based, round-trip, differential, and stateful
-  invariant tests over generated inputs. Use when testing parsers,
-  serializers, normalizers, state machines, or invariants where hand-picked
-  examples miss edge cases. NOT for standard example-based TDD or prototype
-  comparisons (mitosis:tdd) or static branch tables (mitosis:case-check).
+  Verifies behavioral invariants across generated input spaces via
+  property-based, differential, and stateful model tests. Use when correctness
+  must hold over arbitrary inputs or operation sequences rather than hand-picked
+  examples. NOT for standard example-based TDD (mitosis:tdd) or static
+  decision-table checks (mitosis:case-check).
 argument-hint: "[<path | function | invariant>]"
 license: CC-BY-SA-4.0
 ---

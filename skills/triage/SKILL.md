@@ -1,11 +1,11 @@
 ---
 name: triage
 description: >-
-  Triages incoming issues and external PRs by verifying claims against code,
-  surfacing gaps, and drafting actionable briefs. Use when a maintainer wants
-  a backlog swept, bug reports checked against source, or contributor PRs
-  prioritized. NOT for splitting an approved spec into tickets
-  (/mitosis:chart) or line-by-line diff review (mitosis:code-review).
+  Evaluates incoming issues and contributor PRs against current code to
+  prioritize action and draft grounded briefs. Use when sweeping or triaging an
+  issue/PR backlog for maintainers. NOT for decomposing an approved spec into
+  tickets (/mitosis:chart) or performing line-level diff review
+  (mitosis:code-review).
 argument-hint: "[<#number | url | attention>]"
 ---
 

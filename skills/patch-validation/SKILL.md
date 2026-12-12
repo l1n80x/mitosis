@@ -1,10 +1,10 @@
 ---
 name: patch-validation
 description: >-
-  Proves whether a security patch blocks an exploit and preserves behavior via
-  base-vs-patched runs in isolated worktrees. Use when a candidate security
-  fix or diff exists and local execution is permitted. NOT for static diff
-  review (mitosis:code-review) or diagnosing an unpatched bug
+  Proves whether a candidate security patch blocks the exploit and preserves
+  valid behavior via base-vs-patched execution in isolated worktrees. Use when
+  verifying a security fix empirically with authorized local execution. NOT for
+  static diff review (mitosis:code-review) or diagnosing an unpatched bug
   (mitosis:diagnosing-bugs).
 argument-hint: "<finding> --base <vulnerable-ref> [--patch <patched-ref> | --patch-file <path>]"
 license: CC-BY-SA-4.0
@@ -149,8 +149,8 @@ files are content-addressed under `results/helpers/<sha256>` (`<= 16 MiB`), whil
 paths in `argv_files` are rejected without reading. Checks execute with caller OS privileges; use a
 container/VM sandbox when check code is untrusted.
 
-Read [evidenceModel.md](references/evidenceModel.md) when designing check coverage, root-cause variants,
-or interpreting `result.json` findings and gaps (skip it during routine `scaffold` or `run` phases).
+Read [evidenceModel.md](references/evidenceModel.md) when designing check coverage across root-cause
+variants or interpreting `result.json` findings and gaps (skip it during routine `scaffold` or `run` phases).
 
 ## Coverage Discipline
 

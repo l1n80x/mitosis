@@ -1,12 +1,11 @@
 ---
 name: verify-harness
 description: >-
-  Creates and maintains repo-local verification skills that drive the live
-  running app (verify-*) or formal proof checks. Use when setting up
-  repeatable end-to-end app verification, feature maps, or project
-  formal-check harnesses. NOT for general SKILL.md authoring
-  (mitosis:skill-craft) or unit-level property tests
-  (mitosis:property-testing).
+  Builds and maintains repo-local verification skills (verify-*) that exercise
+  the live application or formal project checks end-to-end. Use when
+  establishing repeatable automated verification harnesses for a repository. NOT
+  for general SKILL.md authoring (mitosis:skill-craft) or unit-level property
+  tests (mitosis:property-testing).
 argument-hint: "[live | formal] [create | maintain] [<target-area-or-skill>]"
 license: MIT
 ---

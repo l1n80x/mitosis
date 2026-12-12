@@ -1,6 +1,6 @@
 ---
 name: function-analyzer
-description: "Artifact-writer mapping one function's invariants, preconditions, and all-path callee guarantees to outDir. Use when analyzing one dense function or dispatched by workflows/audit-context.js. NOT for whole-repo dossiers (mitosis:audit-map) or vulnerability ratings."
+description: "Maps a single function's structural invariants and cross-call assumptions into an outDir dossier file. Use when analyzing one function in depth (standalone or via workflows/audit-context.js). NOT for multi-module mapping (mitosis:audit-map) or vulnerability verdicts."
 tools: ["Read", "Write", "Edit", "Grep", "Glob"]
 ---
 

@@ -1,11 +1,11 @@
 ---
 name: chart
 description: >-
-  Breaks an approved spec into an on-disk effort map of dependency-ordered
-  tickets with file ownership and gates. Use when a multi-step feature or
-  migration spans multiple sessions or parallel subagents. NOT for clarifying
-  ambiguous requirements (mitosis:grilling), small single-session tasks
-  (mitosis:tdd), or plotting data.
+  Decomposes an agreed specification into a dependency-ordered ticket graph on
+  disk with explicit file ownership and verification gates. Use when
+  coordinating multi-step work across sessions or parallel subagents. NOT for
+  clarifying unsettled requirements (mitosis:grilling) or executing
+  single-session tasks directly (mitosis:tdd).
 argument-hint: "[<spec path | issue | url>] [spec-only]"
 ---
 

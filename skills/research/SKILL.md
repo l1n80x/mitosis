@@ -1,11 +1,11 @@
 ---
 name: research
 description: >-
-  Answers external technical questions, API contracts, version behaviors, and
-  tool trade-offs from primary sources and probes. Use when a decision depends
-  on upstream docs, RFCs, changelogs, or ecosystem facts outside the local
-  repo. NOT for mapping local repository code (mitosis:audit-map) or saving
-  session context (mitosis:context-management).
+  Answers external technical questions and option trade-offs using primary
+  upstream sources and isolated probes. Use when a decision depends on facts
+  outside the local repository. NOT for mapping local repository code
+  (mitosis:audit-map) or checkpointing session state
+  (mitosis:context-management).
 argument-hint: "<research goal>"
 ---
 

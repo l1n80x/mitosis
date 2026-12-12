@@ -1,6 +1,6 @@
 ---
 name: skill-reviewer
-description: "Auditor for Claude/Codex skills across frontmatter, triggers, links, scripts, and 6-D rubrics. Use when reviewing a skill or collection, or as the skill reviewer in /mitosis:code-improver. NOT for authoring/editing skills (mitosis:skill-craft) or executing target scripts."
+description: "Audits agent skill bundles against structural contracts and quality rubrics without executing target code. Use when evaluating skill quality standalone or inside /mitosis:code-improver. NOT for authoring or editing skills (mitosis:skill-craft)."
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 ---
 

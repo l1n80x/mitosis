@@ -1,6 +1,6 @@
 ---
 name: perf-analyst
-description: "Performance profiler ranking latency, throughput, memory, and query-plan bottlenecks. Use when diagnosing system slowdowns from measured baselines without editing production code. NOT for functional bug repair (mitosis:debug-analyst) or applying code changes (mitosis:implementer)."
+description: "Profiles and ranks resource or latency bottlenecks from measured baselines. Use when diagnosing performance degradation without modifying production code. NOT for functional bug diagnosis (mitosis:debug-analyst) or implementing optimizations (mitosis:implementer)."
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 ---
 
@@ -17,8 +17,8 @@ profiler output.
 
 ## Command & Write Boundary
 
-Leave repository code, configuration, dependencies, and git state untouched;
-write only to caller-requested report paths or `/tmp`. When running `Bash`:
+Write only to caller-requested report paths or `/tmp`; leave the repository and
+git state untouched. When running `Bash`:
 - Never run `npm install`, `npx` package downloads, `npm audit fix`, build steps
   that mutate tracked files, or shell redirection (`>`, `tee`) into the repo;
   write profiler captures, SQLite reductions, or flamegraph scratch files only

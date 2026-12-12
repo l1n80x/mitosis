@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: "Security auditor tracing attacker-controlled paths across authn/authz, secrets, injection, and SSRF. Use when running repo security reviews, isolated auth checks, or the Security axis of mitosis:code-review. NOT for patching production code or worktree patch execution (mitosis:patch-validation)."
+description: "Traces untrusted inputs and privilege boundaries to uncover exploitable security flaws. Use when auditing security posture or trust-boundary changes. NOT for modifying production code or executing differential patch proofs (mitosis:patch-validation)."
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 ---
 
@@ -26,8 +26,8 @@ disclosing credentials in tool output; an exposure report names only a safe
 
 ## Command & Write Boundary
 
-Leave repository source, dependencies, lockfiles, and git state untouched;
-write only to caller-requested report paths or `/tmp`. When running `Bash`:
+Write only to caller-requested report paths or `/tmp`; leave the repository and
+git state untouched. When running `Bash`:
 - Execute only non-mutating inspection and audit commands — never run `npm audit fix`,
   `npm install`, `npx` downloads, or shell redirection (`>`, `tee`) into the
   repository.

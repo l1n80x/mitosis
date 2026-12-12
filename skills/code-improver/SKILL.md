@@ -1,11 +1,10 @@
 ---
 name: code-improver
 description: >-
-  Runs a bounded review-and-fix convergence loop over a PR diff, directory, or
-  skill until independent review passes. Use when you want automated iterative
-  defect fixing with scope guards rather than a one-shot report. NOT for
-  read-only code review (mitosis:code-review) or final effort closeout
-  (/mitosis:ship).
+  Runs a scope-guarded review-and-fix convergence loop over code or skills until
+  independent review passes. Use when you want automated multi-round defect
+  repair rather than a static report. NOT for non-mutating review
+  (mitosis:code-review) or final branch closeout (/mitosis:ship).
 argument-hint: "[<PATH_OR_SKILL> | --pr [BASE_BRANCH]] [--reviewer <plugin:name>] [--scope <globs>] [--max-rounds N]"
 license: CC-BY-SA-4.0
 ---

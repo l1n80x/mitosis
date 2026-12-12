@@ -1,11 +1,10 @@
 ---
 name: work
 description: >-
-  Executes ready tickets from a /mitosis:chart effort map wave-by-wave via
-  fresh implementer subagents and review gates. Use when advancing or resuming
-  a ticketed multi-session effort on disk. NOT for ad-hoc single-session
-  coding without an effort map (mitosis:tdd) or final branch closeout
-  (/mitosis:ship).
+  Dispatches ready tickets from an on-disk /mitosis:chart effort map
+  wave-by-wave through fresh implementers and review gates. Use when executing
+  or resuming a ticketed multi-session effort. NOT for unmapped single-session
+  coding (mitosis:tdd) or final branch closeout (/mitosis:ship).
 argument-hint: "<map> [<ticket>]"
 ---
 

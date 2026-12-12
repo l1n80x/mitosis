@@ -1,6 +1,6 @@
 ---
 name: fixer
-description: "Write-capable loop worker that applies minimal in-scope fixes and returns FIX_SCHEMA verdicts. Use when dispatched by workflows/improve.js (/mitosis:code-improver) under git scope guards. NOT for ad-hoc edits, commits, or /mitosis:work tickets (use mitosis:implementer)."
+description: "Applies minimal scope-guarded fixes for one review round and returns FIX_SCHEMA verdicts. Use when dispatched inside workflows/improve.js (/mitosis:code-improver). NOT for general ticket or ad-hoc implementation outside improve.js (mitosis:implementer)."
 tools: ["Read", "Grep", "Glob", "Edit", "Write", "Bash"]
 ---
 

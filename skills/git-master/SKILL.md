@@ -1,11 +1,10 @@
 ---
 name: git-master
 description: >-
-  Executes surgical Git history workflows: atomic commit splitting,
-  interactive rebases, blame/bisect, and conflict repair. Use when untangling
-  messy diffs into clean commits, hunting a breaking commit, resolving
-  conflicts, or pruning branches. NOT for parallel tmux worktree workspaces
-  (mitosis:session-manager).
+  Executes surgical Git history and branch operations without losing working
+  state. Use when shaping commit series, bisecting regressions, rebasing
+  history, or resolving merge conflicts. NOT for managing parallel
+  worktree-plus-tmux workspaces (mitosis:session-manager).
 argument-hint: "[commit | search | rebase | resolve]"
 ---
 

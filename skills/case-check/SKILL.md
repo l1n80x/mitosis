@@ -1,11 +1,11 @@
 ---
 name: case-check
 description: >-
-  Solves decision tables, multi-branch guards, and state-event matrices to
-  expose missing, conflicting, or shadowed cases. Use when designing complex
-  business rules, permission matrices, tier logic, or guard chains where edge
-  cases cannot slip through. NOT for concurrent state-space traces
-  (mitosis:statechart) or random input fuzzing (mitosis:property-testing).
+  Verifies exhaustiveness and mutual exclusion across multi-condition branching
+  logic and state-event tables. Use when designing or auditing conditional rules
+  where every valid combination must be handled unambiguously. NOT for
+  concurrent state-space model checking (mitosis:statechart) or randomized input
+  testing (mitosis:property-testing).
 argument-hint: "<spec.json | -> [--backend auto|python|z3] [--format json|markdown]"
 license: MIT
 ---

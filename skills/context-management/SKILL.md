@@ -1,11 +1,10 @@
 ---
 name: context-management
 description: >-
-  Saves and restores working state across context compaction, /clear, or
-  session handoffs via structured recaps and notes. Use when a long session
-  nears context limits, before clearing chat, handing work to another session,
-  or resuming cold. NOT for multi-ticket planning (/mitosis:chart) or external
-  technical research (mitosis:research).
+  Preserves and restores working session state on disk across context limits,
+  resets, or session handoffs. Use when checkpointing active progress or
+  resuming work from a saved record. NOT for multi-ticket effort planning
+  (/mitosis:chart) or external technical research (mitosis:research).
 argument-hint: "[recap | note | handoff <next task>]"
 ---
 

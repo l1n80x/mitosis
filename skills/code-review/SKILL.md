@@ -1,12 +1,11 @@
 ---
 name: code-review
 description: >-
-  Audits a diff, PR, branch, or directory across Spec compliance, engineering
-  Standards, and Security trust boundaries. Use when reviewing staged or
-  committed changes, PRs, or risky auth, input, and concurrency edits before
-  merge. NOT for auto-fix loops (mitosis:code-improver),
-  over-engineering/dead-code audits (mitosis:mitosis-review), or full RFC
-  tracing (mitosis:spec-audit).
+  Audits code changes across specification compliance, engineering standards,
+  and security trust boundaries. Use when reviewing any diff, branch, or module
+  for defects before integration. NOT for automated fix loops
+  (mitosis:code-improver), bloat/debt pruning (mitosis:mitosis-review), or
+  full-spec compliance tracing (mitosis:spec-audit).
 argument-hint: "[<target>] [standards|spec|security ...] [report]"
 ---
 

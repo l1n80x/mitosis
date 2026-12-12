@@ -1,11 +1,10 @@
 ---
 name: ui-design
 description: >-
-  Designs, builds, and critiques web, mobile, and desktop interfaces across
-  brand pages, editorial sites, and dense apps. Use when creating or reviewing
-  components, layouts, dashboards, design tokens, accessibility, or
-  interactive data views. NOT for headless offline plotting scripts without a
-  UI or automated review-fix loops (mitosis:code-improver).
+  Designs, builds, and critiques user interfaces across web, mobile, and desktop
+  applications. Use when creating, styling, or auditing visual interfaces and
+  interactive UX flows. NOT for non-UI plotting scripts or automated review-fix
+  loops (mitosis:code-improver).
 argument-hint: "[<page | component | path>]"
 ---
 

@@ -1,12 +1,11 @@
 ---
 name: deliberate
 description: >-
-  Runs adversarial multi-agent review, red-team refutation, and clean-room
-  verification across independent subagents. Use when a high-stakes
-  architectural choice, subtle root cause, or critical fix needs blind
-  challenge rather than single-pass agreement. NOT for 1-on-1 requirement
-  interviews with the user (mitosis:grilling) or routine diff review
-  (mitosis:code-review).
+  Runs blind multi-agent challenge, red-team refutation, and clean-room
+  verification on high-stakes technical claims. Use when an architectural
+  decision, root-cause theory, or critical change needs independent adversarial
+  scrutiny. NOT for 1-on-1 user requirement interviews (mitosis:grilling) or
+  routine diff review (mitosis:code-review).
 argument-hint: "<decision, design, review, or root-cause question>"
 ---
 

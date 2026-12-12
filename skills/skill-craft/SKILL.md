@@ -1,11 +1,10 @@
 ---
 name: skill-craft
 description: >-
-  Authors, distills, benchmarks, audits, and governs agent skills (SKILL.md
-  bundles, trigger tuning, and surface visibility). Use when creating or
-  editing a skill, evaluating skill quality, fixing skill discovery, or
-  turning a solved workflow into a reusable skill. NOT for directory AGENTS.md
-  files (mitosis:agents-md) or auto-fix loops (mitosis:code-improver).
+  Authors, distills, evaluates, and governs agent skill bundles (SKILL.md)
+  across their full lifecycle. Use when building, auditing, or tuning skills and
+  their trigger boundaries. NOT for directory AGENTS.md guidelines
+  (mitosis:agents-md) or automated repair loops (mitosis:code-improver).
 argument-hint: "[<skill-path | query | mode>]"
 ---
 

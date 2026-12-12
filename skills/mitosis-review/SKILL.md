@@ -1,11 +1,10 @@
 ---
 name: mitosis-review
 description: >-
-  Audits code read-only for over-engineering, speculative abstractions, dead
-  paths, and deferred technical-debt comments. Use when asking whether a
-  design is bloated, what code can be deleted or simplified, or which
-  temporary workarounds are overdue. NOT for defect/security PR review
-  (mitosis:code-review) or restructuring module seams
+  Audits code for accidental complexity, unused abstractions, and overdue
+  deferred-debt markers. Use when evaluating what can be simplified, deleted, or
+  paid down without changing required behavior. NOT for functional/security PR
+  defect review (mitosis:code-review) or redesigning module seams
   (mitosis:codebase-design).
 argument-hint: "[diff | repo | <path> | debt [repo|<path>]]"
 ---

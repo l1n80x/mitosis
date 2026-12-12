@@ -1,11 +1,10 @@
 ---
 name: session-manager
 description: >-
-  Manages isolated parallel terminal workspaces (dedicated Git worktree + tmux
-  session) per PR, issue, or feature branch. Use when working on multiple
-  branches or agent sessions side-by-side without clobbering the main
-  checkout. NOT for standard Git branch/rebase history ops
-  (mitosis:git-master) or reviewing PR diffs (mitosis:code-review).
+  Provisions and cleans up isolated parallel workspaces combining dedicated Git
+  worktrees with tmux sessions. Use when running concurrent branches or agent
+  tasks side-by-side without clobbering the main checkout. NOT for Git history
+  rewriting (mitosis:git-master) or diff review (mitosis:code-review).
 argument-hint: "<review|fix|feature|list|attach|kill|cleanup|status> [args]"
 ---
 

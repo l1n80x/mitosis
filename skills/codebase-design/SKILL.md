@@ -1,12 +1,10 @@
 ---
 name: codebase-design
 description: >-
-  Reshapes coupled code into deep modules with narrow interfaces, clean
-  dependency ownership, and testable seams. Use when untangling tightly
-  coupled packages, designing module boundaries, or improving testability
-  without brittle mocks. NOT for deleting dead bloat or tracking deferred debt
-  (mitosis:mitosis-review) or defining domain glossaries
-  (mitosis:domain-modeling).
+  Shapes module boundaries into deep interfaces with clear dependency ownership
+  and testable seams. Use when structuring new subsystems or untangling coupled
+  architecture. NOT for pruning dead bloat (mitosis:mitosis-review) or defining
+  domain terminology and ADRs (mitosis:domain-modeling).
 argument-hint: "[<path | module>] [audit | html-report]"
 ---
 
