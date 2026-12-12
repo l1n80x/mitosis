@@ -6,7 +6,6 @@ description: >-
   a ticketed multi-session effort on disk. NOT for ad-hoc single-session
   coding without an effort map (mitosis:tdd) or final branch closeout
   (/mitosis:ship).
-disable-model-invocation: true
 argument-hint: "<map> [<ticket>]"
 ---
 

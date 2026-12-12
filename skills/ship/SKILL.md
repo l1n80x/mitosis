@@ -6,7 +6,6 @@ description: >-
   has finished all planned tickets and the integrated branch is ready for
   final acceptance sign-off. NOT for ad-hoc unmapped commits
   (mitosis:git-master) or standalone diff reviews (mitosis:code-review).
-disable-model-invocation: true
 argument-hint: "<map> [merge | pr | keep | discard]"
 ---
 

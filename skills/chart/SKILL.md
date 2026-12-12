@@ -6,7 +6,6 @@ description: >-
   migration spans multiple sessions or parallel subagents. NOT for clarifying
   ambiguous requirements (mitosis:grilling), small single-session tasks
   (mitosis:tdd), or plotting data.
-disable-model-invocation: true
 argument-hint: "[<spec path | issue | url>] [spec-only]"
 ---
 

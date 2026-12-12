@@ -6,7 +6,6 @@ description: >-
   progressive, structured mastery of a technical subject across sessions. NOT
   for quick one-turn explanations in chat or mapping an unfamiliar repository
   (mitosis:audit-map).
-disable-model-invocation: true
 argument-hint: "[<topic | next | review>]"
 ---
 

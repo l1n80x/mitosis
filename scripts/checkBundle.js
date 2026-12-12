@@ -117,14 +117,8 @@ const ALLOWED_SKILL_KEYS = new Set([
   'license',
 ]);
 const USER_ONLY_SKILLS = new Set([
-  'chart',
-  'deliberate',
   'mitosis',
-  'ship',
-  'teach',
   'tracker-setup',
-  'triage',
-  'work',
 ]);
 const MODEL_ONLY_SKILLS = new Set(['doc-standard']);
 

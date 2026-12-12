@@ -46,13 +46,19 @@ test('checkBundle.js rejects skill frontmatter, agent boundary, retired entry, a
   const dir = sandbox(t);
   const bundle = buildBundle(root, path.join(dir, 'structural-violations-bundle'));
 
-  // 1. Skill frontmatter violations: unknown key, missing disable-model-invocation on chart,
-  // missing user-invocable: false on doc-standard, and context: fork wrapper on ship.
+  // 1. Skill frontmatter violations: unknown key + forbidden disable-model-invocation on chart,
+  // missing disable-model-invocation on tracker-setup, missing user-invocable: false on doc-standard, and context: fork wrapper on ship.
   const chartPath = path.join(bundle, 'skills', 'chart', 'SKILL.md');
   fs.writeFileSync(
     chartPath,
     fs.readFileSync(chartPath, 'utf8')
-      .replace(/^disable-model-invocation: true\n/m, 'unexpected-key: true\n'),
+      .replace(/^name: chart\n/m, 'name: chart\ndisable-model-invocation: true\nunexpected-key: true\n'),
+  );
+  const trackerSetupPath = path.join(bundle, 'skills', 'tracker-setup', 'SKILL.md');
+  fs.writeFileSync(
+    trackerSetupPath,
+    fs.readFileSync(trackerSetupPath, 'utf8')
+      .replace(/^disable-model-invocation: true\n/m, ''),
   );
   const docStandardPath = path.join(bundle, 'skills', 'doc-standard', 'SKILL.md');
   fs.writeFileSync(
@@ -104,7 +110,8 @@ test('checkBundle.js rejects skill frontmatter, agent boundary, retired entry, a
   });
   assert.notEqual(checkResult.status, 0, 'checkBundle.js must exit non-zero on structural violations');
   assert.match(checkResult.stdout, /chart: unknown skill frontmatter keys \['unexpected-key'\]/);
-  assert.match(checkResult.stdout, /chart: disable-model-invocation mismatch/);
+  assert.match(checkResult.stdout, /chart: disable-model-invocation mismatch \(expected False\)/);
+  assert.match(checkResult.stdout, /tracker-setup: disable-model-invocation mismatch \(expected True\)/);
   assert.match(checkResult.stdout, /doc-standard: user-invocable mismatch/);
   assert.match(checkResult.stdout, /ship: context: fork wrapper is retired/);
   assert.match(checkResult.stdout, /implementer\.md: must not hardcode model field/);

@@ -7,7 +7,6 @@ description: >-
   prioritized. NOT for splitting an approved spec into tickets
   (/mitosis:chart) or line-by-line diff review (mitosis:code-review).
 argument-hint: "[<#number | url | attention>]"
-disable-model-invocation: true
 ---
 
 # Triage

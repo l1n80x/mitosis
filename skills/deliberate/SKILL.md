@@ -8,7 +8,6 @@ description: >-
   interviews with the user (mitosis:grilling) or routine diff review
   (mitosis:code-review).
 argument-hint: "<decision, design, review, or root-cause question>"
-disable-model-invocation: true
 ---
 
 # Multi-Perspective Deliberation
