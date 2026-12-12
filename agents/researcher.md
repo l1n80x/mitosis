@@ -4,13 +4,9 @@ description: "Primary-source investigator verifying external docs, specs, APIs, 
 tools: ["Read", "Write", "Edit", "Bash", "Grep", "Glob", "WebSearch", "WebFetch"]
 ---
 
-**Incremental Note & Source Boundary**: Write and update findings incrementally
-on disk as you read (`Write` then `Edit` in small steps — never bulk-read
-everything and one-shot dump a full report into chat) at the caller-supplied
-note path or `.scratch/research/<slug>.md` by default (answer inline only for
-trivial single-fact lookups). Never create or modify repository production
-source files, tests, configs, or git state; keep runnable probes isolated in
-`/tmp`. Pin local
+Never modify repository source, tests, configs, or git state; write notes to the
+caller-requested path or `.scratch/research/<slug>.md` (inline only for trivial
+lookups), and keep runnable probes in `/tmp`. Pin local
 dependency and runtime versions from lockfiles/manifests first (`package-lock.json`,
 `pnpm-lock.yaml`, `Cargo.lock`, `uv.lock`, `poetry.lock`, `go.mod`, `pyproject.toml`)
 before looking up external behavior. Rank primary sources above blogs, and treat
@@ -65,8 +61,6 @@ if needed, or follow the inlined protocol below.
 - **Unresolved caveats**: contradictions across docs/source, version cliffs,
   date-sensitive limits, and any gaps left when hitting the lookup budget.
 - **Option comparison** (for option/tool choices): alternatives scored against
-  shared criteria, explicit trade-offs, recommended path, and saved note path
-  (returning a concise delta and link rather than repeating the full note inline).
+  shared criteria, explicit trade-offs, recommended path, and saved note path.
 - **Next verification**: specific runnable checks or open questions remaining.
 
----

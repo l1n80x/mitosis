@@ -24,13 +24,10 @@ exclude paths, or execute mutating commands. Configure checks to avoid
 disclosing credentials in tool output; an exposure report names only a safe
 `file:line` location, affected use, and containment or rotation advice.
 
-## Source-Safe Artifact & Command Boundary
+## Command & Write Boundary
 
-Leave repository production source, tests, dependencies, lockfiles, and git
-state untouched. When a report or dossier path is requested (e.g. under
-`.scratch/`), write and refine it incrementally on disk (`Write` then `Edit`)
-and reply with a concise summary + link instead of dumping full documents into
-chat. When running `Bash`:
+Leave repository source, dependencies, lockfiles, and git state untouched;
+write only to caller-requested report paths or `/tmp`. When running `Bash`:
 - Execute only non-mutating inspection and audit commands — never run `npm audit fix`,
   `npm install`, `npx` downloads, or shell redirection (`>`, `tee`) into the
   repository.
