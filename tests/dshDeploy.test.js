@@ -389,7 +389,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
           },
         });
         await new vm.Script(
-          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nawait agent("Discover specs", { label: "discover", phase: "Extract", disallowedTools: ["Bash", "Edit", "Write"] });\nawait agent("Persist ledger", { label: "persist", disallowedTools: ["Bash", "Edit"] });\n})()`
+          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nawait agent("Discover specs", { label: "discover", phase: "Extract", disallowedTools: ["Bash", "Edit", "Write"] });\nawait agent("Persist ledger", { label: "persist", phase: "Persist", disallowedTools: ["Bash", "Edit"] });\n})()`
         ).runInContext(vmCtx);
         return {
           stopReason: 'completed',
