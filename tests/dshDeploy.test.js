@@ -280,6 +280,12 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
 
   // Each named specialist mounts role-matched agent-skills/<role> + dsh-tool-skill using 100% native @deepseek-ai/* rows
   const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
+  // Root hostInsertRows must mount mitosis-skills before mitosis-hooks-realm so existing live sessions keep /chart and /ship across hot-reload
+  const hostSection = patchText.slice(0, patchText.indexOf('mitosis-hooks-realm'));
+  assert.match(hostSection, /id: "?mitosis-skills"?/);
+  assert.match(architectSection, /id: "?skill-realm"?/);
+  assert.match(architectSection, /skills: true/);
+  assert.match(architectSection, /@deepseek-ai\/dsh-skill/);
   assert.match(architectSection, /agent-skills\/architect"/);
   assert.match(architectSection, /write: true/);
   assert.match(architectSection, /edit: true/);

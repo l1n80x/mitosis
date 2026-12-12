@@ -1079,20 +1079,7 @@ function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patc
     patched = patched.replace(wfAnchor, mitosisWfRow);
   }
 
-  const toolSkillAnchor = "          - id: tool-skill\n            name: '@deepseek-ai/dsh-tool-skill'";
-  if (dshSkillsPosixDir && patched.includes(toolSkillAnchor)) {
-    const mitosisSkillsRow = [
-      '          - id: mitosis-skills',
-      "            name: '@deepseek-ai/dsh-skill-filesystem'",
-      '            config:',
-      "              providerName: 'mitosis'",
-      '              includeDefaultRoots: false',
-      '              watch: false',
-      `              bundledSkillDir: ${JSON.stringify(dshSkillsPosixDir)}`,
-      toolSkillAnchor,
-    ].join('\n');
-    patched = patched.replace(toolSkillAnchor, mitosisSkillsRow);
-  }
+
 
   return patched
     .replace('- insert:\n', '')
@@ -1177,6 +1164,7 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
       presetId,
       description,
       matchedSkills,
+      isolateSkills: true,
       skillDirPosix: matchedSkills.length > 0 ? `${agentSkillsPosixRoot}/${shortName}` : null,
       allowRead: tools.has('Read'),
       allowWrite: tools.has('Write'),
@@ -1289,22 +1277,41 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
     ];
 
     if (spec.allowSkill) {
-      if (spec.skillDirPosix) {
+      if (spec.isolateSkills && spec.skillDirPosix) {
         plugins.push({
-          id: 'mitosis-skills',
-          name: '@deepseek-ai/dsh-skill-filesystem',
-          config: {
-            providerName: 'mitosis',
-            includeDefaultRoots: false,
-            watch: false,
-            bundledSkillDir: spec.skillDirPosix,
+          id: 'skill-realm',
+          name: 'cordis:group',
+          group: true,
+          isolate: {
+            skills: true,
           },
+          config: [
+            {
+              id: 'skills',
+              name: '@deepseek-ai/dsh-skill',
+            },
+            {
+              id: 'mitosis-skills',
+              name: '@deepseek-ai/dsh-skill-filesystem',
+              config: {
+                providerName: 'mitosis',
+                includeDefaultRoots: false,
+                watch: false,
+                bundledSkillDir: spec.skillDirPosix,
+              },
+            },
+            {
+              id: 'tool-skill',
+              name: '@deepseek-ai/dsh-tool-skill',
+            },
+          ],
+        });
+      } else {
+        plugins.push({
+          id: 'tool-skill',
+          name: '@deepseek-ai/dsh-tool-skill',
         });
       }
-      plugins.push({
-        id: 'tool-skill',
-        name: '@deepseek-ai/dsh-tool-skill',
-      });
     }
 
     plugins.push({
@@ -1918,14 +1925,7 @@ function deployDsh(options = {}) {
     },
   ];
 
-  const canPatchWebPresets = Boolean(
-    dshCliRoot &&
-    profileName === 'web' &&
-    fs.existsSync(path.join(dshCliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')) &&
-    fs.existsSync(path.join(dshCliRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'ptc.patch.yml'))
-  );
-
-  if (shouldMountSkillProvider && !canPatchWebPresets) {
+  if (shouldMountSkillProvider) {
     hostInsertRows.push({
       id: 'mitosis-skills',
       name: '@deepseek-ai/dsh-skill-filesystem',
