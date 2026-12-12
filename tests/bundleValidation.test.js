@@ -28,11 +28,11 @@ test('checkBundle.js rejects missing tools list, missing Write/Edit incremental 
   const architectText = fs.readFileSync(architectPath, 'utf8').replace(/^tools:.*\n/m, '');
   fs.writeFileSync(architectPath, architectText);
 
-  // Add Write to read-only agent code-reviewer.md
+  // Strip Write & Edit from code-reviewer.md (regression guard against read-only chat-dumping subagents!)
   const reviewerPath = path.join(bundle, 'agents', 'code-reviewer.md');
   const reviewerText = fs.readFileSync(reviewerPath, 'utf8').replace(
+    'tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]',
     'tools: ["Read", "Grep", "Glob", "Bash"]',
-    'tools: ["Read", "Write", "Grep", "Glob", "Bash"]',
   );
   fs.writeFileSync(reviewerPath, reviewerText);
 
