@@ -279,10 +279,10 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(pkgManifest.exports['./tool-isolation/icon'], './icon.svg');
 
   // Named specialists must NOT mount unsolicited dsh-tool-skill, while mitosis-researcher has write+edit+web
-  const architectSection = patchText.slice(patchText.indexOf('id: preset-mitosis-architect'), patchText.indexOf('id: preset-mitosis-code-reviewer'));
+  const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
   assert.doesNotMatch(architectSection, /dsh-tool-skill/, 'named specialist without Skill in tools[] must omit dsh-tool-skill');
   assert.ok(architectSection.includes('@local/dsh-mitosis/tool-isolation'));
-  const researcherSection = patchText.slice(patchText.indexOf('id: preset-mitosis-researcher'), patchText.indexOf('id: preset-mitosis-security-auditor'));
+  const researcherSection = patchText.slice(patchText.indexOf('preset-mitosis-researcher'), patchText.indexOf('preset-mitosis-security-auditor'));
   assert.match(researcherSection, /write: true/);
   assert.match(researcherSection, /edit: true/);
   assert.match(researcherSection, /search: true/);
@@ -290,7 +290,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.doesNotMatch(researcherSection, /dsh-tool-skill/);
   // Confined workflow presets exist with dsh-tool-skill, without polluting subagent allowedAgentPresets
   for (const wfPreset of ['mitosis-wf-ro', 'mitosis-wf-write', 'mitosis-wf-exec', 'mitosis-wf-worker']) {
-    assert.match(patchText, new RegExp('id: preset-' + wfPreset));
+    assert.match(patchText, new RegExp('id: "?preset-' + wfPreset + '"?'));
     assert.doesNotMatch(patchText, new RegExp('- "' + wfPreset + '"'), wfPreset + ' must not pollute interactive subagent allowedAgentPresets');
   }
 
