@@ -1218,13 +1218,6 @@ function buildSpecialistPresets(mitosisRoot) {
   ];
 
   const buildPresetEntry = (spec, defaultOrder) => {
-    const isolationConfig = { allowGlobals: [] };
-    if (spec.allowGrep && !spec.allowGlob) {
-      isolationConfig.singleSearchTool = 'grep';
-    } else if (spec.allowGlob && !spec.allowGrep) {
-      isolationConfig.singleSearchTool = 'glob';
-    }
-
     const plugins = [
       {
         id: 'persona',
@@ -1243,11 +1236,6 @@ function buildSpecialistPresets(mitosisRoot) {
       {
         id: 'time-context',
         name: '@deepseek-ai/dsh-time-context',
-      },
-      {
-        id: 'tool-isolation',
-        name: `${BUNDLE_NAME}/tool-isolation`,
-        config: isolationConfig,
       },
     ];
 
@@ -1276,7 +1264,7 @@ function buildSpecialistPresets(mitosisRoot) {
       },
     });
 
-    if (spec.allowGrep && spec.allowGlob) {
+    if (spec.allowGrep || spec.allowGlob) {
       plugins.push({
         id: 'tool-fs-search',
         name: '@deepseek-ai/dsh-tool-fs-search',

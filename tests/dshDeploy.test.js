@@ -281,7 +281,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   // Named specialists must NOT mount unsolicited dsh-tool-skill, while mitosis-researcher has write+edit+web
   const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
   assert.doesNotMatch(architectSection, /dsh-tool-skill/, 'named specialist without Skill in tools[] must omit dsh-tool-skill');
-  assert.ok(architectSection.includes('@local/dsh-mitosis/tool-isolation'));
+  assert.doesNotMatch(architectSection, /@local\/dsh-mitosis\//, 'specialist presets must use 100% native @deepseek-ai/* rows so live DSH hot-reload never hits subpath exports cache misses');
   const researcherSection = patchText.slice(patchText.indexOf('preset-mitosis-researcher'), patchText.indexOf('preset-mitosis-security-auditor'));
   assert.match(researcherSection, /write: true/);
   assert.match(researcherSection, /edit: true/);
