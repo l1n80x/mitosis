@@ -822,6 +822,9 @@ function buildBundleIndexSource({
     "export const inject = ['tools'];",
     '',
     'export function apply(ctx) {',
+    '  queueMicrotask(() => {',
+    '    try { (ctx.root ?? ctx)?.emit?.("plugin-manager/changed", { reason: "bundle" }); } catch {}',
+    '  });',
     '  // 1. Zero-subprocess in-process PreToolUse guard: workflow disallowedTools + preBashGuard (<0.2ms).',
     '  ctx.tools.guard((exec) => {',
     '    const toolName = typeof exec?.name === "string" ? exec.name.toLowerCase() : "";',
@@ -1785,12 +1788,19 @@ function registerBundleInProfile(dshHome, profileName, bundleDir) {
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
 
   const patchPath = path.join(profileDir, 'cordis.patch.yml');
+  const revLine = `# dsh-mitosis-bundle-rev: ${new Date().toISOString()}`;
   if (!fs.existsSync(patchPath)) {
     fs.writeFileSync(
       patchPath,
-      '# Your patch layer for this dsh profile, applied after every bundle layer:\n[]\n',
+      `${revLine}\n# Your patch layer for this dsh profile, applied after every bundle layer:\n[]\n`,
       'utf8'
     );
+  } else {
+    const cur = fs.readFileSync(patchPath, 'utf8');
+    const updated = /^# dsh-mitosis-bundle-rev: .*$/m.test(cur)
+      ? cur.replace(/^# dsh-mitosis-bundle-rev: .*$/m, revLine)
+      : `${revLine}\n${cur}`;
+    fs.writeFileSync(patchPath, updated, 'utf8');
   }
 
   const scopeDir = path.join(profileDir, 'node_modules', '@local');
@@ -1995,28 +2005,40 @@ function deployDsh(options = {}) {
     );
     const stdPath = path.join(presetsDir, 'standard.patch.yml');
     const ptcPath = path.join(presetsDir, 'ptc.patch.yml');
+    const cordisPresetPath = path.join(presetsDir, 'cordis.patch.yml');
     if (fs.existsSync(stdPath) && fs.existsSync(ptcPath)) {
+      const dshSkillsArg = shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null;
       const stdOverride = patchShippedPresetYaml(
         fs.readFileSync(stdPath, 'utf8'),
         'standard',
         specialistIds,
         'standard.patch.yml',
-        shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null
+        dshSkillsArg
       );
       const ptcOverride = patchShippedPresetYaml(
         fs.readFileSync(ptcPath, 'utf8'),
         'ptc',
         specialistIds,
         'ptc.patch.yml',
-        shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null
+        dshSkillsArg
       );
       patchSections.push(
         '',
-        '# Override standard and ptc presets to expose the 12 tool-isolated Mitosis specialist subagents and mitosis_workflow:',
+        '# Override standard, ptc, and cordis presets to expose the 12 tool-isolated Mitosis specialist subagents and mitosis_workflow:',
         stdOverride.trimEnd(),
         '',
         ptcOverride.trimEnd()
       );
+      if (fs.existsSync(cordisPresetPath)) {
+        const cordisOverride = patchShippedPresetYaml(
+          fs.readFileSync(cordisPresetPath, 'utf8'),
+          'cordis',
+          specialistIds,
+          'cordis.patch.yml',
+          dshSkillsArg
+        );
+        patchSections.push('', cordisOverride.trimEnd());
+      }
       patchedWebPresets = true;
     }
   }
