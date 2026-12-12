@@ -19,7 +19,7 @@ function checkBundleFast(dir) {
   return { status: r.ok ? 0 : 1, stdout: r.ok ? r.summary + '\n' : r.errors.join('\n') + '\n', stderr: '' };
 }
 
-test('checkBundle.js rejects missing tools list and Write in read-only agents', (t) => {
+test('checkBundle.js rejects missing tools list, missing Write/Edit incremental tools, and delegation tools in agents', (t) => {
   const dir = sandbox(t);
   const bundle = buildBundle(root, path.join(dir, 'bad-bundle'));
 
@@ -39,7 +39,7 @@ test('checkBundle.js rejects missing tools list and Write in read-only agents', 
   const checkResult = checkBundleFast(bundle);
   assert.notEqual(checkResult.status, 0, 'checkBundle.js must exit non-zero on invalid agent frontmatter');
   assert.match(checkResult.stdout, /architect\.md: missing tools list/);
-  assert.match(checkResult.stdout, /code-reviewer\.md: read-only agent must not have Write or Edit tools/);
+  assert.match(checkResult.stdout, /code-reviewer\.md: agent must include Read, Write, Edit, Grep, Glob for incremental artifact persistence/);
 });
 
 test('checkBundle.js rejects skill frontmatter, agent boundary, retired entry, anchor, and resource graph violations', (t) => {

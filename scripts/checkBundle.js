@@ -137,18 +137,10 @@ const EXPECTED_AGENTS = new Set([
   'spec-checker',
   'task-validator',
 ]);
-const READ_ONLY_AGENTS = new Set([
-  'architect',
-  'code-reviewer',
-  'security-auditor',
-  'perf-analyst',
-  'skill-reviewer',
-  'task-validator',
-]);
-const ARTIFACT_WRITER_AGENTS = new Set(['function-analyzer', 'spec-checker']);
-const ARTIFACT_WRITER_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Write']);
+const ARTIFACT_ONLY_NO_BASH_AGENTS = new Set(['architect', 'function-analyzer', 'spec-checker']);
+const ARTIFACT_ONLY_NO_BASH_TOOLS = new Set(['Read', 'Write', 'Edit', 'Grep', 'Glob']);
+const REQUIRED_INCREMENTAL_AGENT_TOOLS = ['Read', 'Write', 'Edit', 'Grep', 'Glob'];
 const DELEGATION_TOOLS = new Set(['Agent', 'Task', 'SendMessage', 'TeamCreate']);
-const MUTATION_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
 const RETIRED_SKILL_DIRS = new Set([
   'workflow',
@@ -2134,8 +2126,6 @@ function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
     setsEqual(WORKFLOWS, EXPECTED_WORKFLOWS),
     `workflows inventory mismatch: missing=${formatPySorted(setDiff(EXPECTED_WORKFLOWS, WORKFLOWS))} extra=${formatPySorted(setDiff(WORKFLOWS, EXPECTED_WORKFLOWS))}`
   );
-  const tierOverlap = setIntersect(READ_ONLY_AGENTS, ARTIFACT_WRITER_AGENTS);
-  check(tierOverlap.size === 0, `agent mutability tier overlap: ${formatPySorted(tierOverlap)}`);
 
   const SKILLS_SET = new Set(skillsMap.keys());
   const NAMED_SURFACES = [
@@ -2240,16 +2230,15 @@ function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
         setIntersect(DELEGATION_TOOLS, toolSet).size === 0,
         `${fileName}: agent must not have delegation tools`
       );
-      if (READ_ONLY_AGENTS.has(stem)) {
+      const missingIncrementalTools = REQUIRED_INCREMENTAL_AGENT_TOOLS.filter((t) => !toolSet.has(t));
+      check(
+        missingIncrementalTools.length === 0,
+        `${fileName}: agent must include Read, Write, Edit, Grep, Glob for incremental artifact persistence (missing ${formatPySorted(missingIncrementalTools)})`
+      );
+      if (ARTIFACT_ONLY_NO_BASH_AGENTS.has(stem)) {
         check(
-          setIntersect(MUTATION_TOOLS, toolSet).size === 0,
-          `${fileName}: read-only agent must not have Write or Edit tools`
-        );
-      }
-      if (ARTIFACT_WRITER_AGENTS.has(stem)) {
-        check(
-          setsEqual(toolSet, ARTIFACT_WRITER_TOOLS),
-          `${fileName}: artifact-writer agent must have exact tools Read, Grep, Glob, Write (got ${formatPySorted(toolSet)})`
+          setsEqual(toolSet, ARTIFACT_ONLY_NO_BASH_TOOLS),
+          `${fileName}: static/artifact agent must have exact tools Read, Write, Edit, Grep, Glob (got ${formatPySorted(toolSet)})`
         );
       }
       check(

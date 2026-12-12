@@ -29,7 +29,7 @@ Decompose open design, review, or root-cause questions into orthogonal perspecti
 
 | Writability Tier | Mitosis Subagents | Isolation Rule |
 | --- | --- | --- |
-| `READ_ONLY` | `mitosis:architect`, `mitosis:code-reviewer`, `mitosis:security-auditor`, `mitosis:perf-analyst`, `mitosis:skill-reviewer`, `mitosis:task-validator` | Hold zero file-mutation tools; fan out concurrently without write locks. |
+| `SOURCE_SAFE` | `mitosis:architect`, `mitosis:code-reviewer`, `mitosis:security-auditor`, `mitosis:perf-analyst`, `mitosis:skill-reviewer`, `mitosis:task-validator` | Never modify production source/tests/configs; fan out concurrently with disjoint `.scratch/<effort>/...` draft/report paths (or inline verdict when no file is requested). |
 | `ARTIFACT_WRITER` | `mitosis:function-analyzer`, `mitosis:spec-checker` | Restricted to `Read`, `Grep`, `Glob`, `Write` (`Edit` and `Bash` disabled); assign disjoint `.scratch/` `outDir` paths and never touch tracked source. |
 | `Mutating` | `mitosis:implementer`, `mitosis:fixer`, `mitosis:debug-analyst`, `mitosis:researcher` (assign disjoint `.scratch/research/<slug>.md` paths when fanning out) | Modify working trees or run verification suites; partition non-overlapping file ownership (`SCOPE` or brief paths) and set `isolation: "worktree"` whenever concurrent writes could collide. |
 

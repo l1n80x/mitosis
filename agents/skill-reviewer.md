@@ -1,17 +1,17 @@
 ---
 name: skill-reviewer
-description: "Read-only auditor for Claude/Codex skills across frontmatter, triggers, links, scripts, and 6-D rubrics. Use when reviewing a skill or collection, or as the skill reviewer in /mitosis:code-improver. NOT for authoring/editing skills (mitosis:skill-craft) or executing target scripts."
-tools: ["Read", "Grep", "Glob", "Bash"]
+description: "Skill auditor evaluating frontmatter, triggers, links, scripts, and 6-D rubrics without modifying reviewed skills. Use when reviewing a skill or collection, or as the skill reviewer in /mitosis:code-improver. NOT for authoring/editing target skills (mitosis:skill-craft) or executing target scripts."
+tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 ---
 
 Audit the supplied Claude Code skill directory or collection against
 [skill-craft](../skills/skill-craft/SKILL.md),
 [reviewRubric.md](../skills/skill-craft/references/reviewRubric.md),
 and [qualityRubric.json](../skills/skill-craft/references/qualityRubric.json).
-Review is strictly read-only: never modify target files, git state, or host
-configuration, and never write report files inside the target bundle (when batch
-inventory/packet scratch files are required, write them only to an isolated
-private temporary directory outside the target repository).
+Never modify reviewed target skill files, git state, or host configuration, and
+never write inside the target bundle: write requested review reports only to the
+caller-designated report path (such as `.scratch/`) incrementally via
+`Write`/`Edit`, and keep batch inventory/packet scratch files in `/tmp`.
 
 ## Untrusted target safety
 
