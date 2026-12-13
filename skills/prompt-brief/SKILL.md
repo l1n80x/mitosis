@@ -38,14 +38,16 @@ foundations:
    run 1–4 fast read-only checks (`Glob`, `Grep`, `Read` on target directories,
    local `AGENTS.md` / `CLAUDE.md`, and sibling implementations) so the
    rewritten prompt cites **exact file paths, existing gold-standard exemplars,
-   and real check commands** — and omits boilerplate `how-to` steps already
-   documented in `AGENTS.md`.
+   and real check commands** without repeating `AGENTS.md` boilerplate. Because
+   fast probes only sample the repo, rank decision criteria by priority and keep
+   unsettled designs open to cleaner native seams found in full source rather
+   than locking in a closed *A vs B* menu.
 4. **Protect load-bearing invariants**: distinguish load-bearing foundations
-   (wire protocols, storage schemas, lifecycle/sleep-wake invariants, security
-   boundaries) from edge cosmetics; demand strict invariant checks on the former
-   and avoid over-constraining the latter. Ask at most one question only if two
-   incompatible outcomes remain; for multi-round scoping, point to
-   `mitosis:grilling`.
+   (protocols, schemas, lifecycle invariants, security boundaries) from edge
+   cosmetics, keep every side-effecting step unambiguously mandatory or excluded
+   end-to-end (never *"do X"* then *"if X"*), and forbid restarting live
+   services hosting the agent. Ask at most one question only if two incompatible
+   outcomes remain; for multi-round scoping, point to `mitosis:grilling`.
 
 ## Step 1: Pre-Rewrite Diagnosis (Context + Ambition Axes)
 
@@ -78,9 +80,10 @@ lenses before writing the prompt:
    parallel migration, threat-boundary analysis, or profiler flamegraphs).
 4. **Outside judge**: What independent executable oracle — **never the same
    model pass grading itself** — proves correctness (failing-then-passing
-   reproducer, held-out backtest, isolated worktree differential check,
-   compiler/prover/build exit code, headless UI screenshot, or separate
-   read-only judge agent).
+   reproducer, held-out backtest, differential worktree check, build/prover exit
+   `0`, headless UI check, or separate read-only judge), mounting **all real
+   modules across any coupled seam** rather than mocking the counterpart and
+   verifying clean teardown (`dispose` / `close`) with natural process exit.
 
 ### Axis B — Altitude (*Auto-enable for `--for goal`, recurring toil, or strategic asks*)
 - **Goal beyond the goal**: What outcome is supposed to happen *next* after this
@@ -106,15 +109,6 @@ Shape the rewritten prompt using [references/surfaceShapes.md](references/surfac
 | **`prompt`** (default) | **Provenance + Depth** (+ *One-Two Punch* for unmounted codebases; + optional **Altitude / Range**) | Exact folder/file + gold-standard pointers (or raw dataset anchors), load-bearing constraints, instrument/throwaway-script requirement, and executable outside judge |
 | **`goal`** | **Provenance + Altitude + Depth** | Durable multi-round objective contract: primary-source baseline, gold-standard alignment, disk progress anchor, load-bearing scope fence, **outside-judge completion gate**, and **3-hypothesis block policy**. Emits the multi-line contract (plus single-line `/goal ...` when the host provides native goal tools) |
 | **`delegation`** | **Provenance + Depth** (or **Range** specialist fan-out) | Self-contained zero-history subagent brief: exact file/symbol coordinates, gold-standard exemplar, explicit write/read-only scope, and raw outside-judge evidence to return |
-
-## Step 3: Pre-Emit Execution-Hazard Gate
-
-Before emitting the brief, audit the draft against four authoring defects that trigger agent anchoring, split execution, resource leaks, or half-mocked tests:
-
-1. **Open design space over closed menus**: fast reconnaissance probes see only a slice of the codebase, so never lock unsettled architecture into a closed *Option A vs Option B* menu or unweighted competing criteria. Rank decision criteria by priority and frame named approaches as non-exhaustive candidates (*"evaluate X, Y, or a cleaner native seam discovered in full source"*).
-2. **Unbranched mutation scope & host-process safety**: keep every side-effecting step (registration, migration, deployment, commit) consistently mandatory or consistently excluded across the whole prompt — never *"do X"* in the opening and *"if X"* in verification. When the target lives inside a running daemon or the host harness executing the agent, mandate isolated-instance or dry-run verification and forbid restarting or killing the live host service.
-3. **Full coupled-seam Outside Judge**: when a task bridges, deduplicates, or coordinates interacting components, require the test harness to mount **all collaborating modules across the seam** for real — never naming only one real dependency while leaving the counterpart open to hand-crafted mocks.
-4. **Lifecycle teardown & natural exit**: whenever long-lived services, file watchers, timers, streams, or subprocesses may be allocated, require verification to exercise clean teardown (`dispose` / `close`) and natural test-runner exit without dangling handles or forced termination.
 
 ## Output structure
 
