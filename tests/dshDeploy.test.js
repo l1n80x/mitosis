@@ -692,6 +692,27 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(jsOut.additionalContexts[0].content[0].text, /node --check/);
   assert.equal(restrictedFilter.allow.includes('create_worktree'), false);
 
+  // Direct-IO mechanical workflow steps short-circuit startActivation in-process (<25ms, 0 LLM subagent spawns)
+  const callsBeforeMech = activationCalls.length;
+  const directLedgerPath = path.join(tmpDir, 'direct-io-out', 'ledger.json');
+  const mechPrompt = `<!--mitosis-disallow:bash,edit-->\n<!--mitosis-io:${JSON.stringify({
+    op: 'write_ledger',
+    root: tmpDir,
+    outDir: path.join(tmpDir, 'direct-io-out'),
+    ledgerPath: directLedgerPath,
+    content: '{"direct":true}\n',
+  })}-->\nFallback LLM prompt`;
+  const directReceipt = await subagentsSvc.startActivation({
+    provider: 'spawn',
+    cwd: tmpDir,
+    prompt: [{ type: 'text', text: mechPrompt }],
+  });
+  assert.match(directReceipt.childId, /^mitosis-direct-io-/);
+  const directSettled = await directReceipt.result;
+  assert.equal(directSettled.stopReason, 'completed');
+  assert.equal(fs.readFileSync(directLedgerPath, 'utf8'), '{"direct":true}\n');
+  assert.equal(activationCalls.length, callsBeforeMech, 'direct-IO op must not invoke underlying LLM subagent provider');
+
   // Cleanup restores original startActivation cleanly (HMR idempotency)
   for (const cleanup of effectCleanups) cleanup();
   assert.equal(subagentsSvc.__mitosisPresetRouterInstalled, undefined);
