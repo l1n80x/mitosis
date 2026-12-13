@@ -408,7 +408,8 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
           },
         });
         await new vm.Script(
-          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nawait agent("Discover specs", { label: "discover", phase: "Extract", disallowedTools: ["Bash", "Edit", "Write"] });\nawait agent("Persist ledger", { label: "persist", phase: "Persist", disallowedTools: ["Bash", "Edit"] });\n})()`
+          `(async () => {\n${preambleOnly}\nawait agent("Verify REQ-1", { label: "req-1", phase: "Align", agentType: "mitosis:spec-checker", disallowedTools: ["Edit"] });\nawait agent("Discover specs", { label: "discover", phase: "Extract", disallowedTools: ["Bash", "Edit", "Write"] });\nawait agent("Persist ledger", { label: "persist", phase: "Persist", disallowedTools: ["Bash", "Edit"] });
+await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.workdir, outDir: args.workdir + "/.scratch", ledgerPath: args.workdir + "/.scratch/preamble-ledger.json", content: JSON.stringify({ viaPreamble: true }) + "\\n" }) + "-->\\nFallback persist prompt", { label: "persist:1", phase: "Review", disallowedTools: ["Bash", "Edit"] });\n})()`
         ).runInContext(vmCtx);
         return {
           stopReason: 'completed',
@@ -620,7 +621,8 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.deepEqual(wfOut.result, { verdict: 'CLEAN', checked: 1 });
   assert.equal(lastDisposedRunId, 'wf-run-1', 'workflow run must always be disposed');
 
-  assert.equal(activationCalls.length, 3);
+  assert.equal(activationCalls.length, 3, '4th preamble call (persist:1 with disallowedTools + MechanicalOp) must short-circuit without hitting underlying LLM provider');
+  assert.equal(fs.readFileSync(path.join(fakeParentAgent.session.header.cwd, '.scratch', 'preamble-ledger.json'), 'utf8'), '{"viaPreamble":true}\n');
   assert.equal(activationCalls[0].agentPreset, 'mitosis-spec-checker');
   assert.equal(activationCalls[1].agentPreset, 'mitosis-wf-ro', 'untyped Bash+Edit+Write disallowed call must route to mitosis-wf-ro');
   assert.equal(activationCalls[2].agentPreset, 'mitosis-wf-write', 'untyped Bash+Edit disallowed call must route to mitosis-wf-write');
