@@ -477,3 +477,51 @@ test('validate-patch halts BLOCKED and skips Review when Execution returns hasRe
   assert.ok(!noResultRun.phases.includes('Review'));
   assert.ok(noResultRun.calls.every((c) => !String(c.label).startsWith('review:')));
 });
+
+test('validate-patch.js emits valid patch_run_runner MechanicalOp header matching EXECUTION_SCHEMA', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const ROOT = path.resolve(__dirname, '..');
+  const { parseMechanicalOpHeader, executeMechanicalOp } = require('../hooks/workflowMechanicalIo.js');
+  const { validateAgainstSchema } = require('./helpers/workflowHarness.js');
+
+  const repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-vp-e2e-')));
+  try {
+    let sawMechanicalExecute = false;
+    const trustedRunnerScript = path.join(ROOT, 'skills', 'patch-validation', 'scripts', 'post_patch_validation.py');
+    const relPlan = '.scratch/workflows/validate-patch/bug-99-main-HEAD/plan.json';
+
+    const run = await runWorkflow(LOADED, {
+      args: { finding: 'bug-99', baseRef: 'main', patchRef: 'HEAD', pluginRoot: ROOT },
+      agent: async (prompt, opts) => {
+        const label = opts.label || '';
+        if (label === 'inventory') {
+          return {
+            ...makeInventory(),
+            runnerPy: 'python3 -IB',
+            runnerScript: trustedRunnerScript,
+            planPath: relPlan,
+          };
+        }
+        if (label.startsWith('coverage:')) return makeProposal(label.slice('coverage:'.length));
+        if (label === 'plan') return makePlan(relPlan);
+        if (label === 'execute') {
+          const mech = parseMechanicalOpHeader(prompt);
+          assert.ok(mech, 'execute step must emit a MechanicalOp header');
+          assert.equal(mech.spec.op, 'patch_run_runner');
+          sawMechanicalExecute = true;
+          const out = await executeMechanicalOp(mech.spec, { cwd: repoDir, mitosisRoot: ROOT });
+          const check = validateAgainstSchema(out.structured, opts.schema, 'execute');
+          assert.equal(check.ok, true, `EXECUTION_SCHEMA mismatch: ${check.errors.join('; ')}`);
+          return out.structured;
+        }
+        throw new Error(`Unexpected label: ${label}`);
+      },
+    });
+
+    assert.equal(sawMechanicalExecute, true);
+    assert.equal(run.result.status, 'BLOCKED');
+  } finally {
+    fs.rmSync(repoDir, { recursive: true, force: true });
+  }
+});

@@ -1241,7 +1241,7 @@ test('improve.js passes two-way non-vacuous mutation suite', async () => {
     ],
     [
       'skip persistLedger before review',
-      (s) => replaceExact(s, 'await persistLedger(`persist:${round}`)', 'void round'),
+      (s) => replaceExact(s, '() => persistLedger(`persist:${round}`)', '() => Promise.resolve()'),
     ],
     [
       'omit agentType on agent reviewer',
@@ -1560,5 +1560,136 @@ test('SEC-03 / SEC-05 / SEC-08 / AXIS3-01 / AX1-08: RESOLVE_METRICS ignores spoo
     assert.equal(rMetricsFailed.result.metrics, '');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('improve.js emits valid MechanicalOp headers executed by workflowMechanicalIo and overlaps persistLedger with review', async () => {
+  const os = require('node:os');
+  const ROOT = path.resolve(__dirname, '..');
+  const LOADED = loadWorkflow(WORKFLOW_PATH);
+  const { execFileSync } = require('node:child_process');
+  const { parseMechanicalOpHeader, executeMechanicalOp } = require('../hooks/workflowMechanicalIo.js');
+  const { validateAgainstSchema } = require('./helpers/workflowHarness.js');
+
+  const repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-imp-e2e-')));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: repoDir });
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir });
+    fs.mkdirSync(path.join(repoDir, 'skills', 'demo'), { recursive: true });
+    fs.writeFileSync(path.join(repoDir, 'skills', 'demo', 'SKILL.md'), '# Demo\n', 'utf8');
+    execFileSync('git', ['add', '-A'], { cwd: repoDir });
+    execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir });
+
+    let inFlightRound1 = 0;
+    let peakRound1Overlap = 0;
+    const mechanicalLabels = [];
+
+    const run = await runWorkflow(LOADED, {
+      args: { target: path.join(repoDir, 'skills', 'demo'), reviewer: AGENT_REVIEWER, maxRounds: 1, pluginRoot: ROOT },
+      agent: async (prompt, opts) => {
+        const label = opts.label || '';
+        if (label === 'persist:1' || label === 'review:1') {
+          inFlightRound1 += 1;
+          peakRound1Overlap = Math.max(peakRound1Overlap, inFlightRound1);
+          await new Promise((r) => setTimeout(r, 25));
+          inFlightRound1 -= 1;
+        }
+
+        const mech = parseMechanicalOpHeader(prompt);
+        if (mech) {
+          mechanicalLabels.push(label);
+          const out = await executeMechanicalOp(mech.spec, {
+            cwd: repoDir,
+            mitosisRoot: ROOT,
+            availableSkills: new Set(['code-reviewer', 'mitosis:code-reviewer']),
+          });
+          if (opts.schema) {
+            const check = validateAgainstSchema(out.structured, opts.schema, label);
+            assert.equal(check.ok, true, `Schema mismatch for ${label}: ${check.errors.join('; ')}`);
+            return out.structured;
+          }
+          return out.output;
+        }
+
+        if (label === 'review:1') {
+          return makeAgentReview([
+            { id: 'skills/demo/SKILL.md:1:clarity', file: 'skills/demo/SKILL.md', line: 1, class: 'clarity', severity: 'major', title: 'Add body', evidence: 'Too short' },
+          ]);
+        }
+        if (label === 'fix:1') {
+          fs.writeFileSync(path.join(repoDir, 'skills', 'demo', 'SKILL.md'), '# Demo\n\nClear body.\n', 'utf8');
+          return {
+            verdicts: [{ id: 'skills/demo/SKILL.md:1:clarity', verdict: 'fixed', reason: 'Added body', pin: 'none: prose-only change' }],
+            diff_file: 'fixes-round-1.diff',
+            notes: 'updated',
+          };
+        }
+        if (label === 'final-review') {
+          return makeAgentReview([]);
+        }
+        if (label === 'finalize') {
+          execFileSync('git', ['diff', 'HEAD'], { cwd: repoDir });
+          fs.writeFileSync(
+            path.join(repoDir, '.scratch', 'workflows', 'improve', 'skills-demo', 'post-finalize.diff'),
+            '',
+            'utf8',
+          );
+          return makeFinalize('');
+        }
+        if (label === 'finalize-check') {
+          return makeFinalizeCheck({ changed: ['skills/demo/SKILL.md'] });
+        }
+        throw new Error(`Unexpected non-mechanical call: ${label}`);
+      },
+    });
+
+    assert.equal(run.result.converged, true);
+    assert.equal(peakRound1Overlap, 2, 'persist:1 and review:1 must overlap concurrently inside parallel()');
+    assert.deepEqual(mechanicalLabels, ['baseline', 'persist:1', 'scope:1', 'persist:2', 'final-scope']);
+    assert.equal(
+      fs.existsSync(path.join(repoDir, '.scratch', 'workflows', 'improve', 'skills-demo', 'ledger.json')),
+      true,
+    );
+
+    // Also verify capped exit path emits improve_exit, writes status.md + ledger.json, and runs collect_metrics.py
+    const exitOps = [];
+    const cappedRun = await runWorkflow(LOADED, {
+      args: { target: path.join(repoDir, 'skills', 'demo'), reviewer: AGENT_REVIEWER, maxRounds: 1, pluginRoot: ROOT },
+      agent: async (prompt, opts) => {
+        const label = opts.label || '';
+        const mech = parseMechanicalOpHeader(prompt);
+        if (mech) {
+          exitOps.push(mech.spec.op);
+          const out = await executeMechanicalOp(mech.spec, { cwd: repoDir, mitosisRoot: ROOT });
+          return opts.schema ? out.structured : out.output;
+        }
+        if (label === 'review:1' || label === 'final-review') {
+          return makeAgentReview([
+            { id: 'skills/demo/SKILL.md:1:clarity', file: 'skills/demo/SKILL.md', line: 1, class: 'clarity', severity: 'major', title: 'Still open', evidence: 'Open' },
+          ]);
+        }
+        if (label === 'fix:1') {
+          return {
+            verdicts: [{ id: 'skills/demo/SKILL.md:1:clarity', verdict: 'deferred', reason: 'Later', pin: 'none: prose-only change' }],
+            diff_file: 'fixes-round-1.diff',
+            notes: 'deferred',
+          };
+        }
+        throw new Error(`Unexpected capped call: ${label}`);
+      },
+    });
+    assert.equal(cappedRun.result.capped, true);
+    assert.deepEqual(exitOps, ['improve_baseline', 'write_ledger', 'git_scope_report', 'write_ledger', 'improve_exit']);
+    assert.match(
+      fs.readFileSync(path.join(repoDir, '.scratch', 'workflows', 'improve', 'skills-demo', 'status.md'), 'utf8'),
+      /Add body/,
+    );
+    assert.equal(
+      fs.existsSync(path.join(repoDir, '.scratch', 'workflows', 'improve', 'skills-demo', 'metrics.json')),
+      true,
+    );
+  } finally {
+    fs.rmSync(repoDir, { recursive: true, force: true });
   }
 });

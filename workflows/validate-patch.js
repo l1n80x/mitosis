@@ -601,13 +601,26 @@ if (planned.planPath !== activeWorkdir + '/plan.json') {
 
 phase('Execute')
 
-const allowEnvFlags = (Array.isArray(planned.allowEnv) ? planned.allowEnv : [])
-  .filter(name => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-  .map(name => `--allow-env ${name}`)
-  .join(' ')
+const withMechanicalOp = (spec, fallbackPrompt) =>
+  `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+
+const allowedEnvNames = (Array.isArray(planned.allowEnv) ? planned.allowEnv : []).filter(name =>
+  /^[A-Za-z_][A-Za-z0-9_]*$/.test(name),
+)
+const allowEnvFlags = allowedEnvNames.map(name => `--allow-env ${name}`).join(' ')
 
 const execution = await agent(
-  `Execute the post-patch-validation Python runner (\`${trustedRunner}\`) exactly once:
+  withMechanicalOp(
+    {
+      op: 'patch_run_runner',
+      runnerPy: inventory.runnerPy,
+      runnerScript: inventory.runnerScript,
+      planPath: planned.planPath,
+      outputDir: `${activeWorkdir}/results`,
+      allowEnv: allowedEnvNames,
+      pluginRootHint: input.pluginRoot || '',
+    },
+    `Execute the post-patch-validation Python runner (\`${trustedRunner}\`) exactly once:
 
   runner: ${trustedRunner}
   plan: ${shQuote(planned.planPath)}
@@ -621,6 +634,7 @@ hasResult=true with its exact assessment object, evidence level, and artifact pa
 every finding and gap. If the runner produced no result artifact, return hasResult=false with
 its error as blocker. Do not invent an assessment for a run that did not produce one.
 Do not edit the plan, patch, checks, or result.`,
+  ),
   { schema: EXECUTION_SCHEMA, label: 'execute', phase: 'Execute' },
 )
 

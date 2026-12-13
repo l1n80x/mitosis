@@ -727,8 +727,21 @@ const SKILL_PROBE_STEP =
     ? `\n9. Reviewer availability: every review of this run is performed by the installed skill \`${REVIEWER_NAME}\`. Check the listing of available skills in your context (the "skills are available for use with the Skill tool" system-reminder). Report reviewer_available=true only if \`${REVIEWER_NAME}\` is listed, and quote the matching listing line (or say it is absent) as reviewer_probe. Do NOT invoke the skill.\n`
     : '\n9. Reviewer availability: not your concern on this run; report reviewer_available=true and reviewer_probe as an empty string.\n'
 
+const withMechanicalOp = (spec, fallbackPrompt) =>
+  `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+
 const baseline = await agent(
-  `You are establishing the baseline for an automated improvement loop over the target at \`${TARGET}\`. Run these steps and report exactly what you find.
+  withMechanicalOp(
+    {
+      op: 'improve_baseline',
+      target: TARGET,
+      out: A.out ? String(A.out) : '',
+      allowGitInit: ALLOW_GIT_INIT,
+      pluginRootHint: PLUGIN_ROOT_HINT,
+      reviewerKind: REVIEWER.kind,
+      reviewerName: REVIEWER_NAME,
+    },
+    `You are establishing the baseline for an automated improvement loop over the target at \`${TARGET}\`. Run these steps and report exactly what you find.
 
 1. Verify the target: the directory \`${TARGET}\` must exist and be non-empty. If it does not, report ok=false with the error.
 
@@ -757,6 +770,7 @@ ${OUT_DIR_STEP}
 8. default_scope: the plugin directory (or the target directory if there is no plugin) relative to git_root. When \`plugin_dir === git_root\` or \`target_dir === git_root\`, report \`["**"]\` — NEVER \`["./**"]\`. Otherwise report \`["<relpath>/**"]\` with no leading \`./\`.
 ${SKILL_PROBE_STEP}
 Report facts only. Do not review, fix, or change anything beyond${ALLOW_GIT_INIT ? ' git init/commit in step 3 and' : ''} mkdir in step 5.`,
+  ),
   { schema: BASELINE_SCHEMA, label: 'baseline', effort: 'low' },
 )
 
@@ -919,12 +933,22 @@ ${JSON.stringify(ledger, null, 2)}
 \`\`\``
 
 const persistLedger = async (label) => {
+  const ledgerJson = JSON.stringify(ledger, null, 2)
   await agent(
-    `Persist the ledger of an improvement loop for interrupt safety: use the Write tool to write the following JSON verbatim (no edits, no reformatting) to \`${LEDGER_PATH}\`. Write that one file and nothing else.
+    withMechanicalOp(
+      {
+        op: 'write_ledger',
+        root: GIT_ROOT,
+        outDir: OUT,
+        ledgerPath: LEDGER_PATH,
+        content: ledgerJson,
+      },
+      `Persist the ledger of an improvement loop for interrupt safety: use the Write tool to write the following JSON verbatim (no edits, no reformatting) to \`${LEDGER_PATH}\`. Write that one file and nothing else.
 
 \`\`\`json
-${JSON.stringify(ledger, null, 2)}
+${ledgerJson}
 \`\`\``,
+    ),
     { label, effort: 'low', disallowedTools: ['Bash', 'Edit'] },
   )
 }
@@ -945,21 +969,76 @@ const metricsCommand = () => {
     : `uv run --no-project ${shSingleQuote(baseline.metrics_script)} ${argsTail}`
 }
 
+const buildExitStatusMarkdown = (outcomeLabel) => {
+  const openItems = Object.values(ledger.findings).filter((f) => f.status === 'open' && BLOCKING.has(f.severity))
+  const lines = [
+    '# Improvement Loop Status',
+    '',
+    `- **Outcome:** ${outcomeLabel}`,
+    `- **Target:** \`${TARGET}\``,
+    `- **Rounds run:** ${RESULT.rounds_run} (fix rounds: ${RESULT.fix_rounds})`,
+  ]
+  if (RESULT.escalation && RESULT.escalation.message) {
+    lines.push(`- **Escalation:** ${RESULT.escalation.message}`)
+  }
+  if (openItems.length > 0) {
+    lines.push('', '## Open Blocking Findings', '')
+    for (const item of openItems) {
+      lines.push(`- \`${item.id}\` (${item.severity}): ${item.title}`)
+    }
+  }
+  lines.push('', 'Re-run the improvement loop on the same target to reload `ledger.json` and continue.', '')
+  return lines.join('\n')
+}
+
 const persistExit = async (label) => {
   const canCollectMetrics = Boolean(baseline.metrics_script && ledger.rounds.length > 0)
   if (!canCollectMetrics) RESULT.metrics = ''
   ledger.result = RESULT
+  const ledgerJson = JSON.stringify(ledger, null, 2)
+  const mArgs = canCollectMetrics
+    ? [
+        '--ledger',
+        LEDGER_PATH,
+        '--repo',
+        GIT_ROOT,
+        '--baseline-sha',
+        BASE_SHA,
+        '--diff-dir',
+        OUT,
+        '--out',
+        `${OUT}/metrics.json`,
+        '--tokens',
+        String(budget.spent()),
+        ...SCOPE.flatMap((g) => ['--scope', g]),
+      ]
+    : []
   await agent(
-    `Persist the final state of an improvement loop.
+    withMechanicalOp(
+      {
+        op: 'improve_exit',
+        gitRoot: GIT_ROOT,
+        outDir: OUT,
+        ledgerPath: LEDGER_PATH,
+        ledgerJson,
+        statusPath: `${OUT}/status.md`,
+        statusMd: buildExitStatusMarkdown(label),
+        metricsScript: canCollectMetrics ? baseline.metrics_script : '',
+        pythonRunner: PYTHON_RUNNER,
+        metricsArgs: mArgs,
+        pluginRootHint: PLUGIN_ROOT_HINT,
+      },
+      `Persist the final state of an improvement loop.
 
 1. Use the Write tool to write the following JSON verbatim (no edits, no reformatting) to \`${LEDGER_PATH}\`:
 
 \`\`\`json
-${JSON.stringify(ledger, null, 2)}
+${ledgerJson}
 \`\`\`
 
 2. Write a short human-readable \`${OUT}/status.md\`: the outcome (${label}), open blocking findings with ids and titles, any escalation message, and how to continue (re-run the improvement loop; it reloads this ledger).
 ${canCollectMetrics ? `\n3. Run the metrics collector and report whether it succeeded:\n\n  ${metricsCommand()}\n` : ''}`,
+    ),
     { label: 'persist', effort: 'low' },
   )
 }
@@ -1039,12 +1118,11 @@ for (let round = 1; round <= MAX_FIX_ROUNDS + 1 && !done; round++) {
 If the skill prescribes launching specialist review agents (Task dispatches), you cannot spawn them yourself — the loop runs them for you: return mode "dispatch" with one entry per specialist (agentType = the namespaced subagent type the skill names; prompt = the full, self-contained prompt you would give it, including the target path, the scope, and what to report; label = a short kebab-case tag). Their reports come back to you in a continuation. With mode "dispatch", leave findings empty and make summary a one-line status — the reporting contract below applies to the final "direct" return. If the skill needs no specialists, perform the review yourself and return mode "direct".`
       : `You are dispatched as the \`${REVIEWER_NAME}\` agent: apply your own review standards to the target.`
 
-  await persistLedger(`persist:${round}`)
-
-  let review
-  try {
-    review = await agent(
-      `Review round ${round}${finalRound ? ' — FINAL. This is a review-only round: no fix will follow, so report the true state.' : ''} of an automated improvement loop over the target at \`${TARGET}\`. ${reviewerLeadIn}
+  const [, reviewOutcome] = await parallel([
+    () => persistLedger(`persist:${round}`),
+    () =>
+      agent(
+        `Review round ${round}${finalRound ? ' — FINAL. This is a review-only round: no fix will follow, so report the true state.' : ''} of an automated improvement loop over the target at \`${TARGET}\`. ${reviewerLeadIn}
 ${REVIEWER_NOTES ? `\nReviewer configuration notes from the caller: ${REVIEWER_NOTES}\n` : ''}
 ${ledgerBlock()}
 
@@ -1057,9 +1135,14 @@ The ledger above is the authoritative cross-round memory. Apply it:
 - Reuse the exact ledger id when re-reporting any known finding, even when its line has shifted.
 
 Now review the target and report EVERY defect the review surfaces, each with a severity attached — including minor and informational ones. Map the reviewer's native severity scale onto critical|major|minor|info. Do not withhold or pre-filter low-severity findings; filtering happens at the ledger verdict, once, not in your report. Do not edit or fix anything — you perform no writes at all.`,
-      { schema: REVIEWER.kind === 'skill' ? SKILL_REVIEW_SCHEMA : REVIEW_SCHEMA, label: finalRound ? 'final-review' : `review:${round}`, phase: finalRound ? 'Final review' : 'Review', disallowedTools: ['Edit', 'Write'], ...(REVIEWER.kind === 'agent' ? { agentType: REVIEWER_NAME } : {}) },
-    )
-  } catch (e) {
+        { schema: REVIEWER.kind === 'skill' ? SKILL_REVIEW_SCHEMA : REVIEW_SCHEMA, label: finalRound ? 'final-review' : `review:${round}`, phase: finalRound ? 'Final review' : 'Review', disallowedTools: ['Edit', 'Write'], ...(REVIEWER.kind === 'agent' ? { agentType: REVIEWER_NAME } : {}) },
+      ).then(
+        (value) => ({ ok: true, value }),
+        (error) => ({ ok: false, error }),
+      ),
+  ])
+  if (!reviewOutcome.ok) {
+    const e = reviewOutcome.error
     // An unresolvable agentType throws at dispatch, before any tokens are spent.
     if (/agent type .* not found/i.test(e.message || '')) {
       await reviewerUnavailable(e.message)
@@ -1067,6 +1150,7 @@ Now review the target and report EVERY defect the review surfaces, each with a s
     }
     throw e
   }
+  let review = reviewOutcome.value
 
   if (unavailableSentinel(review)) {
     await reviewerUnavailable(clip(review.summary, 300))
@@ -1310,10 +1394,19 @@ Non-negotiable rules:
   // Mechanical scope guard (fix E) — runs even when the fixer died, since partial
   // edits are exactly the ones nobody vouches for.
   const scopeRep = await agent(
-    `Report the current change surface of the git repository at \`${GIT_ROOT}\`. Run exactly these commands and return their output verbatim as lists of repo-relative paths — do not filter, fix, or interpret anything:
+    withMechanicalOp(
+      {
+        op: 'git_scope_report',
+        gitRoot: GIT_ROOT,
+        baseSha: BASE_SHA,
+        guardedPaths: GUARDED_UNTRACKED,
+        allowedOutDir: OUT,
+      },
+      `Report the current change surface of the git repository at \`${GIT_ROOT}\`. Run exactly these commands and return their output verbatim as lists of repo-relative paths — do not filter, fix, or interpret anything:
 
   git -C ${shSingleQuote(GIT_ROOT)} diff --name-only ${shSingleQuote(BASE_SHA)}
   git -C ${shSingleQuote(GIT_ROOT)} ls-files --others --exclude-standard${guardedCommands}`,
+    ),
     { schema: SCOPE_SCHEMA, label: `scope:${round}`, phase: 'Fix', effort: 'low' },
   )
   if (!scopeRep) {
@@ -1342,13 +1435,23 @@ if (RESULT.converged) {
   // Completion requires no unregistered new files in scope: an untracked file that
   // tests silently depend on is work one `git clean` away from destruction.
   const finalScope = await agent(
-    `Report the current change surface of the git repository at \`${GIT_ROOT}\`, then snapshot it. Run exactly these three commands; return the first two commands' output verbatim as lists of repo-relative paths — do not filter, fix, or interpret anything:
+    withMechanicalOp(
+      {
+        op: 'git_scope_report',
+        gitRoot: GIT_ROOT,
+        baseSha: BASE_SHA,
+        guardedPaths: [],
+        snapshotDiffTo: `${OUT}/pre-finalize.diff`,
+        allowedOutDir: OUT,
+      },
+      `Report the current change surface of the git repository at \`${GIT_ROOT}\`, then snapshot it. Run exactly these three commands; return the first two commands' output verbatim as lists of repo-relative paths — do not filter, fix, or interpret anything:
 
   git -C ${shSingleQuote(GIT_ROOT)} diff --name-only ${shSingleQuote(BASE_SHA)}
   git -C ${shSingleQuote(GIT_ROOT)} ls-files --others --exclude-standard
   git -C ${shSingleQuote(GIT_ROOT)} diff ${shSingleQuote(BASE_SHA)} > ${shSingleQuote(`${OUT}/pre-finalize.diff`)}
 
 The third command writes the snapshot the finalize check diffs against; run it last and report nothing about it.`,
+    ),
     { schema: SCOPE_SCHEMA, label: 'final-scope', phase: 'Finalize', effort: 'low' },
   )
   const newUntracked = newUntrackedInScope(finalScope)
