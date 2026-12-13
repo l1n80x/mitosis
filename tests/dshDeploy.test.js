@@ -298,6 +298,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(researcherSection, /search: true/);
   assert.match(researcherSection, /fetch: true/);
   assert.match(researcherSection, /agent-skills\/researcher"/);
+  assert.match(researcherSection, /load via `skill` tool: `research`/);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')).sort(), ['audit-map']);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')).sort(), ['spec-audit']);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'researcher')).sort(), ['context-management', 'doc-standard', 'research', 'tdd']);

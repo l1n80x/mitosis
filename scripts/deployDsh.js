@@ -1250,10 +1250,17 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
       ? deriveSpecialistSkills(shortName, body, availableSkillSet)
       : [];
 
+    const skillBasePosix = shouldMountSkillProvider ? dshSkillsPosix : `${posixRoot}/skills`;
     const resolvedBody = rewriteMarkdownForDshNames(
       body
+        .replace(/\[([^\]]+)\]\(\.\.\/skills\/([a-z0-9-]+)\/SKILL\.md\)/g, (_m, label, sk) =>
+          shouldMountSkillProvider && availableSkillSet.has(sk)
+            ? `${label} (load via \`skill\` tool: \`${sk}\`)`
+            : `[${label}](${skillBasePosix}/${sk}/SKILL.md)`
+        )
+        .replaceAll('${CLAUDE_PLUGIN_ROOT}/skills/', `${skillBasePosix}/`)
         .replaceAll('${CLAUDE_PLUGIN_ROOT}', posixRoot)
-        .replaceAll('../skills/', `${posixRoot}/skills/`),
+        .replaceAll('../skills/', `${skillBasePosix}/`),
       availableSkillSet,
       agentNameSet
     );
