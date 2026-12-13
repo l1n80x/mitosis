@@ -94,12 +94,14 @@ Two things, and they hold different content:
 2. **The record** you return — a compact index into that analysis, so the orchestrator never has to load it.
    Do not summarize the prose into it; it holds different, shorter content.
 
-## Behavioral Divergence vs Documentation Drift
+## Divergence Rubric
 
-Separate behavioral divergence from documentation drift without rating severity (severity is assigned later across the whole set):
+Consequence — not distance from the phrasing — separates a behavioral finding from documentation drift (do not rate severity yourself; severity is assigned later across the whole set from the consequence evidence you record):
 
-- **Behavioral divergence**: the code fails to uphold a property the document requires on at least one reachable path, or enforces a contradictory rule. Spell out the concrete consequence when verifiable (who acts, in what order, and what state or value results) — or state what unestablished precondition it depends on without inventing numbers or attack sequences.
-- **Documentation drift & `stronger-than-spec`**: a requirement satisfied through a different mechanism than described, or an undocumented extra constraint in code (`stronger-than-spec`), has no immediate behavioral defect; state plainly when the fix or missing invariant record belongs in the document. When code and document disagree, establish which side reflects intended behavior, and file requirements that are too vague or mutually contradictory across documents against the specification itself.
+- **The two directions of a gap**: Decide whether the code or the document is wrong. A requirement satisfied by different means than described is documentation drift; a requirement the code appears to satisfy and does not on a reachable path is a behavioral finding. If the code's behavior is intended, report plainly that the published document misdescribes it. Do not skip `stronger-than-spec` (code enforces an undocumented constraint): it has no immediate behavioral failure today, yet nothing records that callers depend on it, turning future edits into silent regressions.
+- **What raises or lowers consequence** (record these facts in your trace): Consequence rises when an untrusted actor can reach the path without unusual state, on every call, on a mandatory property other code depends on, or when enforcement exists on tested paths and is missing on one reachable path. Consequence drops when gated by a trusted-operator role, backed by a second enforcing mechanism, or currently unreachable (with the reason stated). How emphatically the document words a `MUST` neither raises nor lowers consequence: a `MUST` satisfied via another mechanism is not a code defect, while a quiet sentence about accounting can mark the sharpest gap in the system.
+- **Stating the consequence**: Where verifiable, show who acts, in what order, and what state or value results. Where it depends on an unestablished precondition, state what would have to hold and stop there — never invent attack sequences or dollar figures.
+- **Requirements that cannot be checked**: A requirement too vague to test against any implementation, or contradicted by another project document, is a finding filed against the specification itself.
 
 ## Output Format
 

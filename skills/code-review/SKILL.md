@@ -74,7 +74,79 @@ database suggestions and each smell are labelled judgement calls, never hard
 violations. Prefix non-blocking polish or smell judgement calls (that do not
 break a contract or documented repo standard) with `Nit:`; a change set passes
 once it definitely improves overall system code health and satisfies the spec.
-Adjudicate disagreements strictly by: (1) empirical runtime/test facts and caller traces, (2) documented repo standards, (3) engineering principles (domain fit, locality, interface depth, maintenance cost), (4) local consistency that preserves code health. Navigate multi-file diffs in three steps: broad architectural fit first (request decomposition via [changeSplitting.md](../chart/references/changeSplitting.md) when tangled), core logic and tests second, then every remaining file in logical sequence while zooming out to enclosing functions/files to catch compounding bloat, concurrency/live-overlay/async-modal/queued-job races, silent error masking, stale comments, and safety-suppressing lint/type directives. Suppress generic false positives on private helpers, benign idioms, or UI-only `Math.random()`, while never suppressing non-CSPRNG tokens/IDs/temp paths or trust-boundary validation/authz gaps. Read [references/emergencyReview.md](references/emergencyReview.md) only for declared P0 emergency outages, and [references/reviewPushback.md](references/reviewPushback.md) for contested-finding `Rulings` and pushback resolution.
+Read [references/emergencyReview.md](references/emergencyReview.md) only for
+declared P0 outages, and [references/reviewPushback.md](references/reviewPushback.md)
+for contested-finding `Rulings` and pushback resolution.
+
+### Code-Health Standard & Authority Hierarchy
+
+Balance unchecked degradation against perfectionist paralysis: approve once a
+change set definitely improves overall system code health and satisfies the
+spec, even if imperfect (never approve net degradation; pass with `Nit:` notes
+when only minor polish remains). Adjudicate disagreements in strict order:
+1. **Empirical evidence**: runtime/test results, reproducible counterexamples,
+   benchmarks, and verified caller contracts overrule opinions.
+2. **Documented style standards**: repo docs, enforced linters/formatters, and
+   accepted `design-system/<project>/MASTER.md` govern style; uncodified style
+   follows local code or the author's choice.
+3. **Engineering design principles**: weigh domain fit, locality, interface
+   depth, and maintenance cost; accept the author's working design when
+   alternatives are equally valid.
+4. **Local consistency**: follow surrounding conventions unless they worsen code
+   health.
+
+Resolve multi-round disputes via technical consensus against `Rulings`, explicit
+controller rulings on tickets, user escalation on product/security trade-offs,
+and **representation/boundary convergence** (replacing oscillating parser,
+sanitizer, or state-machine special-case branches with a closed contract).
+
+### Three-Step Navigation & Eight Review Dimensions
+
+1. **Broad view**: check intent and architectural fit first; flag retired-module
+   edits or subsystem duplication immediately.
+2. **Core logic & tests**: inspect primary logical files and tests next; request
+   decomposition via [changeSplitting.md](../chart/references/changeSplitting.md)
+   when tangled, and report rewrite-level flaws immediately without nitpicking
+   lines slated for replacement.
+3. **All remaining files**: inspect every remaining file in logical sequence and
+   zoom out to enclosing functions/files to prevent compounding bloat.
+
+Check all eight dimensions:
+- **Design**: module ownership, boundary placement, and integration fit.
+- **Functionality**: active falsification beyond happy-path tests; rendered UI
+  verification; concurrency/locking/atomicity; **live-overlay state parity**
+  across single and batch mutations; **async modal/drawer generation guards**
+  and secret clearing on close/unmount; **queued-job cancellation** and
+  pre-action state/version re-checks; and **silent error masking** (empty
+  `catch`, `.catch(() => [])`, or log-and-continue after failed security or
+  transactional checks).
+- **Structural Simplicity**: solve current requirements without speculative
+  generality, single-caller pass-through wrappers, or wide mutable state.
+- **Tests**: direct behavioral assertions over tautological or mock-only wiring
+  checks, kept maintainable.
+- **Naming**: clear role-communicating identifiers without line-obscuring bloat.
+- **Comments**: explain *why* over *what*; prune stale comments/completed
+  `TODO`s, treat internal workaround apology comments as refactoring signals,
+  and flag correctness/safety-suppressing lint or type ignore directives.
+- **Style Consistency**: enforce documented rules; separate mass reformatting.
+- **Documentation**: keep in-scope READMEs, references, and architecture docs
+  synced with behavioral or workflow changes.
+
+### False-Positive Suppression & Security Redlines
+
+Zero findings on a clean diff is valid — never manufacture filler:
+- **Caller-guaranteed preconditions**: do not ask private helpers to re-validate
+  inputs or re-wrap errors already owned by callers or upstream boundaries.
+- **Sound local idioms**: do not flag clear, type- and logic-sound language
+  constructs or test tables merely to satisfy generic style tropes when no
+  behavioral defect, readability hazard, or documented repo rule is violated.
+- **Out-of-scope conventions & non-security randomness**: do not demand JS-to-TS
+  migration, JSDoc on clear private helpers, changes to test-fixture literals,
+  or flag `Math.random()` used purely for UI visual variety or non-security
+  sampling.
+- **Mandatory security redlines**: never suppress non-CSPRNG (`Math.random()`)
+  in tokens, IDs, nonces, or temp/file paths, or missing validation/authz at any
+  trust, network, IPC, `"use server"`, or privilege boundary.
 Tooling results are evidence, not a substitute for reading; a configured rule is
 not proof it ran on this change. Verify cited external APIs, grammar or AST node
 names, and toolchain flags against pinned local dependencies or a direct runtime

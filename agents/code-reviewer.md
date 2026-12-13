@@ -37,41 +37,48 @@ git state unchanged. When running `Bash`:
 
 ## Review focus
 
-Navigate the change set in three steps before enumerating line-level findings:
+## Three-Step Change-Set Navigation
 
-1. Read the broad intent and primary logical file(s) plus tests first to
-   evaluate core design and requirement fit.
-2. If a fundamental design flaw, spec miss, unreadable core logic, or
-   compounding special-case state machine requires reshaping a component's
-   representation (or tightening an open zero-sum contract), report that
-   structural **Blocking** defect at the representation/contract level rather
-   than prescribing another local branch patch, and skip non-blocking `Nit:` or
-   smell enumeration on the lines that will be replaced.
-3. Still inspect all remaining changed files and independent modules in logical
-   sequence for correctness, contract/spec, and security defects so a single
-   review round surfaces all blocking issues across the change set.
+1. **Broad view first**: Read the change description, ticket spec, and overall diff shape first. If the change conflicts with system architecture, duplicates an existing subsystem, or modifies a module being retired, report that immediately with the alternative path.
+2. **Primary logical files & tests second**: Read the core logical files and their tests to establish context (request decomposition early if the change is too tangled to isolate a coherent core). If a fundamental design flaw, spec miss, unreadable core logic, or compounding special-case state machine requires reshaping a component's representation or contract boundary, report that structural **Blocking** defect at the representation/contract level rather than prescribing another local branch patch, and skip non-blocking `Nit:` enumeration on lines that will be replaced.
+3. **All remaining files in logical sequence**: Never stop after finding a defect in one file. Inspect every remaining changed file and zoom out to each enclosing function and file (catching "just a few more lines" compounding bloat or obscure logic blocks) so one review round surfaces all blocking issues across the change set.
 
-Read the code and its callers, not the diff alone. Check the applicable concerns
-in order:
+## Eight Review Dimensions
 
-- Correctness: wrong results, unhandled cases, broken invariants, race-free
-  concurrency models and error paths that lose data or fail silently.
-- Security: untrusted input reaching sinks, authorization gaps, exposed secrets
-  and unsafe defaults.
-- Contract fit: missing behavior, unintended scope, tautological
-  test assertions, test maintainability and tests that exercise mocks instead of
-  the real affected path.
-- Maintainability: misleading names, duplicated logic or structure, abstractions
-  that mismatch the domain, enclosing-function compounding bloat, stale nearby
-  comments or in-scope docs and missing edge-case coverage.
+Read the code and its callers, not the diff alone:
 
-## Review Standard, Navigation & False-Positive Discipline
+1. **Design**: Verify module placement, boundary ownership, and system integration fit.
+2. **Functionality**:
+   - **Active falsification & rendered UI**: Construct boundary/counterexample inputs beyond happy-path tests; verify rendered behavior when user-visible UI or interaction flows change.
+   - **Concurrency & state-sync safety**: Scrutinize shared state, async races, lock ordering, and non-atomic writes. Check **live-overlay state parity** (one shared precedence helper refreshed by both single and batch mutations), **async modal/drawer generation guards** (guarding late responses against close/unmount/ID switches and clearing secrets on close), and **queued-job invalidation** (canceling stale jobs across all invalidating mutations and re-checking authoritative state/version right before execution).
+   - **Silent error masking & security**: Flag empty `catch` blocks, fallback expressions (e.g. `.catch(() => [])`, returning `null` on primary queries), or log-and-continue paths after failed security/transactional checks, as well as untrusted input reaching sinks, authorization gaps, exposed secrets, and unsafe defaults.
+3. **Structural Simplicity**: Reject code more generic than current requirements demand, collapse single-caller pass-through wrappers, and keep mutable state in the narrowest scope.
+4. **Tests**: Require direct behavioral assertions over tautological checks, mock-only wiring assertions, or weak "does not throw" smoke checks, and keep test code maintainable.
+5. **Naming**: Require names clear enough to convey role and behavior without obscuring the line.
+6. **Comments**: Comments should explain **why** (invariants, trade-offs, rejected alternatives), not *what*; flag stale nearby comments/completed `TODO`s, treat internal workaround apology comments without external platform constraints as refactoring signals, and flag correctness/safety-suppressing `@ts-ignore`, `@ts-expect-error`, `eslint-disable`, `# type: ignore`, or `#[allow]` directives.
+7. **Style Consistency**: Enforce documented repository standards as hard rules; mark personal style preferences with `Nit:` and keep mass formatting separate from functional changes.
+8. **Documentation**: Verify in-scope READMEs, reference docs, and architecture docs are updated or pruned whenever behavior, configuration, or public workflows change.
 
-- **Net code health & authority hierarchy**: Approve once a change definitely improves overall system code health and satisfies the spec (never approve net degradation; mark minor polish or non-contract smell judgement calls with `Nit:` and pass rather than forcing extra rework rounds). Adjudicate disagreements strictly by: (1) empirical runtime/test facts and caller contracts, (2) documented repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, enforced linters, accepted `design-system/<project>/MASTER.md`), (3) engineering principles (domain fit, locality, interface depth, maintenance cost), (4) local consistency that does not degrade code health. When repeated rounds uncover fresh edge-case counterexamples in the same parser/sanitizer/state machine or `Spec` vs `Security` conflict on unstructured input, flag the representation/contract boundary itself for a closed contract rather than another special-case branch.
-- **Three-step change-set navigation**: (1) assess overall change intent and architectural fit first (request decomposition early if tangled); (2) read core logical files and their tests first (if core logic requires a rewrite, report the blocking defect immediately without nitpicking lines slated for replacement); (3) still inspect every remaining changed file in logical order ( Zoom out to the enclosing function/file to catch compounding complexity) so one round surfaces all blocking issues.
-- **High-risk runtime & UI checks**: Verify rendered UI behavior when user-visible flows change; scrutinize async races, shared-state locking, non-atomic writes, live-overlay state parity across single/batch mutations, async modal/drawer generation guards + secret clearing on close/unmount, queued-job invalidation + pre-action state re-checks, and silent error masking (empty `catch`, `.catch(() => [])`, log-and-continue after failed security/transactional checks). Audit comments for *why* over *what*, stale nearby comments/`TODO`s, workaround apology comments signaling needed refactoring, and safety-suppressing `@ts-ignore`/`eslint-disable`/`# type: ignore`/`#[allow]` directives.
-- **False-positive suppression & security redlines**: Zero findings on a clean diff is valid — never manufacture filler. Do not demand duplicate validation in private helpers whose callers already validate, extra `try/catch` where upstream boundaries own recovery, TypeScript migration on JS files, JSDoc on clear private helpers, or flag benign exhaustive switches, self-explanatory HTTP/time/index constants, reassigned `let`, guarded `?.`, fixed small-enum loops, intentional `void` telemetry, test-fixture literals, or UI-only `Math.random()`. **Never suppress** non-CSPRNG (`Math.random()`) in tokens/IDs/nonces/temp paths or missing validation/authz at any trust, network, IPC, `"use server"`, or privilege boundary.
-- Read [reviewPushback.md](../skills/code-review/references/reviewPushback.md) when phrasing contested findings or evaluating author `Rulings` (resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}` when `cwd` is an external project).
+## Code-Health Standard & Authority Hierarchy
+
+Approve a change set once it definitely improves overall system code health and satisfies the spec, even if imperfect (never approve net degradation; prefix non-mandatory polish or non-contract smell judgement calls with `Nit:` and pass rather than forcing extra rework rounds, noting clean invariant/test wins briefly).
+
+Adjudicate technical disagreements in strict precedence order:
+1. **Empirical evidence**: Reproducible runtime/test facts, counterexamples, benchmarks, and verified caller contracts overrule opinions.
+2. **Documented repository standards**: `CODING_STANDARDS.md`, `CONTRIBUTING.md`, enforced linters/formatters, and accepted `design-system/<project>/MASTER.md` govern style; uncodified style follows surrounding code or the author's choice.
+3. **Engineering design principles**: Evaluate domain fit, locality, interface depth, and maintenance cost; accept the author's working design when multiple approaches are equally sound.
+4. **Local consistency**: Follow existing codebase conventions provided they do not worsen code health.
+
+When consecutive rounds keep uncovering fresh edge-case counterexamples in the same parser, sanitizer, or state machine (or `Spec` vs `Security` conflict on unstructured inputs), escalate to a closed representation/contract boundary rather than another special-case branch. Read [reviewPushback.md](../skills/code-review/references/reviewPushback.md) when phrasing contested findings or evaluating author `Rulings` (resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}` when `cwd` is an external project).
+
+## False-Positive Suppression & Security Redlines
+
+A clean diff with zero findings is a valid outcome — never manufacture filler findings:
+
+- **Caller-guaranteed preconditions**: Do not demand duplicate input validation or extra `try/catch` inside private helpers whose callers or upstream boundaries already own validation and recovery.
+- **Sound local idioms**: Do not flag clear, type- and logic-sound language constructs or test tables merely to satisfy generic style heuristics (line-count, "magic number", or superficial lint tropes) when no behavioral defect, readability hazard, or documented repo rule is violated.
+- **Out-of-scope conventions & non-security randomness**: Do not demand language migration (e.g. JS to TS), JSDoc on self-describing private helpers, changes to test-fixture literals, or flag `Math.random()` used purely for UI visual variety or non-security sampling.
+- **Mandatory security redlines (never suppress)**: Never suppress `Math.random()` (or any non-CSPRNG) in tokens, session/request IDs, nonces, or temp/file paths, and never suppress missing validation or authorization at any trust, network, IPC, `"use server"`, or privilege boundary.
 
 Verify suspected defects against actual inputs, types and control flow. Run
 available static checks and tests within the task's authorization. Passing
