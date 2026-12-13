@@ -197,18 +197,21 @@ function hasUnsafeCargoConfig(startDir, maxLevels = MARKER_LEVELS) {
   return false;
 }
 
-function getStateDir() {
+function getStateDir(explicitStateDir) {
+  if (typeof explicitStateDir === 'string' && explicitStateDir.length > 0) {
+    return explicitStateDir;
+  }
   return path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'state');
 }
 
-function getStatePath(sessionId) {
-  return path.join(getStateDir(), `checkAfterEdit-${sessionId}.json`);
+function getStatePath(sessionId, explicitStateDir) {
+  return path.join(getStateDir(explicitStateDir), `checkAfterEdit-${sessionId}.json`);
 }
 
-function getBuildInfoPath(markerPath, checkerKind) {
+function getBuildInfoPath(markerPath, checkerKind, explicitStateDir) {
   // kind 进文件名：Go 与 JS 编译器的 .tsbuildinfo 格式互不兼容，混用会坏增量缓存
   const hash = createHash('sha256').update(markerPath).digest('hex').slice(0, 16);
-  return path.join(getStateDir(), `tsbuildinfo-${hash}-${checkerKind}`);
+  return path.join(getStateDir(explicitStateDir), `tsbuildinfo-${hash}-${checkerKind}`);
 }
 
 function hasLeadingWorkflowMeta(filePath) {
@@ -275,7 +278,7 @@ const CHECKERS = [
     markers: ['tsconfig.json'],
     resolveBin: (unitDir) => findNearestNodeChecker(unitDir),
     args: (ctx) => [
-      '--noEmit', '--incremental', '--tsBuildInfoFile', getBuildInfoPath(ctx.markerPath, ctx.kind),
+      '--noEmit', '--incremental', '--tsBuildInfoFile', getBuildInfoPath(ctx.markerPath, ctx.kind, ctx.stateDir),
       '--pretty', 'false', '-p', ctx.markerPath,
     ],
     errorLine: /\berror TS\d+:/,
@@ -645,14 +648,15 @@ export async function checkAfterEditAsync(data, signal) {
     const throttleKey = markerPath || absolute;
     const fileHash = hashFile(absolute);
     const sessionId = getSessionId(data);
-    ensureDir(getStateDir());
-    const statePath = getStatePath(sessionId);
+    const stateDir = getStateDir(data.stateDir);
+    ensureDir(stateDir);
+    const statePath = getStatePath(sessionId, stateDir);
     const state = readJson(statePath) || { sessionId, units: {} };
     const nowMs = Date.now();
 
     if (shouldThrottle(state, throttleKey, absolute, fileHash, nowMs)) return null;
 
-    const ctx = { editedAbs: absolute, markerPath, kind: resolved.kind };
+    const ctx = { editedAbs: absolute, markerPath, kind: resolved.kind, stateDir };
     const args = row.args(ctx);
     const result = await runCheckAsync(resolved.bin, args, unitDir, row.env, signal);
 

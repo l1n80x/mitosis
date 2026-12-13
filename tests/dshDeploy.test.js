@@ -715,7 +715,69 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   assert.equal(fs.readFileSync(directLedgerPath, 'utf8'), '{"direct":true}\n');
   assert.equal(activationCalls.length, callsBeforeMech, 'direct-IO op must not invoke underlying LLM subagent provider');
 
-  // Cleanup restores original startActivation cleanly (HMR idempotency)
+  // In-process lifecycle & post-edit seam assertions (single source of truth with hooks/*):
+  // (a) Specialist subagent (and depth-2 grandchild) inherits parent's 'ultra' mode via agent/created -> evaluateSubagentStart,
+  //     while internal mitosis-wf-ro workflow runners skip prose injection.
+  const agentCreatedHandler = eventListeners.get('agent/created');
+  assert.equal(typeof agentCreatedHandler, 'function');
+  const midChildAgent = {
+    id: 'mid-child-1',
+    ctx: { preset: 'mitosis-architect' },
+    session: { header: { id: 'mid-child-1', cwd: tmpDir, parentSession: 'parent-sess-42' } },
+  };
+  const liveAgentsMap = new Map([
+    ['parent-sess-42', fakeParentAgent],
+    ['mid-child-1', midChildAgent],
+  ]);
+  const prevGet = cordisCtx.get;
+  cordisCtx.get = (svc) => {
+    if (svc === 'agents') return { get: (id) => liveAgentsMap.get(id) };
+    if (svc === 'agentPresets') return { composedPreset: (c) => c?.preset };
+    return prevGet ? prevGet(svc) : undefined;
+  };
+  const grandChildInjected = [];
+  const grandChildAgent = {
+    id: 'grand-child-2',
+    ctx: { preset: 'mitosis-architect', tools: { restrict() {} } },
+    session: { header: { id: 'grand-child-2', cwd: tmpDir, parentSession: 'mid-child-1' } },
+    inject(m) { grandChildInjected.push(m); },
+  };
+  agentCreatedHandler({ agent: grandChildAgent, source: 'startup' });
+  assert.equal(grandChildInjected.length, 1, 'specialist subagent must inherit Mitosis mode prose across parentSession chain');
+  assert.match(grandChildInjected[0].content[0].text, /level: ultra/);
+
+  const wfRunnerInjected = [];
+  const wfRunnerAgent = {
+    id: 'wf-runner-3',
+    ctx: { preset: 'mitosis-wf-ro', tools: { restrict() {} } },
+    session: { header: { id: 'wf-runner-3', cwd: tmpDir, parentSession: 'parent-sess-42' } },
+    inject(m) { wfRunnerInjected.push(m); },
+  };
+  agentCreatedHandler({ agent: wfRunnerAgent, source: 'startup' });
+  assert.equal(wfRunnerInjected.length, 0, 'internal deterministic workflow presets must omit intensity prose');
+
+  // (b) tools/post-execute isolates checkAfterEditAsync state strictly under $DSH_HOME/state (never ~/.claude/state)
+  const postExecHandler = eventListeners.get('tools/post-execute');
+  assert.equal(typeof postExecHandler, 'function');
+  const badJsPath = path.join(tmpDir, 'broken-syntax.js');
+  fs.writeFileSync(badJsPath, 'function broken( {
+', 'utf8');
+  const postOut = await postExecHandler(
+    {
+      name: 'write',
+      arguments: { file_path: badJsPath },
+      agent: fakeParentAgent,
+      signal: new AbortController().signal,
+    },
+    { isError: false },
+    async () => ({ kind: 'continue' })
+  );
+  assert.equal(Array.isArray(postOut.additionalContexts) && postOut.additionalContexts.length === 1, true);
+  assert.match(postOut.additionalContexts[0].content[0].text, /node --check/);
+  assert.equal(fs.existsSync(path.join(dshHome, 'state', 'checkAfterEdit-parent-sess-42.json')), true, 'post-edit throttle state must live under $DSH_HOME/state');
+  assert.equal(fs.existsSync(path.join(tmpDir, '.claude', 'state', 'checkAfterEdit-parent-sess-42.json')), false, 'must not leak DSH state into ~/.claude/state');
+
+    // Cleanup restores original startActivation cleanly (HMR idempotency)
   for (const cleanup of effectCleanups) cleanup();
   assert.equal(subagentsSvc.__mitosisPresetRouterInstalled, undefined);
 

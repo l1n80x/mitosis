@@ -18,28 +18,37 @@ function isVsCodeCopilotRoot(pluginRoot) {
     pluginRoot.toLowerCase().includes('.vscode');
 }
 
-function resolveHost() {
-  const isCopilot = Boolean(process.env.COPILOT_PLUGIN_DATA) ||
-    isVsCodeCopilotRoot(process.env.CLAUDE_PLUGIN_ROOT);
-  const isCodex = !isCopilot && Boolean(process.env.PLUGIN_DATA);
-  const isQoder = !isCopilot && !isCodex && Boolean(process.env.QODER_SESSION_ID);
-  const isDsh = !isCopilot && !isCodex && !isQoder &&
-    String(process.env.MITOSIS_HOST || '').trim().toLowerCase() === 'dsh';
+function resolveHost(options = {}) {
+  const explicitHost = typeof options?.host === 'string' ? options.host.trim().toLowerCase() : '';
+  const isCopilot = explicitHost
+    ? explicitHost === 'copilot'
+    : (Boolean(process.env.COPILOT_PLUGIN_DATA) || isVsCodeCopilotRoot(process.env.CLAUDE_PLUGIN_ROOT));
+  const isCodex = explicitHost
+    ? explicitHost === 'codex'
+    : (!isCopilot && Boolean(process.env.PLUGIN_DATA));
+  const isQoder = explicitHost
+    ? explicitHost === 'qoder'
+    : (!isCopilot && !isCodex && Boolean(process.env.QODER_SESSION_ID));
+  const isDsh = explicitHost
+    ? explicitHost === 'dsh'
+    : (!isCopilot && !isCodex && !isQoder && String(process.env.MITOSIS_HOST || '').trim().toLowerCase() === 'dsh');
 
-  let stateDir = getClaudeDir();
-  if (isCodex) stateDir = process.env.PLUGIN_DATA;
-  // COPILOT_PLUGIN_DATA is unset under VS Code Copilot, so fall back to
-  // getClaudeDir() rather than building a path from undefined.
-  if (isCopilot) stateDir = process.env.COPILOT_PLUGIN_DATA || getClaudeDir();
-  if (isQoder) stateDir = getQoderDir();
-  if (isDsh) stateDir = getDshDir();
+  let stateDir = options?.stateDir || getClaudeDir();
+  if (!options?.stateDir) {
+    if (isCodex) stateDir = process.env.PLUGIN_DATA || getClaudeDir();
+    // COPILOT_PLUGIN_DATA is unset under VS Code Copilot, so fall back to
+    // getClaudeDir() rather than building a path from undefined.
+    if (isCopilot) stateDir = process.env.COPILOT_PLUGIN_DATA || getClaudeDir();
+    if (isQoder) stateDir = getQoderDir();
+    if (isDsh) stateDir = getDshDir();
+  }
   return { isCopilot, isCodex, isQoder, isDsh, stateDir };
 }
 
 // IDs are opaque host input, never path components. Qoder supplies its ID via
 // environment; older hosts without either ID retain the unscoped legacy store.
-function createModeStore(payload = {}) {
-  const { isQoder, stateDir } = resolveHost();
+function createModeStore(payload = {}, options = {}) {
+  const { isQoder, stateDir } = resolveHost(options);
   const sessionId = typeof payload?.session_id === 'string' && payload.session_id
     ? payload.session_id
     : isQoder ? process.env.QODER_SESSION_ID : null;

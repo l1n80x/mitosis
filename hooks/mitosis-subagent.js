@@ -6,48 +6,64 @@ const { getSessionInstructions } = require('./workflowProtocol');
 const { createModeStore, writeHookOutput } = require('./mitosis-runtime');
 const { readStdinRaw } = require('./hookInput');
 
-function handleSubagent(raw) {
-  // Optional, unanchored and case-insensitive. Invalid regex or unknown agent
-  // type fails open; a definite mismatch omits intensity guidance (#506).
+function matchesSubagentFilter(agentType, matcherPattern = process.env.MITOSIS_SUBAGENT_MATCHER) {
+  const trimmedType = String(agentType || '').trim();
+  if (!trimmedType || !matcherPattern) return true;
   let matcherRe = null;
   try {
-    if (process.env.MITOSIS_SUBAGENT_MATCHER) {
-      matcherRe = new RegExp(process.env.MITOSIS_SUBAGENT_MATCHER, 'i');
-    }
-  } catch {}
-
-  let payload = {};
-  try { payload = JSON.parse(raw) || {}; } catch {}
-  const agentType = String(payload.agent_type || '').trim();
-  // Time-box user-supplied regex execution (#658): catastrophic backtracking
-  // would otherwise block the event loop; timeouts fail open like invalid regexes.
-  let matches = true;
-  if (agentType && matcherRe) {
-    try {
-      matches = Boolean(
-        vm.runInNewContext('re.test(s)', { re: matcherRe, s: agentType }, { timeout: 100 }),
-      );
-    } catch {
-      matches = true;
-    }
-  }
-  const storePayload = payload.parent_session_id
-    ? { ...payload, session_id: payload.parent_session_id }
-    : payload;
-  const mode = !matches ? 'off' : createModeStore(storePayload).readMode() || 'off';
-  try {
-    writeHookOutput('SubagentStart', mode, getSessionInstructions(mode));
+    matcherRe = new RegExp(matcherPattern, 'i');
   } catch {
-    // A stdout error must not block a subagent spawn.
+    return true;
+  }
+  try {
+    return Boolean(
+      vm.runInNewContext('re.test(s)', { re: matcherRe, s: trimmedType }, { timeout: 100 }),
+    );
+  } catch {
+    return true;
   }
 }
 
-// Always consume the payload, even without a matcher: agent_id is not the
-// parent's session_id. A bounded fallback handles hosts that swallow stdin.
+function evaluateSubagentStart(payload = {}, options = {}) {
+  const safePayload = payload && typeof payload === 'object' ? payload : {};
+  const matches = matchesSubagentFilter(safePayload.agent_type, options.subagentMatcher ?? process.env.MITOSIS_SUBAGENT_MATCHER);
+  let inheritedMode = 'off';
+  if (matches) {
+    const candidateIds = Array.isArray(options.ancestorSessionIds) && options.ancestorSessionIds.length > 0
+      ? options.ancestorSessionIds
+      : [safePayload.parent_session_id || safePayload.session_id].filter(Boolean);
+    for (const sid of candidateIds) {
+      const found = createModeStore({ ...safePayload, session_id: sid }, options).readMode();
+      if (found) {
+        inheritedMode = found;
+        break;
+      }
+    }
+    if (candidateIds.length === 0) {
+      inheritedMode = createModeStore(safePayload, options).readMode() || 'off';
+    }
+  }
+  return {
+    mode: inheritedMode,
+    additionalContext: getSessionInstructions(inheritedMode),
+  };
+}
+
+function handleSubagent(raw, options = {}) {
+  let payload = {};
+  try {
+    payload = (typeof raw === 'string' ? JSON.parse(raw) : raw) || {};
+  } catch {}
+  const { mode, additionalContext } = evaluateSubagentStart(payload, options);
+  try {
+    writeHookOutput('SubagentStart', mode, additionalContext);
+  } catch {}
+}
+
 if (require.main === module) {
   readStdinRaw(process.stdin, { idleTimeoutMs: 500 }).then(({ raw }) => {
     handleSubagent(raw);
   });
 }
 
-module.exports = { handleSubagent };
+module.exports = { handleSubagent, evaluateSubagentStart, matchesSubagentFilter };
