@@ -655,66 +655,10 @@ beats a long one padded with getters.
 ${UNTRUSTED_INPUT_RULE}
 ${EVIDENCE_RULE}`
 
-// Probe selected[0] first so checkerAvailable is settled deterministically BEFORE concurrent fan-out.
-// Never mutate a shared boolean inside concurrent callbacks — wall-clock latency jitter would otherwise
-// change subsequent prompts/options and invalidate resumeFromRunId journal replay!
-const probeFirstRequirement = async () => {
-  const firstReq = selected[0]
-  const prompt = buildAlignmentPrompt(firstReq, 0)
-  const baseOpts = { schema: ALIGNMENT_SCHEMA, label: firstReq.id, phase: 'Align' }
-  try {
-    const firstAlignment = await agent(prompt, { ...baseOpts, agentType: CHECKER })
-    return { available: true, alignment: firstAlignment }
-  } catch (error) {
-    const message = error?.message ?? String(error)
-    if (UNREGISTERED_AGENT_RE.test(message)) {
-      log(`${CHECKER} did not resolve (${message}), so requirement checks run on the confined fallback agent with its rules inlined.`)
-      const fallbackAlignment = await agent(`${prompt}\n${FALLBACK_RULES}`, {
-        ...baseOpts,
-        disallowedTools: ['Bash', 'Edit'],
-      }).catch(fallbackError => {
-        log(`Fallback check failed on ${firstReq.id}: ${fallbackError?.message ?? String(fallbackError)}`)
-        return null
-      })
-      return { available: false, alignment: fallbackAlignment }
-    }
-    log(`${CHECKER} failed transiently on ${firstReq.id} (${message}); retrying with ${CHECKER}.`)
-    const retriedAlignment = await agent(prompt, { ...baseOpts, agentType: CHECKER }).catch(retryError => {
-      log(`${CHECKER} retry failed on ${firstReq.id}: ${retryError?.message ?? String(retryError)}`)
-      return null
-    })
-    return { available: true, alignment: retriedAlignment }
-  }
-}
-
-const probeOutcome = await probeFirstRequirement()
-const checkerAvailable = probeOutcome.available
-
-const runRemainingRequirement = (requirement, index) => {
-  const prompt = buildAlignmentPrompt(requirement, index)
-  const baseOpts = { schema: ALIGNMENT_SCHEMA, label: requirement.id, phase: 'Align' }
-  if (!checkerAvailable) {
-    return agent(`${prompt}\n${FALLBACK_RULES}`, {
-      ...baseOpts,
-      disallowedTools: ['Bash', 'Edit'],
-    }).catch(error => {
-      log(`Fallback check failed on ${requirement.id}: ${error?.message ?? String(error)}`)
-      return null
-    })
-  }
-  return agent(prompt, { ...baseOpts, agentType: CHECKER }).catch(error => {
-    const message = error?.message ?? String(error)
-    log(`${CHECKER} failed transiently on ${requirement.id} (${message}); retrying with ${CHECKER}.`)
-    return agent(prompt, { ...baseOpts, agentType: CHECKER }).catch(retryError => {
-      log(`${CHECKER} retry failed on ${requirement.id}: ${retryError?.message ?? String(retryError)}`)
-      return null
-    })
-  })
-}
-
-// Align barrier: run undocumented-behavior sweep + selected.slice(1) in a single ordered parallel() barrier
-// so every agent() slot in the journal is deterministic regardless of completion order.
-const alignTail = await parallel([
+// Two-wave tagged-outcome Align barrier: dispatch undocumented-behavior + all selected requirements
+// concurrently in Wave 1 with zero nested agent() calls inside async .catch() handlers, keeping journal
+// callIndex slots strictly deterministic under multi-failure latency jitter with zero serial probe stall.
+const alignWave1 = await parallel([
   () =>
     agent(undocumentedPrompt, {
       schema: UNDOCUMENTED_SCHEMA,
@@ -725,11 +669,63 @@ const alignTail = await parallel([
       log(`Reverse-direction sweep failed, so undocumented behavior is not covered in this run: ${error?.message ?? String(error)}`)
       return null
     }),
-  ...selected.slice(1).map((requirement, offset) => () => runRemainingRequirement(requirement, offset + 1)),
+  ...selected.map((requirement, index) => () => {
+    const prompt = buildAlignmentPrompt(requirement, index)
+    const baseOpts = { schema: ALIGNMENT_SCHEMA, label: requirement.id, phase: 'Align' }
+    return agent(prompt, { ...baseOpts, agentType: CHECKER }).then(
+      alignment => ({ status: 'ok', alignment }),
+      error => {
+        const message = error?.message ?? String(error)
+        return UNREGISTERED_AGENT_RE.test(message)
+          ? { status: 'unregistered', message }
+          : { status: 'transient', message }
+      },
+    )
+  }),
 ])
 
-const undocumented = alignTail[0]
-const alignments = [probeOutcome.alignment, ...alignTail.slice(1)]
+const undocumented = alignWave1[0]
+const reqWave1 = alignWave1.slice(1)
+const firstUnregistered = reqWave1.find(o => o.status === 'unregistered')
+const checkerAvailable = !firstUnregistered
+if (firstUnregistered) {
+  log(`${CHECKER} did not resolve (${firstUnregistered.message}), so requirement checks run on the confined fallback agent with its rules inlined.`)
+}
+
+const retryIndices = []
+for (let i = 0; i < reqWave1.length; i += 1) {
+  if (reqWave1[i].status !== 'ok') retryIndices.push(i)
+}
+
+const wave2Alignments =
+  retryIndices.length > 0
+    ? await parallel(
+        retryIndices.map(index => () => {
+          const requirement = selected[index]
+          const prompt = buildAlignmentPrompt(requirement, index)
+          const baseOpts = { schema: ALIGNMENT_SCHEMA, label: requirement.id, phase: 'Align' }
+          if (!checkerAvailable) {
+            return agent(`${prompt}\n${FALLBACK_RULES}`, {
+              ...baseOpts,
+              disallowedTools: ['Bash', 'Edit'],
+            }).catch(fallbackError => {
+              log(`Fallback check failed on ${requirement.id}: ${fallbackError?.message ?? String(fallbackError)}`)
+              return null
+            })
+          }
+          log(`${CHECKER} failed transiently on ${requirement.id} (${reqWave1[index].message}); retrying with ${CHECKER}.`)
+          return agent(prompt, { ...baseOpts, agentType: CHECKER }).catch(retryError => {
+            log(`${CHECKER} retry failed on ${requirement.id}: ${retryError?.message ?? String(retryError)}`)
+            return null
+          })
+        }),
+      )
+    : []
+
+const alignments = reqWave1.map(o => (o.status === 'ok' ? o.alignment : null))
+for (let r = 0; r < retryIndices.length; r += 1) {
+  alignments[retryIndices[r]] = wave2Alignments[r]
+}
 
 const failed = selected.filter((_, index) => !alignments[index])
 const alignedItems = selected

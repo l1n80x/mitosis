@@ -272,8 +272,8 @@ test('selected[0] deterministic checkerAvailable probe: transient retry keeps ag
   assert.equal(req1Attempts, 2);
   assert.deepEqual(normalizeJson(transientRun.result.holds), ['REQ-01', 'REQ-02']);
 
-  // Case B: selected[0] throws unresolvable `Agent type ... not found` -> falls back with
-  // disallowedTools: ['Bash', 'Edit'] and inlined FALLBACK_RULES for BOTH selected[0] and selected[1]!
+  // Case B: Wave 1 throws unresolvable `Agent type ... not found` -> Wave 2 falls back with
+  // disallowedTools: ['Bash', 'Edit'] and inlined FALLBACK_RULES for ALL selected requirements!
   const fallbackRun = await runWorkflow(LOADED, {
     args: { path: 'src' },
     agent: async (prompt, opts) => {
@@ -283,7 +283,7 @@ test('selected[0] deterministic checkerAvailable probe: transient retry keeps ag
       if (opts.label === 'docs/spec.md') {
         return { requirements: [makeReq('REQ-01'), makeReq('REQ-02')] };
       }
-      if (opts.label === 'REQ-01' && opts.agentType === 'mitosis:spec-checker') {
+      if (opts.agentType === 'mitosis:spec-checker') {
         return { __throw: 'Agent type "mitosis:spec-checker" not found' };
       }
       if (opts.label === 'REQ-01' || opts.label === 'REQ-02') {
@@ -300,6 +300,58 @@ test('selected[0] deterministic checkerAvailable probe: transient retry keeps ag
     },
   });
   assert.deepEqual(normalizeJson(fallbackRun.result.holds), ['REQ-01', 'REQ-02']);
+
+  // Case C: Wave-1 concurrent dispatch (REQ-01, REQ-02, undocumented-behavior all start together)
+  // AND multi-failure jittered latency produces identical journal call sequence
+  const runJitteredAlign = async (req1Ms, req2Ms) => {
+    const attempts = { 'REQ-01': 0, 'REQ-02': 0 };
+    let inFlightAlign = 0;
+    let peakInFlightAlign = 0;
+    return runWorkflow(LOADED, {
+      args: { path: 'src' },
+      latencyMs: (_idx, _p, opts) => {
+        if (opts.label === 'REQ-01') return req1Ms;
+        if (opts.label === 'REQ-02') return req2Ms;
+        if (opts.label === 'undocumented-behavior') return 10;
+        return 1;
+      },
+      agent: async (_p, opts) => {
+        if (opts.label === 'discover') {
+          return { documents: [{ path: 'docs/spec.md', describes: 'Core' }], codePaths: ['src'] };
+        }
+        if (opts.label === 'docs/spec.md') {
+          return { requirements: [makeReq('REQ-01'), makeReq('REQ-02')] };
+        }
+        if (opts.label === 'REQ-01' || opts.label === 'REQ-02' || opts.label === 'undocumented-behavior') {
+          inFlightAlign += 1;
+          peakInFlightAlign = Math.max(peakInFlightAlign, inFlightAlign);
+          await new Promise((r) => setTimeout(r, 50));
+          inFlightAlign -= 1;
+          if (opts.label === 'undocumented-behavior') return { behaviors: [] };
+          attempts[opts.label] += 1;
+          if (attempts[opts.label] === 1) return { __throw: '503 upstream network timeout' };
+          return makeAlignment(opts.label, 'implemented');
+        }
+        if (opts.label === 'report') {
+          return { reportFile: '.scratch/REPORT.md', divergences: [], documentProblems: [] };
+        }
+        throw new Error(`Unexpected call: ${opts.label}`);
+      },
+    }).then((res) => ({ res, peakInFlightAlign }));
+  };
+
+  const alignSlowFirst = await runJitteredAlign(35, 2);
+  const alignFastFirst = await runJitteredAlign(2, 35);
+  assert.equal(alignSlowFirst.peakInFlightAlign, 3, 'undocumented-behavior + REQ-01 + REQ-02 must all run concurrently in Wave 1');
+  assert.deepEqual(
+    alignSlowFirst.res.calls.map((c) => c.label),
+    ['discover', 'docs/spec.md', 'undocumented-behavior', 'REQ-01', 'REQ-02', 'REQ-01', 'REQ-02', 'report'],
+  );
+  assert.deepEqual(
+    alignSlowFirst.res.calls.map((c) => c.label),
+    alignFastFirst.res.calls.map((c) => c.label),
+    'journal call slot sequence must be identical regardless of concurrent failure jitter',
+  );
 });
 
 test('grounded citing refutation gate, cross-doc REQ ID dedup, undocumented salvage, and null Report salvage', async () => {

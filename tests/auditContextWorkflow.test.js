@@ -225,13 +225,13 @@ test('Orient untrusted openwiki/CONTEXT.md prompt boundary + disallowedTools, an
   assert.equal(depositAttempts, 2);
   assert.equal(transientRun.result.analyzed.length, 2);
 
-  // Case B: unresolvable mitosis:function-analyzer on selected[0] falls back to confined agent
+  // Case B: unresolvable mitosis:function-analyzer in Wave 1 falls back in Wave 2 to confined agent
   // with disallowedTools: ['Bash', 'Edit'] and FALLBACK_ANALYZER_RULES for all candidates
   const fallbackRun = await runWorkflow(LOADED, {
     args: { path: 'src' },
     agent: async (prompt, opts) => {
       if (opts.label === 'orient') return makeOrientation(['deposit', 'withdraw']);
-      if (opts.label === 'deposit' && opts.agentType === 'mitosis:function-analyzer') {
+      if (opts.agentType === 'mitosis:function-analyzer') {
         return { __throw: 'Unknown agent type: mitosis:function-analyzer' };
       }
       if (opts.label === 'deposit' || opts.label === 'withdraw') {
@@ -252,6 +252,55 @@ test('Orient untrusted openwiki/CONTEXT.md prompt boundary + disallowedTools, an
     },
   });
   assert.equal(fallbackRun.result.analyzed.length, 2);
+
+  // Case C: full Wave-1 concurrency (no selected[0] serial barrier) AND multi-failure jitter determinism
+  const runJitteredMultiFailure = async (depositMs, withdrawMs) => {
+    const attempts = { deposit: 0, withdraw: 0 };
+    let inFlightAnalyze = 0;
+    let peakInFlightAnalyze = 0;
+    return runWorkflow(LOADED, {
+      args: { path: 'src' },
+      latencyMs: (_idx, _p, opts) => {
+        if (opts.label === 'deposit') return depositMs;
+        if (opts.label === 'withdraw') return withdrawMs;
+        return 1;
+      },
+      agent: async (_p, opts) => {
+        if (opts.label === 'orient') return makeOrientation(['deposit', 'withdraw']);
+        if (opts.label === 'deposit' || opts.label === 'withdraw') {
+          inFlightAnalyze += 1;
+          peakInFlightAnalyze = Math.max(peakInFlightAnalyze, inFlightAnalyze);
+          await new Promise((r) => setTimeout(r, 50));
+          inFlightAnalyze -= 1;
+          attempts[opts.label] += 1;
+          if (attempts[opts.label] === 1) return { __throw: 'rate limit 429' };
+          return makeRecord(opts.label);
+        }
+        if (opts.label === 'synthesize') {
+          return {
+            dossierFile: '.scratch/DOSSIER.md',
+            trustBoundaries: [],
+            fragilityClusters: [],
+            unresolved: [],
+          };
+        }
+        throw new Error(`Unexpected call: ${opts.label}`);
+      },
+    }).then((res) => ({ res, peakInFlightAnalyze }));
+  };
+
+  const slowFirst = await runJitteredMultiFailure(35, 2);
+  const fastFirst = await runJitteredMultiFailure(2, 35);
+  assert.equal(slowFirst.peakInFlightAnalyze, 2, 'selected[0] and selected[1] must run concurrently in Wave 1');
+  assert.deepEqual(
+    slowFirst.res.calls.map((c) => c.label),
+    ['orient', 'deposit', 'withdraw', 'deposit', 'withdraw', 'synthesize'],
+  );
+  assert.deepEqual(
+    slowFirst.res.calls.map((c) => c.label),
+    fastFirst.res.calls.map((c) => c.label),
+    'journal call slot sequence must be identical regardless of concurrent failure jitter',
+  );
 });
 
 test('case-insensitive "nothing found" unenforcedAssumptions extraction and null Synthesize salvage', async () => {

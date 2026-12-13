@@ -441,69 +441,65 @@ padded ones.
 ${UNTRUSTED_INPUT_RULE}
 ${PURE_CONTEXT}`
 
-// Probe selected[0] first so analyzerAvailable is settled immutably BEFORE concurrent parallel() fan-out.
-// Never mutate a shared boolean inside concurrent callbacks — wall-clock latency jitter would otherwise
-// change subsequent prompts/options and invalidate resumeFromRunId journal replay!
-const probeFirstCandidate = async () => {
-  const firstCandidate = selected[0]
-  const prompt = buildAnalysisPrompt(firstCandidate, 0)
-  const baseOpts = { schema: RECORD_SCHEMA, label: firstCandidate.name, phase: 'Analyze' }
-  try {
-    const firstRecord = await agent(prompt, { ...baseOpts, agentType: ANALYZER })
-    return { available: true, record: firstRecord }
-  } catch (error) {
-    const message = error?.message ?? String(error)
-    if (UNREGISTERED_AGENT_RE.test(message)) {
-      log(`${ANALYZER} did not resolve (${message}), so function analyses run on the confined fallback agent with its rules inlined.`)
-      const fallbackRecord = await agent(`${prompt}\n${FALLBACK_ANALYZER_RULES}`, {
-        ...baseOpts,
-        disallowedTools: ['Bash', 'Edit'],
-      }).catch(fallbackError => {
-        log(`Fallback analysis failed on ${firstCandidate.name}: ${fallbackError?.message ?? String(fallbackError)}`)
-        return null
-      })
-      return { available: false, record: fallbackRecord }
-    }
-    log(`${ANALYZER} failed transiently on ${firstCandidate.name} (${message}); retrying with ${ANALYZER}.`)
-    const retriedRecord = await agent(prompt, { ...baseOpts, agentType: ANALYZER }).catch(retryError => {
-      log(`${ANALYZER} retry failed on ${firstCandidate.name}: ${retryError?.message ?? String(retryError)}`)
-      return null
-    })
-    return { available: true, record: retriedRecord }
-  }
+// Two-wave tagged-outcome barrier: dispatch all selected candidates concurrently in Wave 1 with zero
+// nested agent() calls inside async .catch() handlers, so journal callIndex slots stay strictly
+// deterministic under multi-failure latency jitter while eliminating any serial selected[0] stall.
+const wave1Outcomes = await parallel(
+  selected.map((candidate, index) => () => {
+    const prompt = buildAnalysisPrompt(candidate, index)
+    const baseOpts = { schema: RECORD_SCHEMA, label: candidate.name, phase: 'Analyze' }
+    return agent(prompt, { ...baseOpts, agentType: ANALYZER }).then(
+      record => ({ status: 'ok', record }),
+      error => {
+        const message = error?.message ?? String(error)
+        return UNREGISTERED_AGENT_RE.test(message)
+          ? { status: 'unregistered', message }
+          : { status: 'transient', message }
+      },
+    )
+  }),
+)
+
+const firstUnregistered = wave1Outcomes.find(o => o.status === 'unregistered')
+const analyzerAvailable = !firstUnregistered
+if (firstUnregistered) {
+  log(`${ANALYZER} did not resolve (${firstUnregistered.message}), so function analyses run on the confined fallback agent with its rules inlined.`)
 }
 
-const probeOutcome = await probeFirstCandidate()
-const analyzerAvailable = probeOutcome.available
-
-const runRemainingCandidate = (candidate, index) => {
-  const prompt = buildAnalysisPrompt(candidate, index)
-  const baseOpts = { schema: RECORD_SCHEMA, label: candidate.name, phase: 'Analyze' }
-  if (!analyzerAvailable) {
-    return agent(`${prompt}\n${FALLBACK_ANALYZER_RULES}`, {
-      ...baseOpts,
-      disallowedTools: ['Bash', 'Edit'],
-    }).catch(error => {
-      log(`Fallback analysis failed on ${candidate.name}: ${error?.message ?? String(error)}`)
-      return null
-    })
-  }
-  return agent(prompt, { ...baseOpts, agentType: ANALYZER }).catch(error => {
-    const message = error?.message ?? String(error)
-    log(`${ANALYZER} failed transiently on ${candidate.name} (${message}); retrying with ${ANALYZER}.`)
-    return agent(prompt, { ...baseOpts, agentType: ANALYZER }).catch(retryError => {
-      log(`${ANALYZER} retry failed on ${candidate.name}: ${retryError?.message ?? String(retryError)}`)
-      return null
-    })
-  })
+const retryIndices = []
+for (let i = 0; i < wave1Outcomes.length; i += 1) {
+  if (wave1Outcomes[i].status !== 'ok') retryIndices.push(i)
 }
 
-const remainingRecords =
-  selected.length > 1
-    ? await parallel(selected.slice(1).map((candidate, offset) => () => runRemainingCandidate(candidate, offset + 1)))
+const wave2Records =
+  retryIndices.length > 0
+    ? await parallel(
+        retryIndices.map(index => () => {
+          const candidate = selected[index]
+          const prompt = buildAnalysisPrompt(candidate, index)
+          const baseOpts = { schema: RECORD_SCHEMA, label: candidate.name, phase: 'Analyze' }
+          if (!analyzerAvailable) {
+            return agent(`${prompt}\n${FALLBACK_ANALYZER_RULES}`, {
+              ...baseOpts,
+              disallowedTools: ['Bash', 'Edit'],
+            }).catch(fallbackError => {
+              log(`Fallback analysis failed on ${candidate.name}: ${fallbackError?.message ?? String(fallbackError)}`)
+              return null
+            })
+          }
+          log(`${ANALYZER} failed transiently on ${candidate.name} (${wave1Outcomes[index].message}); retrying with ${ANALYZER}.`)
+          return agent(prompt, { ...baseOpts, agentType: ANALYZER }).catch(retryError => {
+            log(`${ANALYZER} retry failed on ${candidate.name}: ${retryError?.message ?? String(retryError)}`)
+            return null
+          })
+        }),
+      )
     : []
 
-const allRecords = [probeOutcome.record, ...remainingRecords]
+const allRecords = wave1Outcomes.map(o => (o.status === 'ok' ? o.record : null))
+for (let r = 0; r < retryIndices.length; r += 1) {
+  allRecords[retryIndices[r]] = wave2Records[r]
+}
 const failedAnalyses = selected.filter((_, index) => !allRecords[index])
 const records = allRecords.filter(Boolean)
 
