@@ -96,12 +96,34 @@ Two things, and they hold different content:
 
 ## Divergence Rubric
 
-Consequence — not distance from the phrasing — separates a behavioral finding from documentation drift (do not rate severity yourself; severity is assigned later across the whole set from the consequence evidence you record):
+Severity is about consequence, not about how far the code strayed from the words. A requirement the code satisfies by different means than the document describes is documentation drift. A requirement the code appears to satisfy and does not is the finding. (Per-clause runs record the verdict and consequence evidence; whole-set severity is assigned during synthesis using the rubric below.)
 
-- **The two directions of a gap**: Decide whether the code or the document is wrong. A requirement satisfied by different means than described is documentation drift; a requirement the code appears to satisfy and does not on a reachable path is a behavioral finding. If the code's behavior is intended, report plainly that the published document misdescribes it. Do not skip `stronger-than-spec` (code enforces an undocumented constraint): it has no immediate behavioral failure today, yet nothing records that callers depend on it, turning future edits into silent regressions.
-- **What raises or lowers consequence** (record these facts in your trace): Consequence rises when an untrusted actor can reach the path without unusual state, on every call, on a mandatory property other code depends on, or when enforcement exists on tested paths and is missing on one reachable path. Consequence drops when gated by a trusted-operator role, backed by a second enforcing mechanism, or currently unreachable (with the reason stated). How emphatically the document words a `MUST` neither raises nor lowers consequence: a `MUST` satisfied via another mechanism is not a code defect, while a quiet sentence about accounting can mark the sharpest gap in the system.
-- **Stating the consequence**: Where verifiable, show who acts, in what order, and what state or value results. Where it depends on an unestablished precondition, state what would have to hold and stop there — never invent attack sequences or dollar figures.
-- **Requirements that cannot be checked**: A requirement too vague to test against any implementation, or contradicted by another project document, is a finding filed against the specification itself.
+### Severity
+
+- **Critical** — value or control moves in a way the document rules out, and someone outside the trust boundary can make it happen, or it happens to users on its own. An accounting invariant the whitepaper promises and a path breaks. A check the spec requires on an external entrypoint that is not there. Rounding that goes against users every time it runs.
+- **High** — the same class of consequence, but gated: it needs a privileged role, an unusual state, or a precondition the attacker does not directly control. Also the case where enforcement exists on the paths anyone would test and is missing on one path that is reachable.
+- **Medium** — a real gap whose consequence depends on something not established. A missing error case that currently cannot be reached but nothing prevents from becoming reachable. An ambiguity in the document that has let two components diverge in how they read it.
+- **Low** — no behavioral consequence. The code is correct and the document describes it wrongly, or the code enforces more than the document asks. Say plainly that the fix belongs in the document.
+
+### The Two Directions of a Gap
+
+When code and document disagree, decide which one is wrong before assigning severity. If the code's behavior is the intended one, the finding is that the document misdescribes it — and that is still a finding, because the document is what the project publishes and what the next reader will believe.
+
+`stronger-than-spec` is the case people skip. The code enforces something no document mentions, so it works today and nothing records that anything depends on it. That is Low now and a regression later.
+
+### What Raises and Lowers Severity
+
+- **Raises**: an untrusted actor can reach it; it needs no unusual state; it runs on every call rather than an edge case; the document names the requirement as mandatory; other code depends on the requirement holding.
+- **Lowers**: it needs a role only a trusted operator holds; a second mechanism happens to enforce the same thing; the divergence is in a path that cannot currently be reached, with the reason it cannot stated.
+- **Neither**: how emphatically the document states it. A `MUST` the code satisfies through a different mechanism is not a code defect, and a quietly worded sentence about accounting can describe the most serious gap in the system.
+
+### Stating the Consequence
+
+A divergence whose consequence is spelled out gets fixed; one stated as a mismatch gets discussed. Where you can show it, show it: who acts, in what order, and what they end up with. Where you cannot, say what would have to be true for it to matter, and leave it there — an invented attack sequence or a made-up dollar figure discredits the real finding underneath it.
+
+### Requirements That Cannot Be Checked
+
+A requirement too vague to check against any implementation is a finding in its own right, filed against the document. So is a requirement one document states and another contradicts. In both cases the code may be fine — what is broken is that nobody can say whether it is.
 
 ## Output Format
 

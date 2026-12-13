@@ -78,9 +78,13 @@ Always inspect `notChecked`, `checksFailed`, `unverified`, `refuted`, and `unrea
 run as exhaustive: requirements ranked below `limit` were deferred, not verified, and `unverified` divergences had
 no completed refutation pass.
 
-Severity follows **consequence**, not textual distance from `MUST` wording. A rounding error that bleeds pool
-accounting outranks a `MUST` satisfied through an equivalent mechanism, while documentation drift with no
-behavioral impact is a low-severity documentation fix.
+Severity follows **consequence**, not textual distance from `MUST` wording:
+- **Critical**: value or control moves in a way the document rules out, triggerable across the trust boundary or affecting users automatically (e.g. broken accounting invariant, missing required check on an external entrypoint, systematic adverse rounding).
+- **High**: same class of consequence gated by a privileged role, unusual state, or unowned precondition — or enforcement present on common tested paths and missing on one reachable path.
+- **Medium**: real gap whose consequence depends on an unestablished condition, currently unreachable missing error path with nothing preventing future reachability, or document ambiguity causing two components to diverge.
+- **Low**: no behavioral failure — code is right and the document misdescribes it, or `stronger-than-spec` undocumented code enforcement (fix belongs in the document).
+
+Severity rises with untrusted reachability, normal-state execution on every call, mandatory invariants other code relies on; drops with trusted-operator gating, redundant enforcement, or proven unreachability; and ignores how emphatically a `MUST` is worded.
 
 ## Domain Mapping
 
