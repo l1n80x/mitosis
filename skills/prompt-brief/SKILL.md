@@ -107,6 +107,15 @@ Shape the rewritten prompt using [references/surfaceShapes.md](references/surfac
 | **`goal`** | **Provenance + Altitude + Depth** | Durable multi-round objective contract: primary-source baseline, gold-standard alignment, disk progress anchor, load-bearing scope fence, **outside-judge completion gate**, and **3-hypothesis block policy**. Emits the multi-line contract (plus single-line `/goal ...` when the host provides native goal tools) |
 | **`delegation`** | **Provenance + Depth** (or **Range** specialist fan-out) | Self-contained zero-history subagent brief: exact file/symbol coordinates, gold-standard exemplar, explicit write/read-only scope, and raw outside-judge evidence to return |
 
+## Step 3: Pre-Emit Execution-Hazard Gate
+
+Before emitting the brief, audit the draft against four authoring defects that trigger agent anchoring, split execution, resource leaks, or half-mocked tests:
+
+1. **Open design space over closed menus**: fast reconnaissance probes see only a slice of the codebase, so never lock unsettled architecture into a closed *Option A vs Option B* menu or unweighted competing criteria. Rank decision criteria by priority and frame named approaches as non-exhaustive candidates (*"evaluate X, Y, or a cleaner native seam discovered in full source"*).
+2. **Unbranched mutation scope & host-process safety**: keep every side-effecting step (registration, migration, deployment, commit) consistently mandatory or consistently excluded across the whole prompt — never *"do X"* in the opening and *"if X"* in verification. When the target lives inside a running daemon or the host harness executing the agent, mandate isolated-instance or dry-run verification and forbid restarting or killing the live host service.
+3. **Full coupled-seam Outside Judge**: when a task bridges, deduplicates, or coordinates interacting components, require the test harness to mount **all collaborating modules across the seam** for real — never naming only one real dependency while leaving the counterpart open to hand-crafted mocks.
+4. **Lifecycle teardown & natural exit**: whenever long-lived services, file watchers, timers, streams, or subprocesses may be allocated, require verification to exercise clean teardown (`dispose` / `close`) and natural test-runner exit without dangling handles or forced termination.
+
 ## Output structure
 
 Scale diagnosis density to task size and write in the user's input language
