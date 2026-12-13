@@ -271,21 +271,9 @@ const REQUIRED_RESOURCE_EDGES = {
   'skills/property-testing/references/stateInvariants.md': [
     'skills/property-testing/SKILL.md',
   ],
-  'skills/code-review/references/reviewStandard.md': [
-    'skills/code-review/SKILL.md',
-    'skills/work/SKILL.md',
-    'skills/ship/SKILL.md',
-    'agents/code-reviewer.md',
-  ],
   'skills/code-review/references/emergencyReview.md': [
     'skills/code-review/SKILL.md',
-    'skills/code-review/references/reviewStandard.md',
-    'skills/code-review/references/reviewChecklist.md',
     'skills/code-review/references/reviewPushback.md',
-  ],
-  'skills/code-review/references/reviewChecklist.md': [
-    'skills/code-review/SKILL.md',
-    'agents/code-reviewer.md',
   ],
   'skills/code-review/references/reviewPushback.md': [
     'skills/code-review/SKILL.md',
@@ -340,20 +328,11 @@ const REQUIRED_RESOURCE_EDGES = {
     'skills/audit-map/SKILL.md',
     'agents/function-analyzer.md',
   ],
-  'skills/audit-map/references/analysisFormat.md': [
-    'agents/function-analyzer.md',
-  ],
   'skills/audit-map/references/microExample.md': [
     'agents/function-analyzer.md',
   ],
   'skills/spec-audit/references/domainNotes.md': [
     'skills/spec-audit/SKILL.md',
-    'agents/spec-checker.md',
-  ],
-  'skills/spec-audit/references/analysisFormat.md': [
-    'agents/spec-checker.md',
-  ],
-  'skills/spec-audit/references/divergenceRubric.md': [
     'agents/spec-checker.md',
   ],
   'skills/spec-audit/references/workedExample.md': [
@@ -374,7 +353,7 @@ const REQUIRED_RESOURCE_EDGES = {
   'skills/chart/references/changeSplitting.md': [
     'skills/chart/SKILL.md',
     'skills/work/SKILL.md',
-    'skills/code-review/references/reviewChecklist.md',
+    'skills/code-review/SKILL.md',
   ],
   'skills/tracker-setup/tracker-local.md': [
     'skills/chart/SKILL.md',
@@ -405,11 +384,9 @@ const REQUIRED_RESOURCE_EDGES = {
 
 const FORBIDDEN_RESOURCE_EDGES = {
   'skills/audit-map/SKILL.md': [
-    'skills/audit-map/references/analysisFormat.md',
     'skills/audit-map/references/microExample.md',
   ],
   'skills/spec-audit/SKILL.md': [
-    'skills/spec-audit/references/analysisFormat.md',
     'skills/spec-audit/references/workedExample.md',
   ],
 };

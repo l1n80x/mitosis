@@ -280,9 +280,10 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
 
   // Each named specialist mounts role-matched agent-skills/<role> + dsh-tool-skill using 100% native @deepseek-ai/* rows
   const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
-  // Root hostInsertRows must mount mitosis-skills before mitosis-hooks-realm so existing live sessions keep /chart and /ship across hot-reload
-  const hostSection = patchText.slice(0, patchText.indexOf('mitosis-hooks-realm'));
+  // Root hostInsertRows must mount mitosis-skills before preset-mitosis-architect and omit external mitosis-hooks-realm subprocess wrapper
+  const hostSection = patchText.slice(0, patchText.indexOf('preset-mitosis-architect'));
   assert.match(hostSection, /id: "?mitosis-skills"?/);
+  assert.doesNotMatch(patchText, /mitosis-hooks-realm/, 'lifecycle & post-edit hooks must run in-process without external subprocess hooks-realm');
   assert.match(architectSection, /id: "?skill-realm"?/);
   assert.match(architectSection, /skills: true/);
   assert.match(architectSection, /@deepseek-ai\/dsh-skill/);
@@ -677,6 +678,17 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   const skillExecObj = { name: 'skill', arguments: Object.freeze({ name: '/mitosis:code-review' }) };
   await toolsExecHandler(skillExecObj, async () => 'done');
   assert.equal(skillExecObj.arguments.name, 'code-review');
+
+  // In-process PostToolUse fast-skips Markdown in <1ms and flags broken JS syntax without dsh-hooks-claude-code subprocesses
+  const postExecHandler = eventListeners.get('tools/post-execute');
+  assert.equal(typeof postExecHandler, 'function');
+  const mdOut = await postExecHandler({ name: 'write', arguments: { file_path: path.join(tmpDir, 'note.md') } }, { isError: false }, async () => ({ kind: 'continue' }));
+  assert.equal(mdOut.additionalContexts, undefined);
+  const brokenJsPath = path.join(tmpDir, 'broken.js');
+  fs.writeFileSync(brokenJsPath, 'function broken( {\n', 'utf8');
+  const jsOut = await postExecHandler({ name: 'write', arguments: { file_path: brokenJsPath } }, { isError: false }, async () => ({ kind: 'continue' }));
+  assert.equal(Array.isArray(jsOut.additionalContexts), true);
+  assert.match(jsOut.additionalContexts[0].content[0].text, /node --check/);
   assert.equal(restrictedFilter.allow.includes('create_worktree'), false);
 
   // Cleanup restores original startActivation cleanly (HMR idempotency)

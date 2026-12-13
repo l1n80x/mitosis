@@ -33,4 +33,4 @@ In genuine emergencies *only*, review prioritizes total turnaround speed and fun
 
 ## 3. Post-Incident Follow-Up
 
-After the emergency is resolved, the emergency change must undergo a thorough follow-up review against [reviewChecklist.md](reviewChecklist.md) and cleanup so temporary shortcuts do not calcify into permanent codebase decay.
+After the emergency is resolved, the emergency change must undergo a thorough follow-up review against `mitosis:code-review` and cleanup so temporary shortcuts do not calcify into permanent codebase decay.

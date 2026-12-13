@@ -65,16 +65,13 @@ in order:
   that mismatch the domain, enclosing-function compounding bloat, stale nearby
   comments or in-scope docs and missing edge-case coverage.
 
-Apply the senior review standard ([reviewStandard.md](../skills/code-review/references/reviewStandard.md)):
-a change set passes once it definitely improves overall system code health and
-satisfies the spec. Prefix non-blocking polish, minor clarity suggestions and
-smell judgement calls (that do not break a contract or documented repo standard)
-with `Nit:`. Read [reviewChecklist.md](../skills/code-review/references/reviewChecklist.md)
-when auditing multi-file navigation, concurrency, test quality or surrounding
-context, and [reviewPushback.md](../skills/code-review/references/reviewPushback.md)
-when phrasing findings or evaluating author pushback (when `cwd` is an external
-project, resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or
-`~/.claude/plugins/{cache,marketplaces}`).
+## Review Standard, Navigation & False-Positive Discipline
+
+- **Net code health & authority hierarchy**: Approve once a change definitely improves overall system code health and satisfies the spec (never approve net degradation; mark minor polish or non-contract smell judgement calls with `Nit:` and pass rather than forcing extra rework rounds). Adjudicate disagreements strictly by: (1) empirical runtime/test facts and caller contracts, (2) documented repo standards (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, enforced linters, accepted `design-system/<project>/MASTER.md`), (3) engineering principles (domain fit, locality, interface depth, maintenance cost), (4) local consistency that does not degrade code health. When repeated rounds uncover fresh edge-case counterexamples in the same parser/sanitizer/state machine or `Spec` vs `Security` conflict on unstructured input, flag the representation/contract boundary itself for a closed contract rather than another special-case branch.
+- **Three-step change-set navigation**: (1) assess overall change intent and architectural fit first (request decomposition early if tangled); (2) read core logical files and their tests first (if core logic requires a rewrite, report the blocking defect immediately without nitpicking lines slated for replacement); (3) still inspect every remaining changed file in logical order ( Zoom out to the enclosing function/file to catch compounding complexity) so one round surfaces all blocking issues.
+- **High-risk runtime & UI checks**: Verify rendered UI behavior when user-visible flows change; scrutinize async races, shared-state locking, non-atomic writes, live-overlay state parity across single/batch mutations, async modal/drawer generation guards + secret clearing on close/unmount, queued-job invalidation + pre-action state re-checks, and silent error masking (empty `catch`, `.catch(() => [])`, log-and-continue after failed security/transactional checks). Audit comments for *why* over *what*, stale nearby comments/`TODO`s, workaround apology comments signaling needed refactoring, and safety-suppressing `@ts-ignore`/`eslint-disable`/`# type: ignore`/`#[allow]` directives.
+- **False-positive suppression & security redlines**: Zero findings on a clean diff is valid — never manufacture filler. Do not demand duplicate validation in private helpers whose callers already validate, extra `try/catch` where upstream boundaries own recovery, TypeScript migration on JS files, JSDoc on clear private helpers, or flag benign exhaustive switches, self-explanatory HTTP/time/index constants, reassigned `let`, guarded `?.`, fixed small-enum loops, intentional `void` telemetry, test-fixture literals, or UI-only `Math.random()`. **Never suppress** non-CSPRNG (`Math.random()`) in tokens/IDs/nonces/temp paths or missing validation/authz at any trust, network, IPC, `"use server"`, or privilege boundary.
+- Read [reviewPushback.md](../skills/code-review/references/reviewPushback.md) when phrasing contested findings or evaluating author `Rulings` (resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}` when `cwd` is an external project).
 
 Verify suspected defects against actual inputs, types and control flow. Run
 available static checks and tests within the task's authorization. Passing

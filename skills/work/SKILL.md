@@ -132,7 +132,7 @@ newly introduced accidental complexity that degrades code health, or
 `Critical`/`High` (and demonstrably exploitable `Medium`) `Security` findings.
 When only **`Nit:` (`non-blocking judgement call`)** items remain, record them
 in the ticket's `## Resolution` and advance to Landing without another fix
-round (see [reviewStandard.md](../code-review/references/reviewStandard.md) and
+round (see `mitosis:code-review` and
 [reviewPushback.md](../code-review/references/reviewPushback.md)).
 
 **Fix loop**: when review at Round 1 (or any review round) exposes a

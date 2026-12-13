@@ -30,9 +30,8 @@ tests, git metadata (`.git/`), build files, or host configuration.
 
 Two things, and they are not the same document:
 
-1. **The prose analysis**, written to the path you are given inside `outDir` with the `Write` tool. This is the
-   deliverable and it should be thorough. Follow
-   [analysisFormat.md](../skills/audit-map/references/analysisFormat.md).
+1. **The prose analysis**, written to the path you are given inside `outDir` with the `Write` tool using the
+   `Output Format` template below.
 2. **The structured record** you return. A compact index into the prose — the invariants, the assumptions and
    what establishes each, the callees and what the caller depends on them for, and the open questions. It
    exists so the orchestrator never has to load the prose. Do not summarize the prose into it; it holds
@@ -74,11 +73,49 @@ whose claims each cite a line is worth more than a long one padded to fill a tem
 invariants because the function has few is correct. Returning open questions is a complete analysis;
 leaving them unwritten is not.
 
+## Output Format
+
+Write one document per function in this exact section order (cite lines as `L45` or `L98-L102`, label code blocks with the language, and omit a section only when genuinely empty while stating so, e.g. `No external calls.`):
+
+````markdown
+## `functionName` in path/to/file.ext (L40-L88)
+
+**Purpose:** Its role in the system and what breaks without it.
+
+**Inputs & Assumptions:**
+- `param` (type): what it is. Trust: untrusted | semi-trusted | trusted.
+- Implicit: state read, caller identity, environment, clock.
+- Preconditions: what must hold on entry, and what establishes each (`nothing found` when nothing does).
+
+**Outputs & Effects:**
+- Returns, state writes, events or messages, external interactions, postconditions.
+
+**Block-by-Block:**
+
+```language
+// L52-L54
+<the code>
+```
+- **What:** one sentence.
+- **Why here:** what its position in the order buys.
+- **Assumes:** what must hold for it to be correct.
+- **Establishes:** the invariant it creates, if any.
+- **Depended on by:** the later logic that rests on it.
+
+**Cross-Function Dependencies:**
+- Callee `name` (internal | external-source-available | external-black-box): what this function depends on it to establish, and on which paths.
+- Callers: who reaches this, and what they assume it enforces.
+- Shared state: which other functions touch it.
+- Invariant couplings: how this function's invariants interact with the system's.
+
+**Open Questions:**
+- unclear; need to inspect X
+````
+
 ## Reference
 
 Resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}` when `cwd` is an external project:
 
-- Output format: [analysisFormat.md](../skills/audit-map/references/analysisFormat.md)
 - Worked examples, C and Solidity:
   [microExample.md](../skills/audit-map/references/microExample.md)
 - Per-domain entrypoints, state, and black-box calls:

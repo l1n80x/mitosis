@@ -74,14 +74,7 @@ database suggestions and each smell are labelled judgement calls, never hard
 violations. Prefix non-blocking polish or smell judgement calls (that do not
 break a contract or documented repo standard) with `Nit:`; a change set passes
 once it definitely improves overall system code health and satisfies the spec.
-Read [references/reviewStandard.md](references/reviewStandard.md) for the
-code-health standard, authority hierarchy, and conflict resolution;
-[references/emergencyReview.md](references/emergencyReview.md) for genuine
-emergency bypass criteria and post-incident follow-up;
-[references/reviewChecklist.md](references/reviewChecklist.md) for 3-step CL
-navigation and the 8 review dimensions; and
-[references/reviewPushback.md](references/reviewPushback.md) for comment
-phrasing, clarifying in source code, and handling pushback.
+Adjudicate disagreements strictly by: (1) empirical runtime/test facts and caller traces, (2) documented repo standards, (3) engineering principles (domain fit, locality, interface depth, maintenance cost), (4) local consistency that preserves code health. Navigate multi-file diffs in three steps: broad architectural fit first (request decomposition via [changeSplitting.md](../chart/references/changeSplitting.md) when tangled), core logic and tests second, then every remaining file in logical sequence while zooming out to enclosing functions/files to catch compounding bloat, concurrency/live-overlay/async-modal/queued-job races, silent error masking, stale comments, and safety-suppressing lint/type directives. Suppress generic false positives on private helpers, benign idioms, or UI-only `Math.random()`, while never suppressing non-CSPRNG tokens/IDs/temp paths or trust-boundary validation/authz gaps. Read [references/emergencyReview.md](references/emergencyReview.md) only for declared P0 emergency outages, and [references/reviewPushback.md](references/reviewPushback.md) for contested-finding `Rulings` and pushback resolution.
 Tooling results are evidence, not a substitute for reading; a configured rule is
 not proof it ran on this change. Verify cited external APIs, grammar or AST node
 names, and toolchain flags against pinned local dependencies or a direct runtime
@@ -116,7 +109,7 @@ review brief; on re-review rounds (`Round >= 2`), include the round number, a 1-
 of prior-round blocking findings, and the controller's adjudicated `Rulings`
 (from the ticket record, backed by caller/test evidence) alongside the pinned
 target and original scope so stateless reviewers spot recurring module-level
-counterexamples ([references/reviewStandard.md](references/reviewStandard.md))
+counterexamples (escalating repeated parser/state-machine edge-case oscillation to a closed representation/boundary contract)
 without re-flagging overruled hypotheses:
 
 - **Standards brief:** target, standards list, smell baseline with its

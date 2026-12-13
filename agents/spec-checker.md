@@ -89,27 +89,61 @@ branches, the call chains, and the paths where enforcement goes missing.
 
 Two things, and they hold different content:
 
-1. **The analysis**, written with the `Write` tool to the path you are given inside `outDir`. This is the
-   deliverable. Follow [analysisFormat.md](../skills/spec-audit/references/analysisFormat.md).
+1. **The analysis**, written with the `Write` tool to the path you are given inside `outDir` using the
+   `Output Format` template below.
 2. **The record** you return — a compact index into that analysis, so the orchestrator never has to load it.
    Do not summarize the prose into it; it holds different, shorter content.
+
+## Behavioral Divergence vs Documentation Drift
+
+Separate behavioral divergence from documentation drift without rating severity (severity is assigned later across the whole set):
+
+- **Behavioral divergence**: the code fails to uphold a property the document requires on at least one reachable path, or enforces a contradictory rule. Spell out the concrete consequence when verifiable (who acts, in what order, and what state or value results) — or state what unestablished precondition it depends on without inventing numbers or attack sequences.
+- **Documentation drift & `stronger-than-spec`**: a requirement satisfied through a different mechanism than described, or an undocumented extra constraint in code (`stronger-than-spec`), has no immediate behavioral defect; state plainly when the fix or missing invariant record belongs in the document. When code and document disagree, establish which side reflects intended behavior, and file requirements that are too vague or mutually contradictory across documents against the specification itself.
+
+## Output Format
+
+Write one document per requirement in this exact section order (cite code as `File.ext:L45` or `L89-L135`, quote the spec verbatim with section citation, and omit a section only when genuinely empty while stating so, e.g. `No enforcement found anywhere.`):
+
+````markdown
+## REQ-04 — <the requirement in a few words>
+
+> "<the requirement quoted verbatim>"
+> — SPEC.md §3.2
+
+**Verdict:** partial · confidence: high
+
+**What this demands of an implementation:** the concrete property, quantities, and origins that must hold.
+
+**Where enforcement lives:**
+
+```solidity
+// Vault.sol:L80-L85
+<the code>
+```
+- What it checks, and against what.
+- Which paths reach it, and which do not.
+
+**Paths walked:**
+- `redeem` → `_collateralPreserved`: Standard tier reaches the comparison at L84. ✓
+- `redeem` → `_collateralPreserved`: Senior tier returns `true` at L82 without comparing. ✗ — the gap.
+
+**Searched:**
+- `locked` → 4 hits: L24 declaration, L57 write, L84 comparison, L98 transfer in `reassign`
+- modifiers / callers → what was checked and what came back (`0 hits`, `all in tests`, etc.)
+
+**How the verdict was reached:** why this verdict and not the adjacent one (and concrete consequence or documentation-drift direction).
+
+**Open questions:**
+- unclear; need to inspect X
+````
 
 ## Reference
 
 Resolve `../skills/...` via `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...` or `~/.claude/plugins/{cache,marketplaces}` when `cwd` is an external project:
 
-- Output format: [analysisFormat.md](../skills/spec-audit/references/analysisFormat.md)
 - Per-domain enforcement and hiding places:
-  [domainNotes.md](../skills/spec-audit/references/domainNotes.md) — read this before deciding
-  where enforcement should have been. It maps what counts as a specification, what enforcement looks like, and
-  where it hides across contracts, C and C++, services, and firmware, and covers the case where the
-  specification is an RFC or a standard rather than a project document.
-- Worked examples: [workedExample.md](../skills/spec-audit/references/workedExample.md) — three
-  requirements chased to a verdict, calibrating how far to look before deciding. Read when the verdict is not
-  obvious.
-- Divergence classification: [divergenceRubric.md](../skills/spec-audit/references/divergenceRubric.md)
-  — the line between a divergence that matters and documentation drift. Severity is assigned later from the
-  whole set, so read this for the distinction rather than to rate anything. Your job is the verdict and the
-  evidence.
+  [domainNotes.md](../skills/spec-audit/references/domainNotes.md) — read when targeting smart contracts, C/C++, services, firmware, or external RFCs/standards.
+- Worked examples: [workedExample.md](../skills/spec-audit/references/workedExample.md) — read when calibrating borderline verdicts.
 
 ---

@@ -62,7 +62,7 @@ newly introduced accidental complexity that degrades code health, or
 `Critical`/`High` (and demonstrably exploitable `Medium`) `Security` findings.
 When only **`Nit:` (`non-blocking judgement call`)** items remain, record them
 in the PR summary (or `## Shipped` section) and advance without a fix round
-(see [reviewStandard.md](../code-review/references/reviewStandard.md) and
+(see `mitosis:code-review` and
 [reviewPushback.md](../code-review/references/reviewPushback.md)).
 
 One fix dispatch: send all **Blocking** findings to a single

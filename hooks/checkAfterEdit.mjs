@@ -2,7 +2,7 @@
 // 编辑后免疫应答：对刚编辑的文件跑一次廉价检查，健康即沉默，出错注入 ≤10 行。
 // 不变量：报坏不报丑 · 只报可归因于本次编辑的错误 · 处处 fail-open（检查器坏了绝不挡编辑）。
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -467,6 +467,36 @@ function recordRun(state, throttleKey, filePath, fileHash, nowMs) {
   };
 }
 
+function runCheckAsync(bin, args, cwd, extraEnv, signal) {
+  return new Promise((resolve) => {
+    execFile(
+      bin,
+      args,
+      {
+        cwd,
+        env: extraEnv ? { ...process.env, ...extraEnv } : process.env,
+        encoding: 'utf-8',
+        timeout: CHECK_TIMEOUT_MS,
+        maxBuffer: CHECK_MAX_BUFFER,
+        ...(signal ? { signal } : {}),
+      },
+      (error, stdout, stderr) => {
+        if (!error) return resolve({ ok: true, output: '', timedOut: false });
+        if (error.name === 'AbortError' || signal?.aborted) {
+          return resolve({ ok: true, output: '', timedOut: false });
+        }
+        const outStr = typeof stdout === 'string' ? stdout : (stdout ? String(stdout) : '');
+        const errStr = typeof stderr === 'string' ? stderr : (stderr ? String(stderr) : '');
+        resolve({
+          ok: false,
+          output: [outStr, errStr].filter(Boolean).join('\n'),
+          timedOut: error?.code === 'ETIMEDOUT' || Boolean(error?.killed),
+        });
+      }
+    );
+  });
+}
+
 function runCheck(bin, args, cwd, extraEnv) {
   try {
     execFileSync(bin, args, {
@@ -587,6 +617,90 @@ async function main() {
   }));
 }
 
-main().catch(() => {
-  pass();
-});
+export async function checkAfterEditAsync(data, signal) {
+  try {
+    if (!data || typeof data !== 'object') return null;
+    const toolName = getToolName(data);
+    if (!['Edit', 'Write', 'edit', 'write'].includes(toolName)) return null;
+
+    const toolInput = getToolInput(data);
+    const filePath = toolInput.file_path || toolInput.filePath || '';
+    if (!filePath) return null;
+    const cwd = getCwd(data);
+    const absolute = normalizeInputPath(filePath, cwd);
+    const row = selectChecker(absolute);
+    if (!row) return null;
+
+    let markerPath = '';
+    let unitDir = path.dirname(absolute);
+    if (row.markers) {
+      markerPath = findUpwards(path.dirname(absolute), row.markers, MARKER_LEVELS);
+      if (!markerPath) return null;
+      unitDir = path.dirname(markerPath);
+    }
+
+    const resolved = row.resolveBin(unitDir);
+    if (!resolved || !resolved.bin) return null;
+
+    const throttleKey = markerPath || absolute;
+    const fileHash = hashFile(absolute);
+    const sessionId = getSessionId(data);
+    ensureDir(getStateDir());
+    const statePath = getStatePath(sessionId);
+    const state = readJson(statePath) || { sessionId, units: {} };
+    const nowMs = Date.now();
+
+    if (shouldThrottle(state, throttleKey, absolute, fileHash, nowMs)) return null;
+
+    const ctx = { editedAbs: absolute, markerPath, kind: resolved.kind };
+    const args = row.args(ctx);
+    const result = await runCheckAsync(resolved.bin, args, unitDir, row.env, signal);
+
+    recordRun(state, throttleKey, absolute, fileHash, nowMs);
+    state.updatedAt = new Date().toISOString();
+    if (result.timedOut) {
+      state.units[throttleKey].timedOut = true;
+      writeJson(statePath, state);
+      return null;
+    }
+    writeJson(statePath, state);
+    if (result.ok) return null;
+
+    const relevantLines = extractRelevantLines(result.output, row, absolute, unitDir);
+    if (relevantLines.length === 0) return null;
+
+    const editedRel = path.relative(unitDir, absolute).replaceAll('\\', '/') || path.basename(absolute);
+    const unitLabel = markerPath
+      ? (path.relative(unitDir, markerPath).replaceAll('\\', '/') || path.basename(markerPath))
+      : '文件本身';
+    return (
+      `🔴 [${row.name}] 编辑后检查发现错误。\n` +
+      `- 文件: ${editedRel}\n` +
+      `- 检查单元: ${unitLabel}\n\n` +
+      `错误摘要（最多 ${MAX_ERROR_LINES} 行）：\n` +
+      `${relevantLines.join('\n')}\n\n` +
+      `复现（于 ${unitDir}）：\n` +
+      `- ${resolved.bin} ${args.join(' ')}\n`
+    );
+  } catch {
+    return null;
+  }
+}
+
+function isExecutedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      realpathNearestExisting(path.resolve(process.argv[1])) ===
+      realpathNearestExisting(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (isExecutedDirectly()) {
+  main().catch(() => {
+    pass();
+  });
+}

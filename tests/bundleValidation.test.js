@@ -246,13 +246,13 @@ test('checkBundle.js catches broken workflow meta, phase mismatch, unknown Mitos
   const origSkill = fs.readFileSync(auditSkill, 'utf8');
   fs.writeFileSync(
     auditSkill,
-    origSkill + '\nSee [forbidden format](references/analysisFormat.md) for details.\n',
+    origSkill + '\nSee [forbidden example](references/microExample.md) for details.\n',
   );
   const forbiddenEdgeRes = runCheckBundle();
   assert.notEqual(forbiddenEdgeRes.status, 0);
   assert.match(
     forbiddenEdgeRes.stdout + forbiddenEdgeRes.stderr,
-    /audit-map\/SKILL\.md.*analysisFormat\.md/,
+    /audit-map\/SKILL\.md.*microExample\.md/,
   );
 });
 

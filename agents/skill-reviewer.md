@@ -101,7 +101,7 @@ Keep four evidence classes strictly separate and never conflate them:
      main-session loads: inside a multi-surface plugin bundle, subagent-exclusive
      reference files linked from sibling `agents/*.md` (`FORBIDDEN_RESOURCE_EDGES`
      in `audit-map` and `spec-audit`, such as
-     `references/analysisFormat.md`, `references/divergenceRubric.md`,
+     `references/domainNotes.md`, `references/workedExample.md`,
      `references/microExample.md`, and `references/workedExample.md`)
      are intentionally omitted from `SKILL.md` and must **not** be flagged as
      unreachable dead files. Root-level companion `.md` files linked from `SKILL.md`
