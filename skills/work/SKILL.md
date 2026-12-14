@@ -117,7 +117,9 @@ judgment or unfamiliar code. Name the model explicitly.
 
 **Gate**, after the implementer reports done: capture the ticket's change set,
 check modified and newly created paths against the brief's owned files or
-directory globs and rule on any out-of-scope edits, then run
+directory globs and rule on any out-of-scope edits. A ticket `/mitosis:ship`
+created goes to **Landing** once its tests pass in the controller's own run;
+the next `ship` pass reviews it. Otherwise run
 `/mitosis:code-review` on the captured target, not the implementer's summary,
 across all applicable axes in parallel — `Spec` against the ticket's
 acceptance criteria and the map's decisions, `Standards`, and `Security`
