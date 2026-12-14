@@ -82,7 +82,8 @@ explicitly and passing the controller's adjudicated `Rulings` in the review
 brief, and rerun affected checks. Remaining blocking findings are recorded, not
 looped: a second round means the map needs a ticket, so create it, noting in
 its body that `ship` created it, and return to `/mitosis:work`. When a pass
-after such a return still needs a ticket, stop and ask the user instead.
+after such a return still needs a ticket, record the remaining findings as
+unfixed and hand over instead.
 
 ## 3. Hand over
 

@@ -204,7 +204,7 @@ after review fix rounds ([changeDescriptions.md](../git-master/references/change
 `/mitosis:work` runs `mitosis:task-validator` only when `Notes`
 explicitly request per-ticket validation or when the user closes work without
 running `/mitosis:ship`. When all in-scope tickets are resolved, recommend
-`/mitosis:ship <map>`.
+`/mitosis:ship <map>`, or run it directly when `ship` created the last of them.
 
 ## Delivery
 
