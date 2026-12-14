@@ -92,7 +92,7 @@ function isSecretRepoPath(relPosix) {
   if (/\.(?:pem|key|p12|pfx)$/i.test(base)) return true;
   if (/^id_(?:rsa|ed25519|ecdsa)/i.test(base)) return true;
   if (lower === '.npmrc' || lower === '.pypirc' || lower === '.netrc') return true;
-  if (/(?:credentials|secret)/i.test(base) && !/\.(?:md|js|ts|mjs|cjs|py|go|rs|java)$/i.test(base)) {
+  if (/(?:credentials|secret)/i.test(base)) {
     return true;
   }
   return false;
@@ -631,6 +631,54 @@ function walkFactualWikiPages(rootReal) {
   return found.sort();
 }
 
+function walkWikiIndexFiles(rootReal) {
+  const wikiRoot = path.join(rootReal, WIKI_DIR_NAME);
+  if (!fs.existsSync(wikiRoot)) return [];
+  const found = [];
+  function walk(dir) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (ent.name.startsWith('.')) continue;
+      if (ent.isSymbolicLink()) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+      } else if (ent.isFile() && ent.name === 'index.md') {
+        found.push(toPosix(path.relative(wikiRoot, full)));
+      }
+    }
+  }
+  walk(wikiRoot);
+  return found.sort();
+}
+
+function pruneEmptyWikiSubdirs(wikiRoot) {
+  if (!fs.existsSync(wikiRoot)) return;
+  function walk(dir) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      if (ent.isSymbolicLink()) continue;
+      if (ent.isDirectory()) walk(path.join(dir, ent.name));
+    }
+    if (dir !== wikiRoot) {
+      try {
+        if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+      } catch {}
+    }
+  }
+  walk(wikiRoot);
+}
+
 function walkClaimsSidecars(rootReal) {
   const claimsRoot = path.join(rootReal, WIKI_DIR_NAME, CLAIMS_DIR_NAME);
   const map = new Map();
@@ -1017,6 +1065,19 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
     pageErrorsMap.get(page).push(msg);
   }
 
+  // 0. Guard repowiki root, .claims, and metadata targets against symlinks before any disk write/delete
+  for (const metaRel of [
+    WIKI_DIR_NAME,
+    `${WIKI_DIR_NAME}/${CLAIMS_DIR_NAME}`,
+    `${WIKI_DIR_NAME}/${PAGE_MANIFEST_FILE}`,
+    `${WIKI_DIR_NAME}/${LAST_UPDATE_FILE}`,
+    `${WIKI_DIR_NAME}/index.md`,
+  ]) {
+    if (hasSymlinkAlongRelative(rootReal, metaRel)) {
+      topErrors.push(`Refusing symlinked wiki path: ${metaRel}`);
+    }
+  }
+
   // 1. Check INSTRUCTIONS.md integrity
   const instructionsPath = path.join(rootReal, WIKI_DIR_NAME, INSTRUCTIONS_FILE);
   if (spec.instructionsSha256 != null) {
@@ -1382,6 +1443,29 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
     reconciledClaimsByPage.set(canonical, finalClaims);
   }
 
+  const pagesToRemove =
+    mode === 'init'
+      ? existingPagesOnDisk.filter((p) => !survivingSet.has(p))
+      : [...deleteSet];
+  for (const delCanonical of pagesToRemove) {
+    const delRel = canonicalToRepoRel(delCanonical);
+    if (hasSymlinkAlongRelative(rootReal, delRel)) {
+      topErrors.push(`Refusing symlinked delete target: ${delRel}`);
+    }
+  }
+  for (const canonical of survivingPages) {
+    const sidecarRel = `${WIKI_DIR_NAME}/${CLAIMS_DIR_NAME}/${canonical.slice(`/${WIKI_DIR_NAME}/`.length).replace(/\.md$/, '.json')}`;
+    if (hasSymlinkAlongRelative(rootReal, sidecarRel)) {
+      addPageError(canonical, `Refusing symlinked Claims sidecar path: ${sidecarRel}`);
+    }
+  }
+  for (const idxRel of generatedIndexes.keys()) {
+    const fullIdxRel = `${WIKI_DIR_NAME}/${idxRel}`;
+    if (hasSymlinkAlongRelative(rootReal, fullIdxRel)) {
+      topErrors.push(`Refusing symlinked index path: ${fullIdxRel}`);
+    }
+  }
+
   const pageErrors = [...pageErrorsMap.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([pagePath, errors]) => ({ path: pagePath, errors }));
@@ -1420,11 +1504,6 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
 
   for (const canonical of survivingPages) {
     const info = parsedPages.get(canonical);
-    const oldSidecar = sidecars.get(canonical);
-    let prevBody = null;
-    if (oldSidecar && mode === 'update' && !plannedSet.has(canonical)) {
-      prevBody = info.body;
-    }
     const nextFields = { ...info.fields };
     delete nextFields.openwiki_generated;
     delete nextFields.timestamp;
@@ -1460,10 +1539,6 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
 
   // Delete removed pages (explicit deletePages on update, or obsolete factual pages on init)
   let deletedCount = 0;
-  const pagesToRemove =
-    mode === 'init'
-      ? existingPagesOnDisk.filter((p) => !survivingSet.has(p))
-      : [...deleteSet];
   for (const delCanonical of pagesToRemove) {
     const abs = path.join(rootReal, ...canonicalToRepoRel(delCanonical).split('/'));
     if (fs.existsSync(abs)) {
@@ -1496,11 +1571,20 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
     writeAtomic(sidecarAbs, JSON.stringify(payload, null, 2) + '\n');
   }
 
-  // Write deterministic directory index.md files (and prune stale directory index.md files)
+  // Write deterministic directory index.md files and prune stale subdirectory index.md files
   const freshIndexes = buildDirectoryIndexes(survivingPages, parsedPages);
+  for (const existingIdxRel of walkWikiIndexFiles(rootReal)) {
+    if (!freshIndexes.has(existingIdxRel)) {
+      const staleIdxRel = `${WIKI_DIR_NAME}/${existingIdxRel}`;
+      if (!hasSymlinkAlongRelative(rootReal, staleIdxRel)) {
+        fs.rmSync(path.join(wikiRootAbs, ...existingIdxRel.split('/')), { force: true });
+      }
+    }
+  }
   for (const [idxRel, content] of freshIndexes.entries()) {
     writeAtomic(path.join(wikiRootAbs, ...idxRel.split('/')), content);
   }
+  pruneEmptyWikiSubdirs(wikiRootAbs);
 
   // Write .page-manifest.json and .last-update.json
   writeAtomic(

@@ -2,7 +2,7 @@
 
 English · [简体中文](README_zh.md)
 
-Mitosis is a software engineering workflow suite for **Claude Code** and **DeepSeek Harness (`dsh`)**, bringing together 33 engineering skills, 12 tool-isolated specialist subagents, and 4 deterministic verification workflows. It unifies clean-room tooling with adapted methodologies from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) under one coherent namespace.
+Mitosis is a software engineering workflow suite for **Claude Code** and **DeepSeek Harness (`dsh`)**, bringing together 34 engineering skills, 13 tool-isolated specialist subagents, and 5 deterministic workflows. It unifies clean-room tooling with adapted methodologies from [Superpowers](https://github.com/obra/superpowers), [Trail of Bits Skills](https://github.com/trailofbits/skills), and other upstream projects (see [`NOTICE`](NOTICE)) under one coherent namespace.
 
 ## Why Mitosis?
 
@@ -40,7 +40,7 @@ Deploy the native `@local/dsh-mitosis` bundle into a local DeepSeek Harness prof
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-Once enabled in **Plugins**, DSH sessions gain all 33 skills via `/<skill-name>` (mounted live from your checkout without touching `~/.dsh/skills`), the `/mitosis [lite|full|ultra|off]` intensity command, an in-process destructive-command guard, 12 read/write-isolated specialist subagent presets, and the `mitosis_workflow` tool for multi-phase verification loops. Re-run `npm run deploy:dsh` after pulling repository updates to refresh presets and workflows; see `node scripts/deployDsh.js --help` for custom `--profile`, `--dsh-home`, or offline `--copy-skills` options.
+Once enabled in **Plugins**, DSH sessions gain all 34 skills via `/<skill-name>` (mounted live from your checkout without touching `~/.dsh/skills`), the `/mitosis [lite|full|ultra|off]` intensity command, an in-process destructive-command guard, 13 read/write-isolated specialist subagent presets, and the `mitosis_workflow` tool for multi-phase verification loops. Re-run `npm run deploy:dsh` after pulling repository updates to refresh presets and workflows; see `node scripts/deployDsh.js --help` for custom `--profile`, `--dsh-home`, or offline `--copy-skills` options.
 
 ### Host Rules (`CLAUDE.md`)
 
@@ -115,7 +115,7 @@ Skills are invoked as `/mitosis:<name>` (or matched automatically from their des
 | **Verification** | [`tdd`](skills/tdd/SKILL.md) · [`case-check`](skills/case-check/SKILL.md) · [`diagnosing-bugs`](skills/diagnosing-bugs/SKILL.md) · [`property-testing`](skills/property-testing/SKILL.md) · [`verify-harness`](skills/verify-harness/SKILL.md) · [`statechart`](skills/statechart/SKILL.md) · [`audit-map`](skills/audit-map/SKILL.md) |
 | **Review** | [`code-review`](skills/code-review/SKILL.md) · [`spec-audit`](skills/spec-audit/SKILL.md) · [`patch-validation`](skills/patch-validation/SKILL.md) · [`sharp-edges`](skills/sharp-edges/SKILL.md) · [`mitosis-review`](skills/mitosis-review/SKILL.md) · [`code-improver`](skills/code-improver/SKILL.md) |
 | **Frontend** | [`ui-design`](skills/ui-design/SKILL.md) |
-| **Collaboration** | [`git-master`](skills/git-master/SKILL.md) · [`session-manager`](skills/session-manager/SKILL.md) · [`agents-md`](skills/agents-md/SKILL.md) · [`doc-standard`](skills/doc-standard/SKILL.md) · [`context-management`](skills/context-management/SKILL.md) |
+| **Collaboration** | [`git-master`](skills/git-master/SKILL.md) · [`session-manager`](skills/session-manager/SKILL.md) · [`agents-md`](skills/agents-md/SKILL.md) · [`doc-standard`](skills/doc-standard/SKILL.md) · [`repowiki`](skills/repowiki/SKILL.md) · [`context-management`](skills/context-management/SKILL.md) |
 | **Meta** | [`research`](skills/research/SKILL.md) · [`teach`](skills/teach/SKILL.md) · [`skill-craft`](skills/skill-craft/SKILL.md) · [`mitosis`](skills/mitosis/SKILL.md) |
 
 ### Subagents
@@ -123,7 +123,7 @@ Skills are invoked as `/mitosis:<name>` (or matched automatically from their des
 | Boundary | Subagents (`mitosis:<name>`) |
 | --- | --- |
 | **Read-Only Review** | [`architect`](agents/architect.md) · [`code-reviewer`](agents/code-reviewer.md) · [`security-auditor`](agents/security-auditor.md) · [`perf-analyst`](agents/perf-analyst.md) · [`skill-reviewer`](agents/skill-reviewer.md) · [`task-validator`](agents/task-validator.md) |
-| **Artifact Writers** | [`researcher`](agents/researcher.md) · [`function-analyzer`](agents/function-analyzer.md) · [`spec-checker`](agents/spec-checker.md) |
+| **Artifact Writers** | [`researcher`](agents/researcher.md) · [`function-analyzer`](agents/function-analyzer.md) · [`spec-checker`](agents/spec-checker.md) · [`wiki-writer`](agents/wiki-writer.md) |
 | **Scoped Editors** | [`implementer`](agents/implementer.md) · [`fixer`](agents/fixer.md) · [`debug-analyst`](agents/debug-analyst.md) |
 
 ### Workflows
@@ -134,6 +134,7 @@ Skills are invoked as `/mitosis:<name>` (or matched automatically from their des
 | `mitosis:spec-compliance` | [`workflows/spec-compliance.js`](workflows/spec-compliance.js) | [`spec-audit`](skills/spec-audit/SKILL.md) |
 | `mitosis:audit-context` | [`workflows/audit-context.js`](workflows/audit-context.js) | [`audit-map`](skills/audit-map/SKILL.md) |
 | `mitosis:validate-patch` | [`workflows/validate-patch.js`](workflows/validate-patch.js) | [`patch-validation`](skills/patch-validation/SKILL.md) |
+| `mitosis:repowiki-sync` | [`workflows/repowiki-sync.js`](workflows/repowiki-sync.js) | [`repowiki`](skills/repowiki/SKILL.md) |
 
 ## When Not to Use Mitosis
 

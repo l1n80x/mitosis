@@ -758,13 +758,13 @@ function buildBundleIndexSource({
     '  return makeToolDefinition({',
     '    name: "mitosis_workflow",',
     '    description:',
-    '      "Run one of the 4 deterministic Mitosis multi-agent PTC workflows (audit-context, improve, spec-compliance, validate-patch) with tool-isolated specialist subagents.",',
+    '      "Run one of the 5 deterministic Mitosis multi-agent PTC workflows (audit-context, improve, repowiki-sync, spec-compliance, validate-patch) with tool-isolated specialist subagents.",',
     '    parameters: {',
     '      workflow: {',
     '        type: "string",',
     '        required: true,',
     '        enum: WORKFLOW_NAMES,',
-    '        description: "Mitosis workflow to run: audit-context | improve | spec-compliance | validate-patch.",',
+    '        description: "Mitosis workflow to run: audit-context | improve | repowiki-sync | spec-compliance | validate-patch.",',
     '      },',
     '      args: {',
     '        type: "object",',
@@ -1732,6 +1732,7 @@ const ROLE_IDENTITY_SKILLS = {
   'skill-reviewer': ['agents-md', 'doc-standard', 'prompt-brief', 'skill-craft'],
   'spec-checker': [],
   'task-validator': ['case-check', 'context-management', 'property-testing', 'tdd', 'verify-harness'],
+  'wiki-writer': [],
 };
 
 function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
@@ -2135,7 +2136,7 @@ function deployDsh(options = {}) {
       );
       patchSections.push(
         '',
-        '# Override standard, ptc, and cordis presets to expose the 12 tool-isolated Mitosis specialist subagents and mitosis_workflow:',
+        '# Override standard, ptc, and cordis presets to expose the 13 tool-isolated Mitosis specialist subagents and mitosis_workflow:',
         stdOverride.trimEnd(),
         '',
         ptcOverride.trimEnd()
@@ -2284,13 +2285,13 @@ function deployDsh(options = {}) {
   const wfEn = {
     meta: {
       title: 'Mitosis deterministic workflows',
-      description: 'Provides the mitosis_workflow tool to run bounded review-fix convergence (improve), RFC compliance (spec-compliance), module invariant mapping (audit-context), and worktree exploit checks (validate-patch).',
+      description: 'Provides the mitosis_workflow tool to run bounded review-fix convergence (improve), RFC compliance (spec-compliance), module invariant mapping (audit-context), repository wiki sync (repowiki-sync), and worktree exploit checks (validate-patch).',
     },
   };
   const wfZh = {
     meta: {
       title: 'Mitosis 确定性工作流引擎',
-      description: '提供 mitosis_workflow 工具，驱动自动审查修复收敛（improve）、外部规格逐条核对（spec-compliance）、模块不变量建档（audit-context）与隔离工作树补丁验证（validate-patch）。',
+      description: '提供 mitosis_workflow 工具，驱动自动审查修复收敛（improve）、外部规格逐条核对（spec-compliance）、模块不变量建档（audit-context）、仓库知识库同步（repowiki-sync）与隔离工作树补丁验证（validate-patch）。',
     },
   };
   fs.writeFileSync(path.join(wfLocaleDir, 'en.json'), `${JSON.stringify(wfEn, null, 2)}\n`, 'utf8');

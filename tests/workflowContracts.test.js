@@ -23,13 +23,13 @@ const VALIDATOR_CLI = path.join(ROOT, 'scripts', 'validateWorkflows.js');
 
 const MIN_META_FIELDS = `description: 'test workflow', whenToUse: 'unit tests', phases: [{ title: 'Run', detail: 'run step' }]`;
 
-test('validateWorkflows passes all 4 shipped workflows via API and CLI', () => {
+test('validateWorkflows passes all 5 shipped workflows via API and CLI', () => {
   const report = validateWorkflowsDir(ROOT);
   assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
 
   assert.deepEqual(
     [...report.workflows].sort(),
-    ['audit-context', 'improve', 'spec-compliance', 'validate-patch']
+    ['audit-context', 'improve', 'repowiki-sync', 'spec-compliance', 'validate-patch']
   );
 
   for (const wfName of report.workflows) {
@@ -488,6 +488,60 @@ test('Replay determinism under simulated async latency jitter holds across all 4
       }
     );
     assert.equal(auditRun.result.root, 'src/vault');
+  });
+
+  await t.test('repowiki-sync.js replay determinism', async () => {
+    const rwRun = await assertJitterDeterminism(
+      'repowiki-sync.js',
+      { mode: 'init', lang: 'en', path: 'src' },
+      async (_prompt, opts) => {
+        const label = opts.label || '';
+        if (label === 'preflight') {
+          return {
+            status: 'ready',
+            root: '/repo',
+            wikiDir: '/repo/repowiki',
+            mode: 'init',
+            gitHead: '11112222',
+            language: 'en',
+            message: '',
+            instructions: '',
+            instructionsSha256: null,
+            dirtyPaths: [],
+            existingPages: [],
+            pageUpdateWindows: [],
+            claimIssues: [],
+            orphanClaimPages: [],
+            claimsByPage: {},
+          };
+        }
+        if (label === 'plan') {
+          return {
+            pages: [
+              { path: '/repowiki/quickstart.md', title: 'Quickstart', purpose: 'Entry map' },
+              { path: '/repowiki/architecture/core.md', title: 'Core', purpose: 'Core invariants' },
+              { path: '/repowiki/contracts/cli.md', title: 'CLI', purpose: 'CLI contract' },
+            ],
+            deletePages: [],
+          };
+        }
+        if (label.startsWith('/repowiki/')) {
+          return {
+            path: label,
+            summary: `Authored ${label}`,
+            confirmedClaimIds: [],
+            claims: [{ statement: `${label} verified`, evidence: [{ resource: 'repo://src/index.js#L1-L5' }] }],
+            retractedClaimIds: [],
+          };
+        }
+        if (label === 'finalize') {
+          return { ok: true, pageCount: 3, claimCount: 3, deletedCount: 0, gitHead: '11112222', language: 'en' };
+        }
+        throw new Error(`Unexpected repowiki-sync call: ${label}`);
+      }
+    );
+    assert.equal(rwRun.result.status, 'complete');
+    assert.equal(rwRun.result.pageCount, 3);
   });
 
   await t.test('validate-patch.js replay determinism', async () => {

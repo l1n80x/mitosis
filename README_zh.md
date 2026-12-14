@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-面向 **Claude Code** 与 **DeepSeek Harness（`dsh`）** 的软件工程工作流套件，内置 33 项工程技能、12 个读写权限隔离的专职子代理，以及 4 条确定性核验工作流。项目在洁净室自研工具之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），收敛为一套统一的协作命名空间。
+面向 **Claude Code** 与 **DeepSeek Harness（`dsh`）** 的软件工程工作流套件，内置 34 项工程技能、13 个读写权限隔离的专职子代理，以及 5 条确定性工作流。项目在洁净室自研工具之外，吸收并重构了 [Superpowers](https://github.com/obra/superpowers) 与 [Trail of Bits Skills](https://github.com/trailofbits/skills) 等上游项目的工程方法（完整归属见 [`NOTICE`](NOTICE)），收敛为一套统一的协作命名空间。
 
 ## 设计动机
 
@@ -40,7 +40,7 @@ claude plugin install mitosis@mitosis --scope user
 npm run deploy:dsh -- --profile web --register --verify
 ```
 
-在 **插件** 页启用后，DSH 会话即可通过 `/<技能名>` 直接调用全部 33 项技能（直读当前仓库，不写入 `~/.dsh/skills` 软链），并获得 `/mitosis [lite|full|ultra|off]` 强度切换命令、进程内危险命令守卫、12 个读写权限隔离的专职子代理预设，以及驱动多阶段核验循环的 `mitosis_workflow` 工具。拉取仓库更新后重跑 `npm run deploy:dsh` 即可同步子代理预设与工作流；更多参数见 `node scripts/deployDsh.js --help`。
+在 **插件** 页启用后，DSH 会话即可通过 `/<技能名>` 直接调用全部 34 项技能（直读当前仓库，不写入 `~/.dsh/skills` 软链），并获得 `/mitosis [lite|full|ultra|off]` 强度切换命令、进程内危险命令守卫、13 个读写权限隔离的专职子代理预设，以及驱动多阶段核验循环的 `mitosis_workflow` 工具。拉取仓库更新后重跑 `npm run deploy:dsh` 即可同步子代理预设与工作流；更多参数见 `node scripts/deployDsh.js --help`。
 
 ### 宿主规则边界
 
@@ -116,7 +116,7 @@ stop mitosis                                 # 关闭当前强度档位
 | **测试核验** | [`tdd`](skills/tdd/SKILL.md) · [`case-check`](skills/case-check/SKILL.md) · [`diagnosing-bugs`](skills/diagnosing-bugs/SKILL.md) · [`property-testing`](skills/property-testing/SKILL.md) · [`verify-harness`](skills/verify-harness/SKILL.md) · [`statechart`](skills/statechart/SKILL.md) · [`audit-map`](skills/audit-map/SKILL.md) |
 | **代码审查** | [`code-review`](skills/code-review/SKILL.md) · [`spec-audit`](skills/spec-audit/SKILL.md) · [`patch-validation`](skills/patch-validation/SKILL.md) · [`sharp-edges`](skills/sharp-edges/SKILL.md) · [`mitosis-review`](skills/mitosis-review/SKILL.md) · [`code-improver`](skills/code-improver/SKILL.md) |
 | **前端界面** | [`ui-design`](skills/ui-design/SKILL.md) |
-| **工程协作** | [`git-master`](skills/git-master/SKILL.md) · [`session-manager`](skills/session-manager/SKILL.md) · [`agents-md`](skills/agents-md/SKILL.md) · [`doc-standard`](skills/doc-standard/SKILL.md) · [`context-management`](skills/context-management/SKILL.md) |
+| **工程协作** | [`git-master`](skills/git-master/SKILL.md) · [`session-manager`](skills/session-manager/SKILL.md) · [`agents-md`](skills/agents-md/SKILL.md) · [`doc-standard`](skills/doc-standard/SKILL.md) · [`repowiki`](skills/repowiki/SKILL.md) · [`context-management`](skills/context-management/SKILL.md) |
 | **调研沉淀** | [`research`](skills/research/SKILL.md) · [`teach`](skills/teach/SKILL.md) · [`skill-craft`](skills/skill-craft/SKILL.md) · [`mitosis`](skills/mitosis/SKILL.md) |
 
 ### 专职子代理
@@ -124,7 +124,7 @@ stop mitosis                                 # 关闭当前强度档位
 | 权限边界 | 子代理（`mitosis:<name>`） |
 | --- | --- |
 | **只读审查** | [`architect`](agents/architect.md) · [`code-reviewer`](agents/code-reviewer.md) · [`security-auditor`](agents/security-auditor.md) · [`perf-analyst`](agents/perf-analyst.md) · [`skill-reviewer`](agents/skill-reviewer.md) · [`task-validator`](agents/task-validator.md) |
-| **产物落盘** | [`researcher`](agents/researcher.md) · [`function-analyzer`](agents/function-analyzer.md) · [`spec-checker`](agents/spec-checker.md) |
+| **产物落盘** | [`researcher`](agents/researcher.md) · [`function-analyzer`](agents/function-analyzer.md) · [`spec-checker`](agents/spec-checker.md) · [`wiki-writer`](agents/wiki-writer.md) |
 | **受限修改** | [`implementer`](agents/implementer.md) · [`fixer`](agents/fixer.md) · [`debug-analyst`](agents/debug-analyst.md) |
 
 ### 确定性工作流
@@ -135,11 +135,12 @@ stop mitosis                                 # 关闭当前强度档位
 | `mitosis:spec-compliance` | [`workflows/spec-compliance.js`](workflows/spec-compliance.js) | [`spec-audit`](skills/spec-audit/SKILL.md) |
 | `mitosis:audit-context` | [`workflows/audit-context.js`](workflows/audit-context.js) | [`audit-map`](skills/audit-map/SKILL.md) |
 | `mitosis:validate-patch` | [`workflows/validate-patch.js`](workflows/validate-patch.js) | [`patch-validation`](skills/patch-validation/SKILL.md) |
+| `mitosis:repowiki-sync` | [`workflows/repowiki-sync.js`](workflows/repowiki-sync.js) | [`repowiki`](skills/repowiki/SKILL.md) |
 
 ## 适用边界
 
 - **如果你希望每次提问都被强制流程接管**：Mitosis 有意不对日常轻改动设卡。若你倾向于让代理在任何任务开始前都无例外地强制执行头脑风暴与书面规划，[Superpowers](https://github.com/obra/superpowers) 的全托管设计更契合这种工作方式。
-- **日常工作以单文件小脚本或零散小修补为主**：Claude Code 原生工具与内置审查已足够应对独立的小范围改动，不必额外引入 33 项技能的目录开销。
+- **日常工作以单文件小脚本或零散小修补为主**：Claude Code 原生工具与内置审查已足够应对独立的小范围改动，不必额外引入 34 项技能的目录开销。
 - **本地环境无法升级至 Node.js `22.18+`**：为了在不执行 `npm install` 的前提下直接运行钩子、打包器与确定性工作流校验器，仓库依赖新版 Node.js 内置能力。
 - **形式化验证模块带有按需安装的外部依赖**：核心技能仅需 Node.js 与 Python 3 标准库即可运行；仅在使用 `case-check` 的通用非线性约束求解时需安装 `z3`，运行 `statechart` 的 TLA+ 模型检测需 Java 11+，运行 Lean 证明审计需安装对应 Lean 4 工具链（`v4.34.1`）。
 

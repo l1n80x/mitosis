@@ -462,3 +462,125 @@ test('update reconciliation enforces explicit stale Claim decisions, protects IN
   assert.equal(fin2.structured.ok, true);
   assert.equal(fin2.structured.claimCount, 1);
 });
+
+test('folded-01 regressions: blocks *secret*/*credentials* source names, guards metadata/.claims symlinks, and prunes stale subdirectory index.md on deletePages', async (t) => {
+  const { dir, headSha } = makeRepo();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  fs.writeFileSync(path.join(dir, 'src', 'secrets.js'), 'export const k = "x";\n', 'utf8');
+  fs.writeFileSync(path.join(dir, 'src', 'credentials.ts'), 'export const c = "y";\n', 'utf8');
+
+  fs.mkdirSync(path.join(dir, 'repowiki', 'legacy'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'repowiki', 'quickstart.md'),
+    '---\ntype: Quickstart\ntitle: Quickstart\n---\n# Quickstart\nCore.\n',
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(dir, 'repowiki', 'legacy', 'old.md'),
+    '---\ntype: Reference\ntitle: Old\n---\n# Old\nLegacy.\n',
+    'utf8',
+  );
+
+  // 1. Unconditional *secret* and *credentials* blocking
+  const secretAttempt = await executeMechanicalOp({
+    op: 'repowiki_finalize',
+    targetDir: dir,
+    mode: 'init',
+    gitHead: headSha,
+    language: 'en',
+    plan: {
+      pages: [
+        { path: '/repowiki/quickstart.md' },
+        { path: '/repowiki/legacy/old.md' },
+      ],
+    },
+    submissions: [
+      {
+        path: '/repowiki/quickstart.md',
+        claims: [{ statement: 'Secret code', evidence: [{ resource: 'repo://src/secrets.js#L1-L1' }] }],
+      },
+      {
+        path: '/repowiki/legacy/old.md',
+        claims: [{ statement: 'Creds code', evidence: [{ resource: 'repo://src/credentials.ts#L1-L1' }] }],
+      },
+    ],
+  }, { cwd: dir });
+  assert.equal(secretAttempt.structured.ok, false);
+  assert.equal(secretAttempt.structured.pageErrors.length, 2);
+
+  // 2. Symlinked .claims directory rejected before mutating disk
+  const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'outside-claims-'));
+  t.after(() => fs.rmSync(outsideDir, { recursive: true, force: true }));
+  fs.symlinkSync(outsideDir, path.join(dir, 'repowiki', '.claims'));
+
+  const symlinkClaimsAttempt = await executeMechanicalOp({
+    op: 'repowiki_finalize',
+    targetDir: dir,
+    mode: 'init',
+    gitHead: headSha,
+    language: 'en',
+    plan: {
+      pages: [
+        { path: '/repowiki/quickstart.md' },
+        { path: '/repowiki/legacy/old.md' },
+      ],
+    },
+    submissions: [
+      {
+        path: '/repowiki/quickstart.md',
+        claims: [{ statement: 'Auth', evidence: [{ resource: 'repo://src/auth.js#L3-L6' }] }],
+      },
+      {
+        path: '/repowiki/legacy/old.md',
+        claims: [{ statement: 'Auth 2', evidence: [{ resource: 'repo://src/auth.js#L3-L6' }] }],
+      },
+    ],
+  }, { cwd: dir });
+  assert.equal(symlinkClaimsAttempt.structured.ok, false);
+  assert.deepEqual(fs.readdirSync(outsideDir), []);
+  fs.unlinkSync(path.join(dir, 'repowiki', '.claims'));
+
+  // 3. Valid init creates repowiki/legacy/index.md, and deleting /repowiki/legacy/old.md on update prunes repowiki/legacy/index.md
+  const okInit = await executeMechanicalOp({
+    op: 'repowiki_finalize',
+    targetDir: dir,
+    mode: 'init',
+    gitHead: headSha,
+    language: 'en',
+    plan: {
+      pages: [
+        { path: '/repowiki/quickstart.md' },
+        { path: '/repowiki/legacy/old.md' },
+      ],
+    },
+    submissions: [
+      {
+        path: '/repowiki/quickstart.md',
+        claims: [{ statement: 'Auth', evidence: [{ resource: 'repo://src/auth.js#L3-L6' }] }],
+      },
+      {
+        path: '/repowiki/legacy/old.md',
+        claims: [{ statement: 'Auth 2', evidence: [{ resource: 'repo://src/auth.js#L3-L6' }] }],
+      },
+    ],
+  }, { cwd: dir });
+  assert.equal(okInit.structured.ok, true);
+  assert.equal(fs.existsSync(path.join(dir, 'repowiki', 'legacy', 'index.md')), true);
+
+  const okDel = await executeMechanicalOp({
+    op: 'repowiki_finalize',
+    targetDir: dir,
+    mode: 'update',
+    gitHead: headSha,
+    language: 'en',
+    plan: {
+      pages: [],
+      deletePages: ['/repowiki/legacy/old.md'],
+    },
+    submissions: [],
+  }, { cwd: dir });
+  assert.equal(okDel.structured.ok, true);
+  assert.equal(fs.existsSync(path.join(dir, 'repowiki', 'legacy', 'old.md')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'repowiki', 'legacy', 'index.md')), false);
+});

@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const EXPECTED_WORKFLOWS = new Set(['improve', 'spec-compliance', 'audit-context', 'validate-patch']);
+const EXPECTED_WORKFLOWS = new Set(['improve', 'spec-compliance', 'audit-context', 'validate-patch', 'repowiki-sync']);
 const ALLOWED_PLUGIN_KEYS = new Set([
   'name',
   'version',
@@ -99,6 +99,7 @@ const WORKFLOW_REF_ALLOWED_DOCS = new Set([
   'skills/code-improver/references/loopContract.md',
   'skills/spec-audit/SKILL.md',
   'skills/audit-map/SKILL.md',
+  'skills/repowiki/SKILL.md',
   'skills/patch-validation/SKILL.md',
   'skills/deliberate/SKILL.md',
   'skills/deliberate/reference.md',
@@ -136,8 +137,9 @@ const EXPECTED_AGENTS = new Set([
   'skill-reviewer',
   'spec-checker',
   'task-validator',
+  'wiki-writer',
 ]);
-const ARTIFACT_ONLY_NO_BASH_AGENTS = new Set(['architect', 'function-analyzer', 'spec-checker']);
+const ARTIFACT_ONLY_NO_BASH_AGENTS = new Set(['architect', 'function-analyzer', 'spec-checker', 'wiki-writer']);
 const ARTIFACT_ONLY_NO_BASH_TOOLS = new Set(['Read', 'Write', 'Edit', 'Grep', 'Glob']);
 const REQUIRED_INCREMENTAL_AGENT_TOOLS = ['Read', 'Write', 'Edit', 'Grep', 'Glob'];
 const DELEGATION_TOOLS = new Set(['Agent', 'Task', 'SendMessage', 'TeamCreate']);

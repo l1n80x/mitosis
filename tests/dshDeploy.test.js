@@ -251,8 +251,8 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   const expectedSkillsCount = fs.readdirSync(path.join(ROOT, 'skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(ROOT, 'skills', e.name, 'SKILL.md'))).length;
   assert.equal(result.skillsCount, expectedSkillsCount);
   assert.equal(result.prunedLegacySkillLinks, 2, 'both legacy Mitosis skill symlinks must be pruned');
-  assert.equal(result.specialistsCount, 12);
-  assert.equal(result.workflowsCount, 4);
+  assert.equal(result.specialistsCount, 13);
+  assert.equal(result.workflowsCount, 5);
   assert.equal(result.patchedWebPresets, true);
 
   // Zero Mitosis symlinks in <dshHome>/skills; user-owned custom skill preserved!
@@ -301,6 +301,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(researcherSection, /load via `skill` tool: `research`/);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')), []);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')), []);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'wiki-writer')), []);
   assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'code-reviewer')).includes('code-review'), false);
   assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'security-auditor')).includes('code-review'), false);
   assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'fixer')).includes('code-improver'), false);
@@ -348,7 +349,7 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     timeout: 10000,
   });
   assert.equal(syncRun.status, 0, syncRun.stderr);
-  assert.match(syncRun.stdout, new RegExp(`Synced ${expectedSkillsCount} skills, 12 specialist presets, 4 workflows`));
+  assert.match(syncRun.stdout, new RegExp(`Synced ${expectedSkillsCount} skills, 13 specialist presets, 5 workflows`));
 
   // Exercise generated native Cordis bundle `index.js` end-to-end:
   //   1) in-process `ctx.tools.guard`

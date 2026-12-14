@@ -167,6 +167,7 @@ test('buildBundle ships workflows/*.js cleanly, excludes scratch/improver state,
   assert.deepEqual(shippedWorkflows, [
     'audit-context.js',
     'improve.js',
+    'repowiki-sync.js',
     'spec-compliance.js',
     'validate-patch.js',
   ]);
@@ -198,7 +199,7 @@ test('buildBundle ships workflows/*.js cleanly, excludes scratch/improver state,
     { env: cleanEnv, encoding: 'utf8' },
   );
   assert.equal(pyRes.status, 0, pyRes.stdout + pyRes.stderr);
-  assert.match(pyRes.stdout, /Validated \d+ skills, \d+ agents, 4 workflows/);
+  assert.match(pyRes.stdout, /Validated \d+ skills, \d+ agents, 5 workflows/);
 });
 
 test('checkBundle.js catches broken workflow meta, phase mismatch, unknown Mitosis agentType, and forbidden resource links on audit-map/SKILL.md', (t) => {
