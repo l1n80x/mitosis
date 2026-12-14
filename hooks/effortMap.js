@@ -299,4 +299,4 @@ function getEffortContext(cwd = process.cwd()) {
   }
 }
 
-module.exports = { findOpenEfforts, getEffortContext, renderEfforts, summarizeEffort };
+module.exports = { field, findOpenEfforts, getEffortContext, readHead, renderEfforts, summarizeEffort };

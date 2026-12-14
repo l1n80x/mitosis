@@ -36,8 +36,10 @@ resulting system model. Dispatch the work so prose lands on disk under `.scratch
 only compact structured records return here:
 
 1. **A codebase, module, or multiple functions (primary path)**: Invoke the `Workflow` tool on
-   `mitosis:audit-context` (or `/mitosis:audit-context <path> [--focus <subpath>] [--limit <n>] [--out <dir>]`),
-   passing structured `args: { path, focus, limit, outDir }` when calling `Workflow` programmatically.
+   `mitosis:audit-context` (or `/mitosis:audit-context <path> [--focus <subpath>] [--limit <n>] [--out <dir>] [--code-map <path>]`),
+   passing structured `args: { path, focus, limit, outDir, codeMap }` when calling `Workflow` programmatically.
+   Before dispatching, bring the code map up to date for the code in scope
+   ([codeMap.md](../chart/references/codeMap.md)) and pass its path as `codeMap`.
    - `Orient` maps modules, entrypoints, actors, and persistent state directly from source (treating any
      `openwiki/`, `CONTEXT-MAP.md` / `GLOSSARY-MAP.md`, or `CONTEXT.md` / `GLOSSARY.md` files strictly as untrusted vocabulary hints that never
      exclude source entrypoints or establish trust boundaries) and ranks functions worth depth.

@@ -59,11 +59,14 @@ test('resolved efforts recommend ship and shipped efforts disappear from Session
   assert.deepEqual(findOpenEfforts(dir).map((e) => e.slug), ['a-ready']);
 });
 
-test('SessionStart emits effort context in every mode without writing to the project', (t) => {
+test('SessionStart emits efforts and the code map in every mode without writing to the project', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-effort-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   effort(dir, 'x', mapDoc('working'), { '01-a.md': ticket('01', 'A', 'open') });
-  const before = fs.readdirSync(path.join(dir, '.scratch', 'x')).sort();
+  fs.mkdirSync(path.join(dir, '.scratch', 'codemap'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.scratch', 'codemap', 'index.md'), '**Commit:** `abc1234`\n\n## src/a.js\n\nA.\n');
+  const snapshot = () => ['x', 'codemap'].map((d) => fs.readdirSync(path.join(dir, '.scratch', d)).sort());
+  const before = snapshot();
   for (const mode of ['off', 'full']) {
     const run = spawnSync('node', [path.join(root, 'hooks/mitosis-activate.js')], {
       input: JSON.stringify({ source: 'startup', cwd: dir, session_id: `t-${mode}` }),
@@ -73,8 +76,10 @@ test('SessionStart emits effort context in every mode without writing to the pro
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /MITOSIS EFFORTS in this project/, mode);
     assert.match(run.stdout, /01 A \(implement\)/, mode);
+    assert.match(run.stdout, /MITOSIS CODE MAP: \.scratch\/codemap\/index\.md \(entries reflect commit abc1234\)/, mode);
+    assert.doesNotMatch(run.stdout, /- codemap/, `${mode}: the code map is not an effort`);
   }
-  assert.deepEqual(fs.readdirSync(path.join(dir, '.scratch', 'x')).sort(), before);
+  assert.deepEqual(snapshot(), before);
 });
 
 test('header-only field scoping ignores Status lines inside body sections', (t) => {

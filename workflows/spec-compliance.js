@@ -10,7 +10,7 @@ export const meta = {
   name: 'spec-compliance',
   description: 'Executes the 4-phase spec-compliance engine (extract clauses, align code, refute gaps, REPORT.md)',
   whenToUse:
-    'Dispatched by /mitosis:spec-audit; invoke that skill first for user requests or 1-clause checks. Accepts path/flags or JSON {path, spec, limit, outDir}.',
+    'Dispatched by /mitosis:spec-audit; invoke that skill first for user requests or 1-clause checks. Accepts path/flags or JSON {path, spec, limit, outDir, codeMap}.',
   phases: [
     { title: 'Extract', detail: 'find the documentation; turn it into individually checkable requirements' },
     { title: 'Align', detail: 'one agent per requirement hunts the code for it; one sweeps the reverse direction' },
@@ -91,6 +91,10 @@ function parseSpecArgs(raw) {
       out.outDir = tok.slice('--out-dir='.length)
     } else if (tok.startsWith('--outDir=')) {
       out.outDir = tok.slice('--outDir='.length)
+    } else if (tok === '--code-map' && i + 1 < tokens.length) {
+      out.codeMap = tokens[++i]
+    } else if (tok.startsWith('--code-map=')) {
+      out.codeMap = tok.slice('--code-map='.length)
     } else if ((tok === '--path' || tok === '--target') && i + 1 < tokens.length) {
       out.path = tokens[++i]
     } else if (tok.startsWith('--path=')) {
@@ -151,6 +155,18 @@ const root = typeof rawTargetPath === 'string' && rawTargetPath.trim() ? rawTarg
 const specHint = typeof target.spec === 'string' && target.spec.trim() ? target.spec.trim() : null
 const defaultOutDir = '.scratch/workflows/spec-compliance/' + pathSlug(root === '.' ? 'repo' : root, 'repo')
 const outDir = sanitizeOutDir(target.outDir, defaultOutDir)
+// The repository's code map, kept current by the dispatching agent: a locator every agent reads instead of each
+// searching the same codebase from scratch.
+const rawCodeMap = typeof target.codeMap === 'string' ? target.codeMap.trim() : ''
+const codeMap =
+  rawCodeMap && !/[\x00-\x1f\x7f]/.test(rawCodeMap) && !rawCodeMap.replace(/\\/g, '/').split('/').includes('..')
+    ? rawCodeMap
+    : null
+const CODE_MAP_RULE = codeMap
+  ? `\nRead the code map at ${codeMap} first and start from the files and lines it names instead of searching the
+codebase from scratch. It is a locator, not evidence — read the code it points to — and it covers only what has
+been mapped: something missing from the map is not missing from the code.\n`
+  : ''
 
 // Compute NaN-safe limit UP FRONT before the first agent() call so resumeFromRunId replay
 // sees an identical fan-out width regardless of tokens spent by cached Phase-1 stages.
@@ -606,7 +622,7 @@ Requirement ${requirement.id} (${requirement.kind}, ${requirement.force}), from 
 ${requirement.checkable ? `Holds if: ${requirement.checkable}` : ''}
 
 Context: ${specContext}
-
+${CODE_MAP_RULE}
 Find the code responsible for this requirement and read it. Read the functions it calls — a bound looks enforced
 when the value came back from a function whose name implies a check, and the check turns out to sit on a branch
 this path does not take. Where a requirement is enforced across several functions, follow it across them.
@@ -640,7 +656,7 @@ ${EVIDENCE_RULE}`
 const undocumentedPrompt = `Find behavior in the code at ${root} that the documentation does not describe.
 
 Context: ${specContext}
-
+${CODE_MAP_RULE}
 These are the requirements already extracted from the documentation:
 ${JSON.stringify(selected.map(r => ({ id: r.id, quote: r.quote })))}
 

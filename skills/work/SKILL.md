@@ -84,8 +84,9 @@ map's `Decisions so far`.
 One fresh `mitosis:implementer` per ticket, briefed by file, never by pasting
 session history; prefer ephemeral single-turn subagents over persistent named
 teammates, and reclaim any finished worker handle immediately when its turn
-ends. Before Round 1 dispatch, record the ticket's `<baseline>` (`HEAD` commit
-SHA plus `git status --porcelain -- <owned-paths>` — or run the ticket in an
+ends. Before Round 1 dispatch, bring the code map up to date for the ticket's
+owned paths ([codeMap.md](../chart/references/codeMap.md)) and record the
+ticket's `<baseline>` (`HEAD` commit SHA plus `git status --porcelain -- <owned-paths>` — or run the ticket in an
 isolated worktree whenever prior uncommitted edits overlap owned paths) in the
 brief so re-review diffs and clean-slate resets never touch pre-existing work.
 Sequential by default; run tickets in parallel only when their owned file paths
@@ -95,9 +96,9 @@ rebased or fast-forwarded onto the effort branch as sibling tickets land. When
 parallel `implement` tickets run in separate Git worktrees, the controller's
 `.scratch/<effort>/` directory in the main working tree remains the single
 canonical state root: pass absolute paths to
-`.scratch/<effort>/briefs/NN-<slug>.md`, `tickets/NN-<slug>.md`, `map.md` and
-`reports/NN-<slug>.md` in the worker prompt while scoping source-file edits to
-the worker's assigned worktree path.
+`.scratch/<effort>/briefs/NN-<slug>.md`, `tickets/NN-<slug>.md`, `map.md`,
+`reports/NN-<slug>.md` and `.scratch/codemap/index.md` in the worker prompt
+while scoping source-file edits to the worker's assigned worktree path.
 
 **Brief** (`.scratch/<effort>/briefs/NN-<slug>.md`, or the tracker's
 equivalent attachment): recorded `<baseline>`; the ticket body and acceptance
@@ -107,7 +108,7 @@ far it depends on; for UI slices, any accepted design-system or page-override
 paths (`design-system/<project>/MASTER.md`, `pages/<page>.md`); owned paths
 (exact files or directory globs like `pkg/foo/**`, which authorize cohesive
 sibling-file splits inside that directory) and paths it must not touch; the
-intensity level to challenge design at; how to report (the report path). Point
+code map path; the intensity level to challenge design at; how to report (the report path). Point
 at paths; do not inline what the implementer can read.
 
 **Model**: match to the ticket's reasoning load — a fast model for mechanical

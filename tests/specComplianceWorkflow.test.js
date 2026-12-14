@@ -354,6 +354,41 @@ test('selected[0] deterministic checkerAvailable probe: transient retry keeps ag
   );
 });
 
+test('a caller-kept code map is handed to every Align agent as a locator', async () => {
+  const run = (args) => {
+    const prompts = {};
+    return runWorkflow(LOADED, {
+      args,
+      agent: async (prompt, opts) => {
+        prompts[opts.label] = prompt;
+        if (opts.label === 'discover') {
+          return { documents: [{ path: 'docs/spec.md', describes: 'Core' }], codePaths: ['src'] };
+        }
+        if (opts.label === 'docs/spec.md') return { requirements: [makeReq('REQ-01')] };
+        if (opts.label === 'REQ-01') return makeAlignment('REQ-01', 'implemented');
+        if (opts.label === 'undocumented-behavior') return { behaviors: [] };
+        if (opts.label === 'report') return { reportFile: '.scratch/REPORT.md', divergences: [], documentProblems: [] };
+        throw new Error(`Unexpected call: ${opts.label}`);
+      },
+    }).then((res) => ({ res, prompts }));
+  };
+
+  const MAP = '/repo/.scratch/codemap/index.md';
+  for (const args of [{ path: 'src', codeMap: MAP }, `src --code-map ${MAP}`, `src --code-map=${MAP}`]) {
+    const mapped = await run(args);
+    for (const label of ['REQ-01', 'undocumented-behavior']) {
+      assert.ok(mapped.prompts[label].includes(`Read the code map at ${MAP} first`), `${label} is told to read it first`);
+      assert.ok(mapped.prompts[label].includes('something missing from the map is not missing from the code'), `${label} is warned the map is partial`);
+    }
+  }
+
+  for (const args of [{ path: 'src' }, { path: 'src', codeMap: '../../etc/map.md' }, { path: 'src', codeMap: 'a\nb' }]) {
+    const unmapped = await run(args);
+    assert.equal(unmapped.res.result.requirementsChecked, 1, 'the audit runs without a map');
+    assert.ok(!unmapped.prompts['REQ-01'].includes('code map'), `no map handed on for ${JSON.stringify(args)}`);
+  }
+});
+
 test('grounded citing refutation gate, cross-doc REQ ID dedup, undocumented salvage, and null Report salvage', async () => {
   // 5 requirements across 2 docs with colliding IDs:
   // Doc A: REQ-01 (absent -> grounded refutation drops it), REQ-02 (absent -> placeholder 'N/A' refutation stays survived!)

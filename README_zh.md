@@ -44,7 +44,7 @@ npm run deploy:dsh -- --profile web --register --verify
 
 ### 宿主规则边界
 
-Mitosis 将宿主的全局行为准则与插件能力分层维护。安装插件不会修改你的全局 `CLAUDE.md`；`SessionStart` 钩子仅负责记录可选的会话工程强度档位（`/mitosis:mitosis lite|full|ultra`），以及只读扫描当前工作区 `.scratch/*/map.md` 下尚未收尾的任务。
+Mitosis 将宿主的全局行为准则与插件能力分层维护。安装插件不会修改你的全局 `CLAUDE.md`；`SessionStart` 钩子仅负责记录可选的会话工程强度档位（`/mitosis:mitosis lite|full|ultra`），以及只读扫描当前工作区 `.scratch/*/map.md` 下尚未收尾的任务和 `.scratch/codemap/index.md` 代码地图。
 
 ## 常用示例
 

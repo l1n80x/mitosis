@@ -46,8 +46,10 @@ tickets nor starting workers.
 
 Reuse the user's confirmed goal and constraints. Use `/mitosis:grilling` only
 for consequential gaps; `/mitosis:domain-modeling` when durable language or a
-hard-to-reverse decision forms. Read the code the destination touches, the
-project's glossary and ADRs, and OpenWiki when present.
+hard-to-reverse decision forms. Bring the code map up to date for the code the
+destination touches ([references/codeMap.md](references/codeMap.md)), then read
+that code starting from it, the project's glossary and ADRs, and OpenWiki when
+present.
 
 Passing a spec, issue or URL means read its full body and comments first.
 
@@ -122,10 +124,13 @@ point before `work` runs.
 
 ## 5. Publish
 
-Create the map, then the tickets in dependency order so edges and
-cross-references use real tracker IDs in a second pass (never leave placeholder
-`#<n>` references, which auto-link to unrelated issues), then wire the blocking
-edges. Keep existing ticket identities stable; never overwrite or renumber. On
+Edges and cross-references always use real ticket IDs; never leave placeholder
+`#<n>` references, which auto-link to unrelated issues. In the local-markdown
+layout, allocate every `NN` first, then write the map and all tickets in one
+parallel pass with their edges already final. A remote tracker assigns IDs only
+on creation: create the map, then the tickets in dependency order, then fill in
+cross-references in a second pass and wire the blocking edges. Keep existing
+ticket identities stable; never overwrite or renumber. On
 remote GitHub/GitLab trackers, apply `wayfinder:<type>` to tickets, apply the
 `ready-for-agent` triage label **only** to unblocked `implement` tickets (never
 to the map itself or decision tickets), and if remote `research/<name>` branches

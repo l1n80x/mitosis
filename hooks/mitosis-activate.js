@@ -10,6 +10,7 @@ const path = require('path');
 const { getDefaultMode, getClaudeDir, isShellSafe, migrateLegacyConfig } = require('./mitosis-config');
 const { getSessionInstructions } = require('./workflowProtocol');
 const { getEffortContext } = require('./effortMap');
+const { getCodeMapContext } = require('./codeMap');
 const {
   createModeStore,
   resolveHost,
@@ -31,16 +32,18 @@ function evaluateSessionStart(payload = {}, options = {}) {
     ? readMode() || 'off'
     : getDefaultMode();
 
-  const effortContext = getEffortContext((payload && payload.cwd) || process.cwd());
-  const withEfforts = (text) => (effortContext ? `${text}\n\n${effortContext}` : text);
+  // Project state on disk: open efforts and the code map, announced in every mode.
+  const cwd = (payload && payload.cwd) || process.cwd();
+  const projectContext = [getEffortContext(cwd), getCodeMapContext(cwd)].filter(Boolean).join('\n\n');
+  const withProjectContext = (text) => [text, projectContext].filter(Boolean).join('\n\n');
 
   if (mode === 'off') {
     try { clearMode(); } catch (_) {}
-    return { mode: 'off', additionalContext: withEfforts(getSessionInstructions('off')) };
+    return { mode: 'off', additionalContext: withProjectContext(getSessionInstructions('off')) };
   }
 
   try { setMode(mode); } catch (_) {}
-  let output = withEfforts(getSessionInstructions(mode));
+  let output = withProjectContext(getSessionInstructions(mode));
 
   if (!isCodex && !isCopilot && !isDsh) try {
     let hasStatusline = false;

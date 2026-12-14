@@ -42,10 +42,12 @@ Attempting thirty requirements inline in one context window degrades silently af
 resting on plausible function names rather than traced call chains.
 
 1. **Whole document or multi-requirement scope (primary path)**: Invoke the `Workflow` tool on
-   `mitosis:spec-compliance` (or `/mitosis:spec-compliance <path> [--spec <doc>] [--limit <n>] [--out <dir>]`),
-   passing structured `args: { path, spec, limit, outDir }` when calling `Workflow` programmatically.
+   `mitosis:spec-compliance` (or `/mitosis:spec-compliance <path> [--spec <doc>] [--limit <n>] [--out <dir>] [--code-map <path>]`),
+   passing structured `args: { path, spec, limit, outDir, codeMap }` when calling `Workflow` programmatically.
+   Before dispatching, bring the code map up to date for the code in scope
+   ([codeMap.md](../chart/references/codeMap.md)) and pass its path as `codeMap`.
    - Extracts verbatim checkable claims across documents and deduplicates IDs.
-   - Dispatches one `mitosis:spec-checker` worker per requirement to write
+   - Dispatches one `mitosis:spec-checker` worker per requirement, starting from the code map, to write
      `.scratch/workflows/spec-compliance/<slug>/requirements/<NN>-<id>.md` and return a schema-bound record.
    - Sweeps the reverse direction for consequential behavior in the code that no document describes.
    - Sends every non-`implemented` verdict to two independent clean-room refutation agents (code lens + document

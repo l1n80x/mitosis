@@ -44,7 +44,7 @@ Once enabled in **Plugins**, DSH sessions gain all 33 skills via `/<skill-name>`
 
 ### Host Rules (`CLAUDE.md`)
 
-Mitosis keeps global behavioral preferences separate from plugin capabilities. Installing the plugin does not modify your global `CLAUDE.md`; its `SessionStart` hook only tracks optional session intensity modes (`/mitosis:mitosis lite|full|ultra`) and performs a read-only scan for unfinished `.scratch/*/map.md` efforts in the current workspace.
+Mitosis keeps global behavioral preferences separate from plugin capabilities. Installing the plugin does not modify your global `CLAUDE.md`; its `SessionStart` hook only tracks optional session intensity modes (`/mitosis:mitosis lite|full|ultra`) and performs a read-only scan of the current workspace for unfinished `.scratch/*/map.md` efforts and the `.scratch/codemap/index.md` code map.
 
 ## Quick Examples
 

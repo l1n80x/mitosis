@@ -355,6 +355,12 @@ const REQUIRED_RESOURCE_EDGES = {
     'skills/work/SKILL.md',
     'skills/code-review/SKILL.md',
   ],
+  'skills/chart/references/codeMap.md': [
+    'skills/chart/SKILL.md',
+    'skills/work/SKILL.md',
+    'skills/spec-audit/SKILL.md',
+    'skills/audit-map/SKILL.md',
+  ],
   'skills/tracker-setup/tracker-local.md': [
     'skills/chart/SKILL.md',
     'skills/work/SKILL.md',

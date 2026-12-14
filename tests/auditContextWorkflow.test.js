@@ -364,3 +364,38 @@ test('parseAuditArgs supports --target CLI flag and args.target object alias (AX
   });
   assert.equal(cliFlagRun.result.root, 'packages/router');
 });
+
+test('a caller-kept code map is handed to orientation and every analyzer as a locator', async () => {
+  const run = (args) => {
+    const prompts = {};
+    return runWorkflow(LOADED, {
+      args,
+      agent: async (prompt, opts) => {
+        prompts[opts.label] = prompt;
+        if (opts.label === 'orient') return makeOrientation(['deposit']);
+        if (opts.label === 'deposit') return makeRecord('deposit');
+        if (opts.label === 'synthesize') {
+          return { dossierFile: '.scratch/DOSSIER.md', trustBoundaries: [], fragilityClusters: [], unresolved: [] };
+        }
+        throw new Error(`Unexpected call: ${opts.label}`);
+      },
+    }).then((res) => ({ res, prompts }));
+  };
+
+  const MAP = '/repo/.scratch/codemap/index.md';
+  for (const args of [{ path: 'src', codeMap: MAP }, `src --code-map ${MAP}`, `src --code-map=${MAP}`]) {
+    const mapped = await run(args);
+    for (const label of ['orient', 'deposit']) {
+      assert.ok(mapped.prompts[label].includes(`Read the code map at ${MAP} first`), `${label} is told to read it first`);
+      assert.ok(mapped.prompts[label].includes('something missing from the map is not missing from the code'), `${label} is warned the map is partial`);
+    }
+  }
+
+  for (const args of [{ path: 'src' }, { path: 'src', codeMap: '../../etc/map.md' }, { path: 'src', codeMap: 'a\nb' }]) {
+    const unmapped = await run(args);
+    assert.equal(unmapped.res.result.analyzed.length, 1, 'the audit runs without a map');
+    for (const label of ['orient', 'deposit']) {
+      assert.ok(!unmapped.prompts[label].includes('code map'), `no map handed on for ${JSON.stringify(args)}`);
+    }
+  }
+});
