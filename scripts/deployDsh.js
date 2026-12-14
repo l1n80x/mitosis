@@ -880,7 +880,7 @@ function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rol
       '  const rawPrompt = String(prompt);',
       '  let mechHeader = "";',
       '  let humanBody = rawPrompt;',
-      '  if (rawPrompt.startsWith("<!--mitosis-io:")) {',
+      '  if (rawPrompt.startsWith("<!--mitosis-io:") || rawPrompt.startsWith("<!--mitosis-thread:")) {',
       '    const nl = rawPrompt.indexOf("\\n");',
       '    if (nl !== -1 && rawPrompt.slice(0, nl).endsWith("-->")) {',
       '      mechHeader = rawPrompt.slice(0, nl + 1);',

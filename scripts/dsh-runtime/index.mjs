@@ -56,7 +56,62 @@ const SHELL_TOOLS = new Set([
 ]);
 const PRESET_MARKER_RE = /^<!--mitosis-preset:(mitosis-[a-z0-9-]+)-->\n/;
 const DISALLOW_MARKER_RE = /^<!--mitosis-disallow:([a-z0-9_,.-]+)-->\n/;
+const THREAD_MARKER_RE = /^<!--mitosis-thread:([^\r\n>]{1,200})-->\n/;
+const THREAD_CONTEXT_CUT = '\n<!--mitosis-thread-context-->\n';
+const RESUME_PROVIDER_NAME = 'mitosis-resume';
+const THREAD_SEED_TTL_MS = 15 * 60 * 1000;
+const MAX_THREAD_PARENTS = 16;
+const MAX_THREADS_PER_PARENT = 64;
 const CHILD_DISALLOWED_TOOLS = new Map();
+const THREAD_SEEDS_BY_PARENT = new Map();
+const PENDING_RESUME_SEEDS = new Map();
+
+function completedTurnPrefix(agent) {
+  const events = agent?.session?.snapshotEvents?.();
+  if (!Array.isArray(events) || events.length === 0) return [];
+  const lastEnd = events.findLast((e) => e?.type === 'turn/end' && Number.isSafeInteger(e.seq));
+  if (!lastEnd) return [];
+  return events.slice(0, lastEnd.seq + 1);
+}
+
+function storeThreadSeed(parentKey, threadKey, seed) {
+  if (!Array.isArray(seed) || seed.length === 0) return;
+  const now = Date.now();
+  for (const [pKey, entry] of THREAD_SEEDS_BY_PARENT) {
+    if (now - entry.updatedAt > THREAD_SEED_TTL_MS) THREAD_SEEDS_BY_PARENT.delete(pKey);
+  }
+  let bucket = THREAD_SEEDS_BY_PARENT.get(parentKey);
+  if (!bucket) {
+    if (THREAD_SEEDS_BY_PARENT.size >= MAX_THREAD_PARENTS) {
+      const oldestKey = THREAD_SEEDS_BY_PARENT.keys().next().value;
+      if (oldestKey !== undefined) THREAD_SEEDS_BY_PARENT.delete(oldestKey);
+    }
+    bucket = { updatedAt: now, threads: new Map() };
+    THREAD_SEEDS_BY_PARENT.set(parentKey, bucket);
+  }
+  bucket.updatedAt = now;
+  if (!bucket.threads.has(threadKey) && bucket.threads.size >= MAX_THREADS_PER_PARENT) {
+    const oldestThread = bucket.threads.keys().next().value;
+    if (oldestThread !== undefined) bucket.threads.delete(oldestThread);
+  }
+  bucket.threads.set(threadKey, seed);
+}
+
+function getThreadSeed(parentKey, threadKey) {
+  const bucket = THREAD_SEEDS_BY_PARENT.get(parentKey);
+  if (!bucket) return null;
+  if (Date.now() - bucket.updatedAt > THREAD_SEED_TTL_MS) {
+    THREAD_SEEDS_BY_PARENT.delete(parentKey);
+    return null;
+  }
+  return bucket.threads.get(threadKey) || null;
+}
+
+export function clearThreadSeedsForParent(parentId) {
+  if (parentId !== undefined && parentId !== null) {
+    THREAD_SEEDS_BY_PARENT.delete(String(parentId));
+  }
+}
 const WORKFLOW_INTERNAL_PRESETS = new Set([
   'mitosis-wf-ro',
   'mitosis-wf-write',
@@ -195,6 +250,26 @@ export function installSubagentPresetRouter(ctx, subagents) {
   if (!subagents || typeof subagents.startActivation !== 'function') return () => {};
   if (subagents.__mitosisPresetRouterInstalled) return () => {};
   let mechanicalChildSeq = 0;
+  let disposeResumeProvider = null;
+  if (typeof subagents.registerProvider === 'function') {
+    try {
+      disposeResumeProvider = subagents.registerProvider({
+        name: RESUME_PROVIDER_NAME,
+        capabilities: {
+          agentOptions: true,
+          agentPreset: true,
+          outputSchema: true,
+          depthLimit: true,
+        },
+        inheritsParentContext: false,
+        prepareContinuable(request) {
+          const seed = PENDING_RESUME_SEEDS.get(request?.sessionId);
+          if (request?.sessionId) PENDING_RESUME_SEEDS.delete(request.sessionId);
+          return Promise.resolve(Array.isArray(seed) && seed.length > 0 ? { seed } : {});
+        },
+      });
+    } catch {}
+  }
   function collectAvailableSkills() {
     const names = new Set();
     for (const rootDir of [path.join(HERE, 'dsh-skills'), path.join(getDshDir(), 'skills')]) {
@@ -213,12 +288,15 @@ export function installSubagentPresetRouter(ctx, subagents) {
   const wrapped = async function mitosisRoutedStartActivation(spec) {
     let nextSpec = spec;
     let disallowedSet = null;
+    let threadKey = null;
+    let reservedResumeChildId = null;
+    const parentKey = String(spec?.parent?.id ?? spec?.parent?.session?.header?.id ?? 'global');
     if (spec && typeof spec === 'object' && Array.isArray(spec.prompt) && spec.prompt.length > 0) {
       const first = spec.prompt[0];
       if (first && first.type === 'text' && typeof first.text === 'string') {
         let text = first.text;
         let routedPreset = spec.agentPreset;
-        for (let pass = 0; pass < 2; pass++) {
+        for (let pass = 0; pass < 4; pass++) {
           const presetMatch = PRESET_MARKER_RE.exec(text);
           if (presetMatch && ALL_MITOSIS_PRESETS.has(presetMatch[1])) {
             if (!routedPreset) routedPreset = presetMatch[1];
@@ -233,6 +311,12 @@ export function installSubagentPresetRouter(ctx, subagents) {
               .filter(Boolean);
             if (items.length > 0) disallowedSet = new Set(items);
             text = text.slice(disallowMatch[0].length);
+            continue;
+          }
+          const threadMatch = THREAD_MARKER_RE.exec(text);
+          if (threadMatch) {
+            threadKey = threadMatch[1].trim();
+            text = text.slice(threadMatch[0].length);
             continue;
           }
           break;
@@ -259,20 +343,58 @@ export function installSubagentPresetRouter(ctx, subagents) {
           );
           return { childId, result, async dispose() {} };
         }
-        if (text !== first.text || routedPreset !== spec.agentPreset) {
+        let routedProvider = spec.provider;
+        if (threadKey && disposeResumeProvider) {
+          const cachedSeed = getThreadSeed(parentKey, threadKey);
+          if (cachedSeed && text.includes(THREAD_CONTEXT_CUT)) {
+            const cutIdx = text.indexOf(THREAD_CONTEXT_CUT);
+            let deltaOnly = text.slice(0, cutIdx);
+            deltaOnly = deltaOnly.replace(/^(?:\[(?:Specialist role|Tool boundary):[^\]]*\][^\n]*\n)+\n*/, '');
+            if (deltaOnly.trim().length > 0) {
+              text = deltaOnly.trim();
+              reservedResumeChildId = randomUUID();
+              PENDING_RESUME_SEEDS.set(reservedResumeChildId, cachedSeed);
+              routedProvider = RESUME_PROVIDER_NAME;
+            }
+          }
+        }
+        if (
+          text !== first.text ||
+          routedPreset !== spec.agentPreset ||
+          routedProvider !== spec.provider ||
+          reservedResumeChildId !== null
+        ) {
           nextSpec = {
             ...spec,
             ...(routedPreset ? { agentPreset: routedPreset } : {}),
+            ...(routedProvider ? { provider: routedProvider } : {}),
+            ...(reservedResumeChildId ? { childId: reservedResumeChildId } : {}),
             prompt: [{ ...first, text }, ...spec.prompt.slice(1)],
           };
         }
       }
     }
-    const receipt = await original(nextSpec);
+    let receipt;
+    try {
+      receipt = await original(nextSpec);
+    } finally {
+      if (reservedResumeChildId) PENDING_RESUME_SEEDS.delete(reservedResumeChildId);
+    }
     const childId = receipt?.childId;
     if (childId && nextSpec?.agentPreset && ALL_MITOSIS_PRESETS.has(nextSpec.agentPreset)) {
       const liveChild = typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined;
       if (liveChild) enforceAgentToolIsolation(ctx, liveChild, nextSpec.agentPreset, disallowedSet);
+    }
+    if (childId && threadKey && receipt?.result) {
+      const capturedResult = Promise.resolve(receipt.result).then((res) => {
+        if (res?.stopReason === 'completed') {
+          const liveChild = typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined;
+          const seed = completedTurnPrefix(liveChild);
+          if (seed.length > 0) storeThreadSeed(parentKey, threadKey, seed);
+        }
+        return res;
+      });
+      receipt = { ...receipt, result: capturedResult };
     }
     if (childId && disallowedSet && disallowedSet.size > 0) {
       CHILD_DISALLOWED_TOOLS.set(childId, disallowedSet);
@@ -287,6 +409,12 @@ export function installSubagentPresetRouter(ctx, subagents) {
   return () => {
     if (subagents.startActivation === wrapped) {
       subagents.startActivation = original;
+    }
+    if (typeof disposeResumeProvider === 'function') {
+      try {
+        disposeResumeProvider();
+      } catch {}
+      disposeResumeProvider = null;
     }
     delete subagents.__mitosisPresetRouterInstalled;
   };
@@ -373,6 +501,7 @@ export function createMitosisWorkflowTool(wfCtx) {
             return {
               cancel: (reason) => bgRun.cancel(reason ?? 'background mitosis_workflow killed'),
               done: bgRun.result.then(async (res) => {
+                clearThreadSeedsForParent(parent.id);
                 try {
                   await bgRun.dispose();
                 } catch {}
@@ -416,6 +545,7 @@ export function createMitosisWorkflowTool(wfCtx) {
           result: result.value,
         };
       } finally {
+        clearThreadSeedsForParent(parent.id);
         exec.signal?.removeEventListener?.('abort', onAbort);
         await run.dispose();
       }

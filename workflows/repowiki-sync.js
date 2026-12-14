@@ -438,14 +438,15 @@ All existing Claims on this page:
 ${JSON.stringify(pageClaimState.allClaims ?? [], null, 2)}\n`
     : '\nFresh page: omit `id` on every entry in `claims`, and return empty `confirmedClaimIds: []` and `retractedClaimIds: []`.\n'
 
+  const threadHeader = `<!--mitosis-thread:repowiki:${job.path}-->\n`
   const repairBanner =
     Array.isArray(repairErrors) && repairErrors.length > 0
-      ? `\nVALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:
+      ? `VALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:
 ${repairErrors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
-Fix the Markdown file at ${absDiskPath} and return a corrected Claim submission that resolves every error above.\n`
+Fix the Markdown file at ${absDiskPath} and return a corrected Claim submission that resolves every error above.\n<!--mitosis-thread-context-->\n`
       : ''
 
-  return `${repairBanner}Author ONLY the single repository wiki page ${job.path} on disk at:
+  return `${threadHeader}${repairBanner}Author ONLY the single repository wiki page ${job.path} on disk at:
 ${absDiskPath}
 
 Repository root: ${repoRoot}

@@ -30,10 +30,10 @@ Multi-page repository synthesis consumes heavy exploration context and benefits 
    - `Preflight` runs zero-LLM git/Claims inspection (`repowiki_preflight`), relocates shifted `#Lx-Ly` spans via 3-line surrounding context, and returns `status: "noop"` immediately on `--update` when no source files changed, no Claim issues exist, and `message` is empty.
    - `Plan` maps manifests, entrypoints, public contracts, and end-to-end workflows into a cohesive domain taxonomy (always maintaining `repowiki/quickstart.md` as the task-routing entry point, honoring `repowiki/INSTRUCTIONS.md`, and avoiding 1:1 source-directory mirrors).
    - `Author` dispatches parallel `mitosis:wiki-writer` workers — one fresh worker per planned page — writing OKF Markdown pages to disk and returning sparse `repo://` Claim reconciliations.
-   - `Verify` runs deterministic frontmatter, relative-link/`#anchor`, and Claim verification (`repowiki_finalize`), executing at most one targeted parallel repair wave on rejected pages before atomically writing `.claims/**/*.json`, folder `index.md` files, `.page-manifest.json`, and `.last-update.json`.
+   - `Verify` runs deterministic frontmatter, relative-link/`#anchor`, and Claim verification (`repowiki_finalize`), pushing any validation errors back to the offending pages' original writer sessions for one targeted repair turn before atomically writing `.claims/**/*.json`, folder `index.md` files, `.page-manifest.json`, and `.last-update.json`.
 2. **Single-page authoring or fallback when `Workflow` is unavailable**:
    - Never plant `.github/workflows/` CI files or inject blocks into `CLAUDE.md`, `AGENTS.md`, or `repowiki/INSTRUCTIONS.md`.
-   - If `Workflow` is unavailable but `Agent` delegation is available, map the page plan once (preserving `repowiki/INSTRUCTIONS.md` and `.repowikiignore`), dispatch parallel `mitosis:wiki-writer` subagents on strictly disjoint `repowiki/.../*.md` paths, and verify all relative Markdown links and `repo://` line ranges before reporting completion.
+   - If `Workflow` is unavailable but `Agent` delegation is available, map the page plan once (preserving `repowiki/INSTRUCTIONS.md` and `.repowikiignore`), dispatch parallel `mitosis:wiki-writer` subagents on strictly disjoint `repowiki/.../*.md` paths, and keep each writer handle open until relative Markdown links and `repo://` line ranges verify cleanly — sending any validation errors back to the corresponding writer (`send_input` / `Agent` `resume`) rather than spawning a fresh agent.
 
 ## Non-Negotiable Output Boundaries
 

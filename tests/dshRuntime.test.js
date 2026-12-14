@@ -131,3 +131,121 @@ test('dsh-runtime hooks-bridge createHooksBridgePlugin enriches SubagentStart st
   assert.equal(enriched.parent_session_id, 'parent-42');
   assert.equal(capturedRequest.stdin.endsWith('\n'), true);
 });
+
+test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:...--> repair turns and strips repeated static context', async (t) => {
+  const runtimeUrl = pathToFileURL(path.join(ROOT, 'scripts', 'dsh-runtime', 'index.mjs')).href;
+  const rt = await import(runtimeUrl);
+
+  const liveAgents = new Map();
+  const activationSpecs = [];
+  let registeredProvider = null;
+
+  const parentAgent = { id: 'wf-parent-1', session: { header: { id: 'wf-parent-1', cwd: ROOT } } };
+  const turn1Events = [
+    { seq: 0, type: 'turn/start' },
+    { seq: 1, type: 'tool/result', data: 'read hooks/repowikiEngine.js' },
+    { seq: 2, type: 'turn/end' },
+    { seq: 3, type: 'unbalanced/trailing' },
+  ];
+
+  let childCounter = 0;
+  const subagents = {
+    registerProvider(provider) {
+      registeredProvider = provider;
+      return () => {
+        if (registeredProvider === provider) registeredProvider = null;
+      };
+    },
+    async startActivation(spec) {
+      let prepared = null;
+      const childId = spec.childId || `child-seq-${++childCounter}`;
+      if (spec.provider === 'mitosis-resume' && registeredProvider) {
+        prepared = await registeredProvider.prepareContinuable({ sessionId: childId });
+      }
+      activationSpecs.push({ ...spec, prepared });
+      liveAgents.set(childId, {
+        id: childId,
+        session: {
+          header: { id: childId, parentSession: parentAgent.id, cwd: ROOT },
+          snapshotEvents: () => turn1Events,
+        },
+      });
+      return {
+        childId,
+        result: Promise.resolve({
+          stopReason: 'completed',
+          output: 'done',
+          structured: { path: '/repowiki/quickstart.md', ok: true },
+        }),
+        async dispose() {
+          // Simulate workflow-ptc immediately disposing child right after result settles
+          liveAgents.delete(childId);
+        },
+      };
+    },
+  };
+
+  const ctx = {
+    get(service) {
+      if (service === 'agents') return liveAgents;
+      return null;
+    },
+  };
+
+  const restore = rt.installSubagentPresetRouter(ctx, subagents);
+  t.after(() => restore());
+
+  assert.ok(registeredProvider, 'mitosis-resume SubagentProvider should be registered when registerProvider exists');
+  assert.equal(registeredProvider.name, 'mitosis-resume');
+  assert.equal(registeredProvider.capabilities.agentPreset, true);
+  assert.equal(registeredProvider.capabilities.outputSchema, true);
+
+  // Turn 1: initial writer run, followed immediately by workflow-ptc dispose()
+  const turn1Prompt = [
+    '<!--mitosis-preset:mitosis-wiki-writer-->',
+    '<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->',
+    '[Specialist role: mitosis:wiki-writer] Writer brief',
+    '',
+    'Author ONLY the single repository wiki page /repowiki/quickstart.md',
+  ].join('\n');
+
+  const r1 = await subagents.startActivation({
+    provider: 'spawn',
+    parent: parentAgent,
+    prompt: [{ type: 'text', text: turn1Prompt }],
+  });
+  await r1.result;
+  await r1.dispose();
+
+  // Turn 2: repair turn for the same page thread
+  const turn2Prompt = [
+    '<!--mitosis-preset:mitosis-wiki-writer-->',
+    '<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->',
+    '[Specialist role: mitosis:wiki-writer] Writer brief',
+    '',
+    'VALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:',
+    '1. Evidence range #L999-L1005 exceeds file length in scripts/deployDsh.js',
+    'Fix the Markdown file and return a corrected Claim submission.',
+    '<!--mitosis-thread-context-->',
+    'Author ONLY the single repository wiki page /repowiki/quickstart.md (5000 chars of repeated static brief)',
+  ].join('\n');
+
+  const r2 = await subagents.startActivation({
+    provider: 'spawn',
+    parent: parentAgent,
+    prompt: [{ type: 'text', text: turn2Prompt }],
+  });
+
+  assert.equal(activationSpecs.length, 2);
+  const spec2 = activationSpecs[1];
+  assert.equal(spec2.provider, 'mitosis-resume');
+  assert.equal(spec2.agentPreset, 'mitosis-wiki-writer');
+  assert.ok(typeof spec2.childId === 'string' && spec2.childId.length > 0);
+  assert.match(spec2.prompt[0].text, /^VALIDATION REPAIR REQUIRED/);
+  assert.doesNotMatch(spec2.prompt[0].text, /repeated static brief/);
+
+  assert.deepEqual(spec2.prepared?.seed, turn1Events.slice(0, 3));
+
+  await r2.result;
+  rt.clearThreadSeedsForParent(parentAgent.id);
+});
