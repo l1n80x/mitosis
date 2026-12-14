@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:fce548920574aabf0612599ae2bc2fa5d1f7f3c2f60fb16e25c5e74bac1e55c5",
+  "pageVersion": "sha256:3af512181aa521122f2c0dc360a76ab6814230c068fece2033547214e6451973",
   "claims": [
     {
       "id": "clm_2a9127b42c2d7a18",
@@ -24,21 +24,21 @@
     },
     {
       "id": "clm_ddb48d162bb43866",
-      "statement": "resolveRepoEvidence in hooks/repowikiEngine.js relocates shifted 1-based source line spans using the span SHA-256 hash and 3 surrounding context lines.",
+      "statement": "relocateSpanInLines in hooks/repowikiCore.js relocates shifted 1-based source line spans purely in memory using the span SHA-256 hash and 3 surrounding context lines.",
       "evidence": [
         {
-          "resource": "repo://hooks/repowikiEngine.js#L18-L20",
-          "version": "repo-lines-v1:18:20:sha256:7fe04d294e7049491d40cd89458bf3578c1bb45dcb96f9c3a337c26f1bbd2e26:ctx:cd555a2d98cafbfccbe5b87626854905564f482c372116b8837e55f4644cb1c5:a2b24ebfc37ee66944b58e3ec33988eb418e8667d19e03d5e6658e68019c1c56"
+          "resource": "repo://hooks/repowikiCore.js#L13-L14",
+          "version": "repo-lines-v1:13:14:sha256:713f7fb74cc3492b2aafe6b017cedbd041cb045b089cdde9c453c6f49013e1a2:ctx:f32b9f25683e654e8bc5241363fabf6d3016ec0b37eb3551a6d99b99ab19bf18:44c97a7f4eba649656f3fc318efc0f18dc19c319500049ebbaff61471e7eda9a"
         },
         {
-          "resource": "repo://hooks/repowikiEngine.js#L343-L377",
-          "version": "repo-lines-v1:343:377:sha256:746a00f94503b4c4f8dcab16725b7d17b60dd4b86e93cf222716e83996799081:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:34fb5ba5a214729825d871ead5dd79010ab152ea28406d472e17e7fdc3d2040f"
+          "resource": "repo://hooks/repowikiCore.js#L185-L241",
+          "version": "repo-lines-v1:185:241:sha256:4de1fc5247bfaba182fc017084fbb1521a8474d57856b6fde6cabafaf46202e2:ctx:db4462d0722fdfc06ba7bfe5c2109e8a3ded647e70cca6815570a9e8315d0d3b:c0a03365db04305013d2854cc4084b965ca5c3f9cf25f3491ae1bf10aaaae972"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T07:48:24.205Z"
+    "at": "2026-12-14T09:41:05.226Z"
   }
 }

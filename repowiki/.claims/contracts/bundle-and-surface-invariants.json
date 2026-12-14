@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:aa043158529e861b08d4873b44681bdc4c3a95678a7d3f22ac8d2c4ebb8b13d7",
+  "pageVersion": "sha256:520984f112b804e5f7b7d847e252d952b61c97c79bb66bcab674f37fb8aea274",
   "claims": [
     {
       "id": "clm_4693ec12f357f9be",
-      "statement": "scripts/checkBundle.js enforces pairwise disjointness across skills, agents, workflows, and retired_skills surfaces and restricts ARTIFACT_ONLY_NO_BASH_AGENTS (architect, function-analyzer, spec-checker, wiki-writer) to Read, Write, Edit, Grep, Glob.",
+      "statement": "scripts/checkBundle.js enforces pairwise disjointness across skills, agents, workflows, and retired_skills, verifies ROLE_IDENTITY_SKILLS completeness via scripts/surfaceCatalog.js, and restricts ARTIFACT_ONLY_NO_BASH_AGENTS to Read, Write, Edit, Grep, Glob.",
       "evidence": [
         {
-          "resource": "repo://scripts/checkBundle.js#L141-L144",
-          "version": "repo-lines-v1:141:144:sha256:f5d91dbf456c335b26b312aae25da2076b68cdb1a2d7b6c3347c41302f141623:ctx:ecf44f53d49f22c3dd2fe7f513e876cdd11f9051a47467a8a3fc830011a5793e:f92a7f441b0df4f4754fe4b48b1d3e8e82151bc8ef35e804b95b1190ae689639"
+          "resource": "repo://scripts/surfaceCatalog.js#L50-L59",
+          "version": "repo-lines-v1:50:59:sha256:a419c9577dd5dc588255afb9fb4e21721da327009da4b5d3d11976ac14ab2b15:ctx:f2ac6792bace01660a18c5e32adbd88d607d5f482fe42a22a41017f4a7dfdfdc:bcc07504e9114aa81b49d66de0aa49d8ead7c6d9bd7eb481fa016c831eaca214"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L2116-L2131",
-          "version": "repo-lines-v1:2116:2131:sha256:2a868d17bfd239b7ccc9e654a1f2da915e8590e8a40e0dbf50352fe853468570:ctx:c5146f342ab80c896039f7e4ab2ccf1a5cdd77deeca70370ae98e8821174906d:f54c58263e46853ddaa7fc98b0cd1178d6bf8ee029c36cfd05b43d49f15cce59"
+          "resource": "repo://scripts/checkBundle.js#L2097-L2117",
+          "version": "repo-lines-v1:2097:2117:sha256:86d54e4ada7fe281398b971361abd6fc15952916a1288cb8906855309faf5e93:ctx:6b9532b2329d78138a96fbe10eda1b61fc61f37c27636b4af06fe98f6025cd80:501e2cdc95782b74335726fbf0827f1ce59308f74392000bc3281a200d129265"
         }
       ]
     },
@@ -29,6 +29,6 @@
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T07:48:24.205Z"
+    "at": "2026-12-14T09:41:05.226Z"
   }
 }

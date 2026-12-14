@@ -5,7 +5,7 @@ description: Task-oriented entry map for navigating Mitosis skills, specialist a
 tags: [quickstart, navigation, architecture]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-14T07:48:24.205Z"
+  at: "2026-12-14T09:41:05.226Z"
 ---
 
 # Mitosis Quickstart & Task Routing
@@ -34,8 +34,8 @@ Mitosis ships **34 skills**, **13 tool-isolated specialist agents**, and **5 det
 flowchart LR
   Repo["Mitosis Source (skills/, agents/, workflows/, hooks/)"]
   CC["Claude Code Plugin (.claude-plugin + hooks/*.js)"]
-  DSH["scripts/deployDsh.js -> @local/dsh-mitosis"]
-  Mech["hooks/workflowMechanicalIo.js + repowikiEngine.js"]
+  DSH["scripts/deployDsh.js + scripts/dsh-runtime/*.mjs -> @local/dsh-mitosis"]
+  Mech["hooks/repoSandbox.js + workflowMechanicalIo.js + repowikiEngine.js"]
   Repo --> CC
   Repo --> DSH
   CC --> Mech

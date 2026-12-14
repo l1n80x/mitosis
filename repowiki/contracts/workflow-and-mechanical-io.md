@@ -5,7 +5,7 @@ description: "Replay-determinism rules for workflows/*.js and zero-LLM host file
 tags: [workflows, ptc, determinism, mechanical-io]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-14T07:48:24.205Z"
+  at: "2026-12-14T09:41:05.226Z"
 ---
 
 # PTC Workflows & Mechanical Host I/O
@@ -39,4 +39,4 @@ Human-readable fallback prompt if mechanical interception is absent.
 | `patch_run_runner` | `hooks/workflowMechanicalIo.js` | Trusted plugin script verification and execution for `workflows/validate-patch.js` |
 | `repowiki_preflight` / `repowiki_finalize` | `hooks/repowikiEngine.js` | Incremental Git/Claims preflight, 3-line-context span relocation, link/anchor/OKF validation, and atomic `repowiki/` persistence |
 
-Every mechanical write validates path containment and rejects `.git` segments or symlinked ancestors (`assertNoSymlinkPath`, `assertConfinedWriteTarget`).
+All mechanical handlers share `hooks/repoSandbox.js` for pre-collapse and canonical symlink rejection (`assertNoSymlinkPath`, `assertConfinedWriteTarget`, `hasSymlinkAlongRelative`), `.git` and secret-path exclusion (`isSecretRepoPath`, `SECRET_RESET_PATTERNS`), and non-blocking async `runGit` execution (`core.hooksPath=/dev/null` + `AbortSignal`). Pure zero-I/O RepoWiki parsing, link/anchor extraction, and 3-line-context span relocation live in `hooks/repowikiCore.js`.

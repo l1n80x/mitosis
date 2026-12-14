@@ -5,7 +5,7 @@ description: How /chart, /work, /ship, .scratch/codemap/index.md, and /repowiki 
 tags: [workflows, chart, work, ship, repowiki]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-14T07:48:24.205Z"
+  at: "2026-12-14T09:41:05.226Z"
 ---
 
 # Multi-Session Effort & RepoWiki Lifecycle
@@ -35,6 +35,6 @@ flowchart LR
 
 ## RepoWiki Incremental Reconciliation (`workflows/repowiki-sync.js`)
 
-1. **`Preflight` (`repowiki_preflight`)**: Resolves `HEAD`, non-`repowiki/` dirty files, `repowiki/INSTRUCTIONS.md`, and `.repowikiignore` + secret exclusions. For each existing Claim in `repowiki/.claims/**/*.json`, `resolveRepoEvidence` checks the SHA-256 of the cited `repo://<path>#L<start>-L<end>` span; if lines were inserted or removed earlier in the file, it relocates the range deterministically using the span hash and 3 surrounding context lines without flagging false `stale` drift. Clean `update` runs return `status: "noop"` in zero LLM tokens.
+1. **`Preflight` (`repowiki_preflight`)**: Resolves `HEAD`, non-`repowiki/` dirty files, `repowiki/INSTRUCTIONS.md`, and `.repowikiignore` + secret exclusions. For each existing Claim in `repowiki/.claims/**/*.json`, `resolveRepoEvidence` delegates to pure `relocateSpanInLines` (`hooks/repowikiCore.js`) and async `runGit` (`hooks/repoSandbox.js`) to check the SHA-256 of the cited `repo://<path>#L<start>-L<end>` span; if lines were inserted or removed earlier in the file, it relocates the range deterministically using the span hash and 3 surrounding context lines without flagging false `stale` drift. Clean `update` runs return `status: "noop"` in zero LLM tokens.
 2. **`Plan` & parallel `Author`**: Schedules affected pages (always preserving `/repowiki/quickstart.md` and rejecting reserved basenames `INSTRUCTIONS.md`, `index.md`, `log.md`) across parallel `mitosis:wiki-writer` workers (` contracts` in [PTC Workflows & Mechanical I/O](../contracts/workflow-and-mechanical-io.md)).
 3. **`Verify` (`repowiki_finalize`)**: Checks OKF frontmatter, code-fence-stripped relative Markdown links and GitHub `#heading` anchors, `INSTRUCTIONS.md` SHA-256 immutability, and sparse Claim coverage (`>= 1` grounded Claim per factual page, explicit resolution for every `stale`/`unresolved` Claim). Any rejected page gets at most one targeted repair wave before atomic commit of `.claims/**/*.json`, directory `index.md` files, `.page-manifest.json`, and `.last-update.json`.

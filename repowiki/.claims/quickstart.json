@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:da87c9304a6f46e766e187333c7ce059a856c259abe2fe38eec337a3478912e8",
+  "pageVersion": "sha256:1a823eb4dcad4762fcbeacaf777a724242ddab56e3ba8700e32ee29ca52891ad",
   "claims": [
     {
       "id": "clm_002356a30a70fd23",
@@ -14,21 +14,21 @@
     },
     {
       "id": "clm_8092e20a8db582e0",
-      "statement": "scripts/checkBundle.js validates the 5 expected workflows (improve, spec-compliance, audit-context, validate-patch, repowiki-sync) and 13 expected specialist agents.",
+      "statement": "scripts/surfaceCatalog.js defines the 5 expected workflows (improve, spec-compliance, audit-context, validate-patch, repowiki-sync) and 13 expected specialist agents shared by scripts/checkBundle.js and scripts/deployDsh.js.",
       "evidence": [
         {
-          "resource": "repo://scripts/checkBundle.js#L12-L12",
-          "version": "repo-lines-v1:12:12:sha256:6b4c2be47d8e4f97a1133246072fb827aecf9d2718e7fff322f541addb27e5da:ctx:3f6961dc4ce253db57c3b212690e74323c4e3708b11208a82f9342a1c76ea081:f91e2a3080f56b0cb12e1066db9c951c1603230a275e2b15a97b680c7aacc8d9"
+          "resource": "repo://scripts/surfaceCatalog.js#L9-L15",
+          "version": "repo-lines-v1:9:15:sha256:cf55a231a450566fd6952e6320b0603ec8d8c26ba90fb9e0c4e6c29926f27bae:ctx:84829d4d17bed7812a9468b851262fd2aa6b85f7cedc33c0d7c3449f9cbc8e91:7a2a7e20bf69213c7a92c3738ab7427042b2154a5546ddbb2b33e221ecc9be9c"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L127-L142",
-          "version": "repo-lines-v1:127:142:sha256:b66105d06e86fb80c00426264edf12933d9189f52139adec1b0f2fb8ffe3fc29:ctx:d1b6564ba96da193a476e42a7b92487e45e7c018d6a5a7584b1035d922c207cb:4907172aa83fa22b7b4b6299d100fc12533c6f66c3aa4bc6659bb5bffe41eb35"
+          "resource": "repo://scripts/surfaceCatalog.js#L34-L48",
+          "version": "repo-lines-v1:34:48:sha256:9e6cb7f53c5cf8cf54209c3f89b25b8eb4882fb5965bbe9511330eefef3cb9b0:ctx:b1d41b600e2d6dab394cf655dd1894c9fd96ef35ab19ee6ec08c3ff7e1bfabdb:70ab204247850d9371ea27c2b82e1ad3e46020b0ad440e515af73cd425fe746b"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T07:48:24.205Z"
+    "at": "2026-12-14T09:41:05.226Z"
   }
 }

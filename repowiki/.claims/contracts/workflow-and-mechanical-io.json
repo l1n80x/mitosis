@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:89ac4b2da16e4c29ba141ca7d71310c067771c4393d63f4b2f903b6f3be04645",
+  "pageVersion": "sha256:b81964bfba54ba85b265ba5f5bcda09138fe2444a4bf01a577dbc7dfa08b6625",
   "claims": [
     {
       "id": "clm_ebeebab419b7ee58",
@@ -21,18 +21,32 @@
       "statement": "hooks/workflowMechanicalIo.js dispatches the closed ALLOWED_OPS set (write_ledger, git_scope_report, improve_baseline, improve_exit, patch_run_runner, repowiki_preflight, repowiki_finalize).",
       "evidence": [
         {
-          "resource": "repo://hooks/workflowMechanicalIo.js#L12-L20",
-          "version": "repo-lines-v1:12:20:sha256:f5e41428bc84d4eb84c01d44f5a43d3a3a333a11b28aac628739a223243b286c:ctx:e5549f260536f3286c7075ef7add201e04e1044c172d6b6bfd1007462fc5384c:ef814d700772b56a48ba9105eef41f875626d29d375b8503e48ad8d131d0c04d"
+          "resource": "repo://hooks/workflowMechanicalIo.js#L22-L30",
+          "version": "repo-lines-v1:22:30:sha256:f5e41428bc84d4eb84c01d44f5a43d3a3a333a11b28aac628739a223243b286c:ctx:e5549f260536f3286c7075ef7add201e04e1044c172d6b6bfd1007462fc5384c:303c6747b3885dca04407fd58adeefb80209163f70a3a69c729debb9d5e2b6a9"
         },
         {
-          "resource": "repo://hooks/workflowMechanicalIo.js#L760-L782",
-          "version": "repo-lines-v1:760:782:sha256:1e86ece024daab692f96a1443d0507664668579e50bac0c4e92d0bc5afc7461b:ctx:b74303134ec92182e461ad322b940c7fbb39f18f62972ff0873970511647afac:5c2784667a7ab94dadfc0bc68edc4267a1e3e7d1c9bc2da397c23764b6924729"
+          "resource": "repo://hooks/workflowMechanicalIo.js#L639-L661",
+          "version": "repo-lines-v1:639:661:sha256:1e86ece024daab692f96a1443d0507664668579e50bac0c4e92d0bc5afc7461b:ctx:b74303134ec92182e461ad322b940c7fbb39f18f62972ff0873970511647afac:5c2784667a7ab94dadfc0bc68edc4267a1e3e7d1c9bc2da397c23764b6924729"
+        }
+      ]
+    },
+    {
+      "id": "clm_b93a68c1544b4a89",
+      "statement": "hooks/repoSandbox.js unifies pre-collapse and canonical symlink rejection, secret-path exclusion, and AbortSignal-aware async runGit execution across hooks/workflowMechanicalIo.js and hooks/repowikiEngine.js.",
+      "evidence": [
+        {
+          "resource": "repo://hooks/repoSandbox.js#L54-L60",
+          "version": "repo-lines-v1:54:60:sha256:9b3302c7a32eba543c6255ff3fee93fc9c166fd84701a709fd4597c08fa822da:ctx:c5daec437e7595a04069399279371e2c5da87ea065b0d24f1240e1fd3ff5a2fa:512bb54aead8b57e6cb09ccd4c7864686ec8c265d872628ba7429215277c2a26"
+        },
+        {
+          "resource": "repo://hooks/repoSandbox.js#L177-L183",
+          "version": "repo-lines-v1:177:183:sha256:de580691b3825e131bfc9fcf15dde107b2280c89891f8adacb7423b425f79072:ctx:a01bf2a568dbf62c4e480cb19b8fc3d153c3232dcb75ed5d191b0dc1818c6732:d11ed3d7b38cbc11edd689f85e042ab54e944bf45a8f53c73896498594e838dd"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T07:48:24.205Z"
+    "at": "2026-12-14T09:41:05.226Z"
   }
 }

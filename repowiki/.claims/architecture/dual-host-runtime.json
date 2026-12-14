@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:40100173735d1fb9ee747b618e277a042857b37822b54e0497a5c5d0b135cdbd",
+  "pageVersion": "sha256:6b6c25f5af11590e62ccaa4084c0861d8b12b8d4d0f83552c4557c6f95318d73",
   "claims": [
     {
       "id": "clm_4c754e28c87c8754",
@@ -14,17 +14,31 @@
     },
     {
       "id": "clm_aa529848930fc419",
-      "statement": "ROLE_IDENTITY_SKILLS in scripts/deployDsh.js isolates per-specialist DSH skill catalogs and assigns empty catalogs to function-analyzer, spec-checker, and wiki-writer so workers do not load upstream dispatcher skills.",
+      "statement": "ROLE_IDENTITY_SKILLS in scripts/surfaceCatalog.js isolates per-specialist DSH skill catalogs and assigns empty catalogs to function-analyzer, spec-checker, and wiki-writer so workers do not load upstream dispatcher skills.",
       "evidence": [
         {
-          "resource": "repo://scripts/deployDsh.js#L1722-L1737",
-          "version": "repo-lines-v1:1722:1737:sha256:a5fcf4d6d1e8f54fffc7090f0651d2e56fab146cf248b25ab3b5da75eb5966fb:ctx:32dddf8ddcec0b1d0beb8854fcb564c906ace6fea1f3e77b4b4b613b37574632:c25f126d9f2844097185c7129537036747b276d70c0051daeba99e12136a56e4"
+          "resource": "repo://scripts/surfaceCatalog.js#L63-L77",
+          "version": "repo-lines-v1:63:77:sha256:859baa971282d886c26b31f2a7b9d34ed3150eeed3502bfaacd211e143cc41b6:ctx:bcc07504e9114aa81b49d66de0aa49d8ead7c6d9bd7eb481fa016c831eaca214:fcf7a766465248e1fe36d728b5742c084ae8509d78ad29b363ee1bfe52f27f13"
+        }
+      ]
+    },
+    {
+      "id": "clm_b96d55052babf460",
+      "statement": "materializeDshRuntimeFiles in scripts/deployDsh.js writes bundle-config.json and copies real syntax-checked ESM modules from scripts/dsh-runtime/ into the deployed @local/dsh-mitosis bundle.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/deployDsh.js#L348-L391",
+          "version": "repo-lines-v1:348:391:sha256:8536c00ddeac2265c99dbd471cf4322e312cb952aa64391966fb8392a440ca0e:ctx:a602a7461fd6faea724458741a810139732da57786c5e606a893d56e5fd94c40:3b69aa476b8ae7c8e3ad167475fd55d4cc7883325c75760a099377be8501d02e"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L10-L30",
+          "version": "repo-lines-v1:10:30:sha256:0cf47b2dd0fa6bb42d76c7ec2f43131c60b65f23cac05b6d0350c335c5b480d0:ctx:38aac2cf696b993113f5ce6843e0b8424474df48053558141463b6fa5eb1cd3a:e41cad20a4ab2dd02848cb02985fb14ea5fd824e7afe6338f03c9ff7cb7a470c"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T07:48:24.205Z"
+    "at": "2026-12-14T09:41:05.226Z"
   }
 }

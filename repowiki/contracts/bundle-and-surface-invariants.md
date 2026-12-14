@@ -5,7 +5,7 @@ description: Inventory sets, namespace disjointness, agent tool floors, and dist
 tags: [contracts, validation, bundle, skills, agents]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-14T07:48:24.205Z"
+  at: "2026-12-14T09:41:05.226Z"
 ---
 
 # Bundle & Surface Validation Invariants
@@ -17,8 +17,8 @@ generated:
 `scripts/checkBundle.js` computes pairwise intersections across four sets:
 
 - `skills` (`skills/<name>/SKILL.md`)
-- `agents` (`EXPECTED_AGENTS` in `scripts/checkBundle.js` <-> `agents/<name>.md`)
-- `workflows` (`EXPECTED_WORKFLOWS` in `scripts/checkBundle.js` <-> `workflows/<name>.js`)
+- `agents` (`EXPECTED_AGENTS` in `scripts/surfaceCatalog.js` <-> `agents/<name>.md`)
+- `workflows` (`EXPECTED_WORKFLOWS` in `scripts/surfaceCatalog.js` <-> `workflows/<name>.js`)
 - `retired_skills` (`RETIRED_SKILL_DIRS` — permanently reserved retired aliases)
 
 No identifier may appear in more than one surface. Every workflow-backed capability therefore pairs a user-facing dispatcher skill with a distinct workflow name:
@@ -37,7 +37,7 @@ Every `agents/*.md` frontmatter mapping allows only `name`, `description`, `tool
 
 - **Universal incremental-persistence floor**: Every agent must include `Read, Write, Edit, Grep, Glob` so review snapshots, dossiers, and wiki pages can be written incrementally to disk.
 - **Artifact-only no-Bash specialists (`ARTIFACT_ONLY_NO_BASH_AGENTS`)**: `architect`, `function-analyzer`, `spec-checker`, and `wiki-writer` must declare **exact** tools `["Read", "Write", "Edit", "Grep", "Glob"]` with no `Bash` access.
-- **Inbound reference edge**: Every agent in `EXPECTED_AGENTS` must be referenced as `mitosis:<agent>` by at least one skill or workflow so orphan agents cannot ship.
+- **Inbound reference edge & DSH skill policy (`validateRoleIdentitySkills`)**: Every agent in `EXPECTED_AGENTS` must be referenced as `mitosis:<agent>` by at least one skill or workflow and must own an explicit `ROLE_IDENTITY_SKILLS` entry in `scripts/surfaceCatalog.js` referencing only existing non-user-only skills.
 
 ## 3. Workflow Reference Allowlist & Distribution Packaging
 
