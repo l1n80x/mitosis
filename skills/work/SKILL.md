@@ -147,9 +147,8 @@ re-reviewing or re-dispatching (verified runtime and caller facts overrule
 static hypotheses; repo standards govern style; equal trade-offs keep the
 working design) and record the ruling in `## Resolution`. On re-review
 (`Round >= 2`), keep the ticket's original scope (`git diff <baseline> --`),
-account for fixes explicitly, and pass the round number, a 1-line summary of
-prior blocking findings, and adjudicated `Rulings` in the review brief. Hard
-bounds (never reset by compaction, continuation prompts, or partial progress):
+account for fixes explicitly, and brief reviewers as `mitosis:code-review`
+requires for re-review rounds. Hard bounds (never reset by compaction, continuation prompts, or partial progress):
 - **Representation & boundary pivot (after two consecutive rounds on the same
   module)**: when two consecutive review rounds surface new edge-case
   counterexamples in the same module, or special-case branches start

@@ -96,15 +96,15 @@ tickets. Prefactoring comes first only when it makes the change easier or
 safer. Any `implement` ticket introducing a new API, module or seam must
 include its tests and at least one concrete caller or usage test in the same
 ticket, except for an explicit `expand` ticket in a charted `expand–contract`
-sequence. Foundation or seam tickets ship only minimal core mechanisms (never speculative
-system-wide catalogs ahead of unbuilt vertical slices — see
-[references/changeSplitting.md](references/changeSplitting.md)); place trust
-and redaction contracts at typed construction seams rather than outer flat-string
-parsers, and declare owned boundaries as cohesive package or directory globs
-(`pkg/foo/**`) when a subsystem spans or may split across sibling files. Pair positive AFK acceptance criteria with negative anti-Goodhart
-boundaries: existing tests, assertions, contracts, and linter/typechecker/test
-configs must not be deleted, skipped, or weakened to make the slice pass. A wide
-mechanical change that cannot land green as one slice uses
+sequence. Foundation or seam tickets ship only minimal core mechanisms (never
+speculative system-wide catalogs ahead of unbuilt vertical slices — see
+[references/changeSplitting.md](references/changeSplitting.md)); declare owned
+boundaries as cohesive package or directory globs (`pkg/foo/**`) when a
+subsystem spans or may split across sibling files. Pair positive AFK acceptance
+criteria with negative anti-Goodhart boundaries: existing tests, assertions,
+contracts, and linter/typechecker/test configs must not be deleted, skipped, or
+weakened to make the slice pass. A wide mechanical change that cannot land green
+as one slice uses
 **expand–contract**: expand, migrate call sites in batches sized by blast
 radius (each its own ticket blocked by the expand), contract in a ticket
 blocked by every batch.

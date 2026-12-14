@@ -183,8 +183,7 @@ review brief; on re-review rounds (`Round >= 2`), include the round number, a 1-
 of prior-round blocking findings, and the controller's adjudicated `Rulings`
 (from the ticket record, backed by caller/test evidence) alongside the pinned
 target and original scope so stateless reviewers spot recurring module-level
-counterexamples (escalating repeated parser/state-machine edge-case oscillation to a closed representation/boundary contract)
-without re-flagging overruled hypotheses:
+counterexamples without re-flagging overruled hypotheses:
 
 - **Standards brief:** target, standards list, smell baseline with its
   judgement-call qualification. Report each documented-standard violation with
@@ -215,11 +214,7 @@ one of:
 2. **Suspected (`needs evidence`)**: a plausible defect or Medium/Low security gap whose trigger depends on unverified runtime state; state the exact one-line check or reproduction command needed for the controller to confirm or dismiss it before re-dispatching.
 3. **`Nit:` (`non-blocking judgement call`)**: minor polish, clarity suggestions, Low best-practice notes, or Fowler smell judgement calls that do not break a contract or documented standard.
 
-When invoked inside an automated `REVIEW_SCHEMA` improvement loop, map `Blocking`/gate-tampering -> `critical`, `Security High`/confirmed `Suspected` -> `major`, non-blocking test/edge gaps -> `minor`, and unconfirmed `Suspected`, `Nit:`, or `Security Low` -> `info` (see `mitosis:code-reviewer` and `mitosis:security-auditor`).
-
-End with each axis's finding count, worst issue and coverage gaps. A change set
-passes once it definitely improves overall system code health and satisfies the
-spec, with non-blocking `Nit:` judgement calls kept advisory. Recommend
+End with each axis's finding count, worst issue and coverage gaps. Recommend
 resolving supported Critical and High security findings before merge; merging
 remains separately authorized.
 
