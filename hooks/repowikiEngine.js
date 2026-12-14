@@ -1505,7 +1505,7 @@ async function handleRepowikiFinalize(spec = {}, ctx = {}) {
   for (const canonical of survivingPages) {
     const info = parsedPages.get(canonical);
     const nextFields = { ...info.fields };
-    delete nextFields.openwiki_generated;
+    delete nextFields.repowiki_generated;
     delete nextFields.timestamp;
 
     if (plannedSet.has(canonical) || !nextFields.generated) {

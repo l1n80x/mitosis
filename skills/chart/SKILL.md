@@ -48,7 +48,7 @@ Reuse the user's confirmed goal and constraints. Use `/mitosis:grilling` only
 for consequential gaps; `/mitosis:domain-modeling` when durable language or a
 hard-to-reverse decision forms. Bring the code map up to date for the code the
 destination touches ([references/codeMap.md](references/codeMap.md)), then read
-that code starting from it, the project's glossary and ADRs, and OpenWiki when
+that code starting from it, the project's glossary and ADRs, and `repowiki/` when
 present.
 
 Passing a spec, issue or URL means read its full body and comments first.

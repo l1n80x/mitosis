@@ -2,8 +2,8 @@
 name: repowiki
 description: >-
   Builds, updates, or queries a repository's source-grounded repowiki/
-  knowledge base via parallel wiki-writer agents. Use for /repowiki --init or
-  --update or repo orientation. NOT for per-function dossiers
+  knowledge base via parallel wiki-writer agents. Use when running /repowiki
+  --init or --update, or orienting via repowiki/. NOT for per-function dossiers
   (mitosis:audit-map) or AGENTS.md files (mitosis:agents-md).
 argument-hint: "[--init | --update] [<scope-message>] [--lang <locale>] [--path <dir>]"
 license: MIT

@@ -86,8 +86,10 @@ looped: a second round means the map needs a ticket, so create it and return to
 ## 3. Hand over
 
 Present the state: commits since base, verification verdict, review counts by
-axis with the worst finding, and the rulings made across the effort on the
-user's behalf. Then the user chooses; do not choose for them:
+axis with the worst finding, the rulings made across the effort on the user's
+behalf, and — when `repowiki/` exists in the repository — whether `repowiki/`
+needs a `/mitosis:repowiki --update` refresh (never run it automatically inside
+`ship`). Then the user chooses; do not choose for them:
 
 | Choice | Action |
 |---|---|

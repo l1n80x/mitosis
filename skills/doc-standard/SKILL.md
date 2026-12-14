@@ -10,7 +10,7 @@ user-invocable: false
 
 # Project documentation
 
-Locate the document that owns the topic (`openwiki/`, `docs/README.md`, or the
+Locate the document that owns the topic (`repowiki/`, `docs/README.md`, or the
 existing index) and update it in place rather than creating a second record;
 reconcile conflicting claims by checking the project's policy precedence and
 approval status while keeping implementation-vs-policy gaps visible (file names,

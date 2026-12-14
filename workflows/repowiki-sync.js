@@ -113,8 +113,14 @@ function normalizeWikiPageKey(rawPage) {
   if (typeof rawPage !== 'string') return ''
   let clean = rawPage.trim().replace(/\\/g, '/').replace(/^\/+/, '')
   if (clean.startsWith('repowiki/')) clean = clean.slice('repowiki/'.length)
-  if (!clean || clean.includes('..')) return ''
-  return `/repowiki/${clean}`
+  if (!clean) return ''
+  const parts = clean.split('/').filter(Boolean)
+  if (parts.length === 0) return ''
+  if (parts.some(seg => seg === '.' || seg === '..' || seg.startsWith('.'))) return ''
+  const base = parts[parts.length - 1]
+  if (!base.endsWith('.md')) return ''
+  if (base === 'INSTRUCTIONS.md' || base === 'index.md' || base === 'log.md') return ''
+  return `/repowiki/${parts.join('/')}`
 }
 
 const withMechanicalOp = (spec, fallbackPrompt) =>
@@ -357,6 +363,18 @@ for (const entry of rawPlanned) {
       ? entry.relatedPages.map(normalizeWikiPageKey).filter(Boolean)
       : [],
     instructions: typeof entry.instructions === 'string' ? entry.instructions.trim() : '',
+  })
+}
+
+if (mode === 'init' && plannedPages.length > 0 && !seenPlanned.has('/repowiki/quickstart.md')) {
+  seenPlanned.add('/repowiki/quickstart.md')
+  plannedPages.unshift({
+    path: '/repowiki/quickstart.md',
+    title: 'Quickstart',
+    purpose: 'Task-routing entry map for the repository.',
+    seedPaths: [],
+    relatedPages: plannedPages.map(p => p.path),
+    instructions: 'Route common engineering tasks to the relevant domain and workflow pages.',
   })
 }
 

@@ -302,3 +302,44 @@ test('end-to-end repowiki-sync.js wired to real executeMechanicalOp initializes 
   assert.equal(updateRun.result.status, 'noop');
   assert.equal(updateRun.result.pageCount, 2);
 });
+
+test('folded-02 regressions: normalizeWikiPageKey drops reserved/dotfile/non-.md planner paths before Author and init auto-prepends quickstart.md', async () => {
+  const seenAuthorLabels = [];
+  const run = await runWorkflow(WORKFLOW_PATH, {
+    args: { mode: 'init', lang: 'en' },
+    agent: async (prompt, opts) => {
+      const mech = parseMechanicalOpHeader(prompt);
+      if (mech && mech.spec.op === 'repowiki_preflight') return makePreflight();
+      if (opts.label === 'plan') {
+        return {
+          pages: [
+            { path: '/repowiki/INSTRUCTIONS.md', title: 'Bad1', purpose: 'Reserved' },
+            { path: '/repowiki/index.md', title: 'Bad2', purpose: 'Reserved' },
+            { path: '/repowiki/architecture/index.md', title: 'Bad3', purpose: 'Reserved' },
+            { path: '/repowiki/log.md', title: 'Bad4', purpose: 'Reserved' },
+            { path: '/repowiki/.claims/secret.md', title: 'Bad5', purpose: 'Dotdir' },
+            { path: '/repowiki/architecture/noext', title: 'Bad6', purpose: 'No .md' },
+            { path: '/repowiki/architecture/runtime.md', title: 'Runtime', purpose: 'Valid domain page' },
+          ],
+          deletePages: ['/repowiki/INSTRUCTIONS.md', '/repowiki/index.md'],
+        };
+      }
+      if (opts.phase === 'Author') {
+        seenAuthorLabels.push(opts.label);
+        return makeWorkerSub(opts.label);
+      }
+      if (mech && mech.spec.op === 'repowiki_finalize') {
+        assert.deepEqual(
+          mech.spec.plan.pages.map((p) => p.path),
+          ['/repowiki/quickstart.md', '/repowiki/architecture/runtime.md'],
+        );
+        assert.deepEqual(mech.spec.plan.deletePages, []);
+        return { ok: true, pageCount: 2, claimCount: 2, deletedCount: 0, gitHead: 'aaaa', language: 'en' };
+      }
+      throw new Error(`Unexpected call ${opts.label}`);
+    },
+  });
+
+  assert.equal(run.result.status, 'complete');
+  assert.deepEqual(seenAuthorLabels, ['/repowiki/quickstart.md', '/repowiki/architecture/runtime.md']);
+});

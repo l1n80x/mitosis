@@ -45,7 +45,7 @@ The GitHub and GitLab templates carry a "PRs as a request surface" flag, default
 
 **Section B: triage labels.** One question: keep the default labels? Defaults are the five roles with label equal to name: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Collect overrides only when the tracker already uses other names (e.g. `bug:triage`), so `mitosis:triage` reuses existing labels.
 
-**Section C: domain docs.** Preserve an existing layout. Without one, propose a single `CONTEXT.md` (or `GLOSSARY.md` when `openwiki/CONTEXT.md` exists) plus `docs/adr/` as a starting convention; offer multiple contexts when domain ownership and language boundaries warrant them. Monorepo structure is a clue, not proof of multiple domain contexts. Include this choice in the drafts before writing.
+**Section C: domain docs.** Preserve an existing layout. Without one, propose a single `CONTEXT.md` (or `GLOSSARY.md` when `repowiki/CONTEXT.md` exists) plus `docs/adr/` as a starting convention; offer multiple contexts when domain ownership and language boundaries warrant them. Monorepo structure is a clue, not proof of multiple domain contexts. Include this choice in the drafts before writing.
 
 ## 3. Confirm
 

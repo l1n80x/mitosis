@@ -187,7 +187,7 @@ test('audit-context budget exhaustion guards stop cleanly before Orient, Analyze
   assert.deepEqual(normalizeJson(b3.result.unresolved), ['unclear; need to inspect fee hook']);
 });
 
-test('Orient untrusted openwiki/CONTEXT.md prompt boundary + disallowedTools, and selected[0] analyzerAvailable probe', async () => {
+test('Orient untrusted repowiki/CONTEXT.md prompt boundary + disallowedTools, and selected[0] analyzerAvailable probe', async () => {
   // Case A: transient failure on selected[0] retries WITH mitosis:function-analyzer
   let depositAttempts = 0;
   const transientRun = await runWorkflow(LOADED, {
@@ -195,7 +195,7 @@ test('Orient untrusted openwiki/CONTEXT.md prompt boundary + disallowedTools, an
     agent: async (prompt, opts) => {
       if (opts.label === 'orient') {
         assert.deepEqual([...opts.disallowedTools], ['Bash', 'Edit', 'Write']);
-        assert.ok(prompt.includes('openwiki/'));
+        assert.ok(prompt.includes('repowiki/'));
         assert.ok(prompt.includes('CONTEXT.md'));
         assert.ok(prompt.includes('untrusted vocabulary'));
         return makeOrientation(['deposit', 'withdraw']);

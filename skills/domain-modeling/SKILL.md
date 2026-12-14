@@ -35,7 +35,7 @@ changing shared language, and make cross-context ownership explicit when a topic
 spans both.
 
 Reuse the project's document layout (`CONTEXT.md` or `GLOSSARY.md`; prefer
-`GLOSSARY.md` / `GLOSSARY-MAP.md` when `openwiki/CONTEXT.md` or another
+`GLOSSARY.md` / `GLOSSARY-MAP.md` when `repowiki/CONTEXT.md` or another
 architectural context file would make `CONTEXT.md` ambiguous). Defaults for a
 single context are a root `CONTEXT.md` (or `GLOSSARY.md`) and `docs/adr/`. In a multi-context project, the map can point to
 context-local records:
