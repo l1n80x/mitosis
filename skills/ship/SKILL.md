@@ -11,11 +11,8 @@ argument-hint: "<map> [merge | pr | keep | discard]"
 
 # Ship
 
-All tickets are resolved; the destination is claimed. Ship checks the claim
-against the branch as a whole, then hands the branch over. Per-ticket gates
-already ran in `work`; this stage catches what only the integrated result can
-show: interactions between tickets, criteria no single ticket owned, and
-drift between the map's decisions and what actually landed.
+Verify the completed effort against `<base>...HEAD` as a whole, then hand the
+branch over.
 
 ## 1. Load
 
@@ -30,60 +27,39 @@ tree is clean or that its changes belong to this effort.
 Pin `<base>...HEAD` and run whole-branch verification and code review in
 parallel:
 
-- **Destination verification**: `ship` owns the canonical whole-branch
-  `mitosis:task-validator` pass when closing an effort (`/mitosis:work` skips
-  end-of-effort validation unless `Notes` request per-ticket runs or the user
-  closes work without `ship`). Brief `mitosis:task-validator` with the
+- **Destination verification**: brief `mitosis:task-validator` with the
   Destination's user stories and acceptance criteria, the base and head commits,
-  and the ticket resolutions as claimed evidence. It runs the real flows across
-  ticket boundaries, not the per-ticket tests alone. `BLOCKED` or `REJECTED`
+  and the ticket resolutions as claimed evidence so it runs real flows across
+  ticket boundaries rather than per-ticket tests alone. `BLOCKED` or `REJECTED`
   routes gaps, together with the review's blocking findings, back to the map
   (new `implement` tickets for missing behavior, reopened decision tickets when
   a decision does not hold, or `task`/`research` tickets when environment or
-  evidence is missing) and returns to `/mitosis:work`. When the effort
-  implements an external multi-requirement specification or ships a security
-  patch with authorized local execution, pair whole-branch verification as
-  needed with `/mitosis:spec-audit` or `/mitosis:patch-validation` and carry
-  their machine evidence into the handover summary (keeping `ship`'s
-  single-fix-dispatch rule below rather than substituting
-  `/mitosis:code-improver --pr`). Reuse an earlier verification verdict after a
+  evidence is missing) and returns to `/mitosis:work`. Pair verification as
+  needed with `/mitosis:spec-audit` (external multi-requirement specs) or
+  `/mitosis:patch-validation` (security patches with authorized local
+  execution) and carry their machine evidence into the handover summary without
+  substituting `/mitosis:code-improver --pr`. Reuse an earlier verdict after a
   branch change or rebase **only** when `git rev-parse "<verified-sha>^{tree}"`
   equals `git rev-parse "HEAD^{tree}"`, `git merge-base <base> HEAD` still
-  equals `<verified-base-sha>`, and `git status --porcelain` is clean — a
-  single-commit `git patch-id` check misses earlier rebased commits and upstream
-  `<base>` drift, so re-run `mitosis:task-validator` whenever the tree or
-  `<base>` moved.
+  equals `<verified-base-sha>`, and `git status --porcelain` is clean; re-run
+  `mitosis:task-validator` whenever the tree or `<base>` moved.
 - **Whole-branch review**: run `/mitosis:code-review` on `<base>...HEAD` with
   Spec (the map is the spec), Standards, and Security when any ticket touched a
-  trust boundary. Use the most capable model available. Findings on a whole
-  branch are usually seams between tickets: name the tickets involved.
+  trust boundary. Use the most capable model available and name the tickets
+  involved at cross-ticket seams.
 
-For **Suspected (`needs evidence`)** findings, the controller runs the one-line
-check or reproduction command first to promote the item to **Blocking** or
-dismiss it before dispatching a fix round. Trigger a fix round only for
-**Blocking** findings: unmet `Spec` acceptance criteria, confirmed
-runtime/contract correctness defects, documented repo-standard hard violations,
-newly introduced accidental complexity that degrades code health, or
-`Critical`/`High` (and demonstrably exploitable `Medium`) `Security` findings.
-When only **`Nit:` (`non-blocking judgement call`)** items remain, record them
-in the PR summary (or `## Shipped` section) and advance without a fix round
-(see `mitosis:code-review` and
-[reviewPushback.md](../code-review/references/reviewPushback.md)).
-
-One fix dispatch: send all **Blocking** findings to a single
-`mitosis:implementer` briefed with the review. When `implementer` returns with
-contested findings under `Rulings` (backed by concrete test output or
-`file:line` caller evidence), adjudicate those `Rulings` before re-reviewing
-(demonstrable runtime/test facts and caller contracts overrule static reviewer
-hypotheses; documented repo standards govern style; where approaches are
-equally valid, accept the implementer's working design). Re-review the fixes
-against the original scope (`git diff <base> <head> --`), accounting for fixes
-explicitly and passing the controller's adjudicated `Rulings` in the review
-brief, and rerun affected checks. Remaining blocking findings are recorded, not
-looped: a second round means the map needs a ticket, so create it, noting in
-its body that `ship` created it, and return to `/mitosis:work`. When a pass
-after such a return still needs a ticket, record the remaining findings as
-unfixed and hand over instead.
+Run the one-line check on any **Suspected** finding to promote it to
+**Blocking** or dismiss it (see `mitosis:code-review` and
+[reviewPushback.md](../code-review/references/reviewPushback.md)). When only
+`Nit:` items remain, record them in the PR summary (or `## Shipped`) and
+advance. Otherwise send all **Blocking** findings to a single
+`mitosis:implementer` briefed with the review, adjudicate any contested
+`Rulings` per [reviewPushback.md](../code-review/references/reviewPushback.md),
+re-review against `<base>...HEAD` (`git diff <base> <head> --`) with
+adjudicated `Rulings` attached, and rerun affected checks. Do not loop a second
+fix round: create a ticket marked created by `ship` and return to
+`/mitosis:work`; on a pass after returning from `work`, record any remaining
+blocking findings as unfixed and hand over.
 
 ## 3. Hand over
 
@@ -96,7 +72,7 @@ needs a `/mitosis:repowiki --update` refresh (never run it automatically inside
 | Choice | Action |
 |---|---|
 | `merge` | Merge into base locally, run the base's suite, delete the effort branch; the worktree is removed when `work` created it |
-| `pr` | Push and open a PR/MR via the tracker's CLI with a standalone imperative first line (never vague summaries like `"Fix bug"` or `"Address review findings"`) and a self-contained What/Why/Shortcomings body that distills the map's Destination, Decisions so far, key `Rulings`, rejected alternatives, any `mitosis:` ceilings and the review summary directly into the PR body (re-verified after any fix round per [changeDescriptions.md](../git-master/references/changeDescriptions.md) so `git log` and the PR stand alone without `.scratch/` files); keep the worktree |
+| `pr` | Push and open a PR/MR via the tracker's CLI with a standalone imperative title and self-contained What/Why/Shortcomings body distilling Destination, Decisions so far, key `Rulings`, `mitosis:` ceilings and review summary (re-verified after any fix round per [changeDescriptions.md](../git-master/references/changeDescriptions.md) so the PR stands alone without `.scratch/`); keep the worktree |
 | `keep` | Leave branch and worktree; record where the effort stopped |
 | `discard` | Confirm once, then delete branch and worktree; this is one of the four stop conditions |
 
