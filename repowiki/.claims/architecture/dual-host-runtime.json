@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:40100173735d1fb9ee747b618e277a042857b37822b54e0497a5c5d0b135cdbd",
+  "claims": [
+    {
+      "id": "clm_4c754e28c87c8754",
+      "statement": "evaluateSessionStart in hooks/mitosis-activate.js uses the stored runtime mode on compact/resume and the default mode on startup/clear, appending open effort and code-map context in every mode.",
+      "evidence": [
+        {
+          "resource": "repo://hooks/mitosis-activate.js#L29-L47",
+          "version": "repo-lines-v1:29:47:sha256:eda814d45dc96c7237f274a62999a9b7df859ed6eaa2656150eab5ddb75971b0:ctx:8205cf259a1e1b52461482fec854c6c83cd66759ae4399f3e65b6bc7c4526f06:533349850ebfe324dec483ca81280b8de0f34c176878901852949cd63d0e1b74"
+        }
+      ]
+    },
+    {
+      "id": "clm_aa529848930fc419",
+      "statement": "ROLE_IDENTITY_SKILLS in scripts/deployDsh.js isolates per-specialist DSH skill catalogs and assigns empty catalogs to function-analyzer, spec-checker, and wiki-writer so workers do not load upstream dispatcher skills.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/deployDsh.js#L1722-L1737",
+          "version": "repo-lines-v1:1722:1737:sha256:a5fcf4d6d1e8f54fffc7090f0651d2e56fab146cf248b25ab3b5da75eb5966fb:ctx:32dddf8ddcec0b1d0beb8854fcb564c906ace6fea1f3e77b4b4b613b37574632:c25f126d9f2844097185c7129537036747b276d70c0051daeba99e12136a56e4"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "mitosis-repowiki",
+    "at": "2026-12-14T07:48:24.205Z"
+  }
+}

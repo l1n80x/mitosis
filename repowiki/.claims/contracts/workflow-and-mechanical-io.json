@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:89ac4b2da16e4c29ba141ca7d71310c067771c4393d63f4b2f903b6f3be04645",
+  "claims": [
+    {
+      "id": "clm_ebeebab419b7ee58",
+      "statement": "scripts/validateWorkflows.js statically rejects non-deterministic timers/clocks/randomness, host globals (require, process, __dirname, __filename), and prototype-chain accessors inside workflow scripts.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L27-L33",
+          "version": "repo-lines-v1:27:33:sha256:abddc9c1e5d6d3423f74d3fb6930153e1e1ad5664d9becf20d1b74aeb8c948b4:ctx:2d945628787a86ed6e5f75529574316421f933a3c87366c891c2127cbab71bc4:d5031ab203e88ccd24e6ed0f17020e9614f29d506b74076f949e39e79a60ac31"
+        },
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L67-L79",
+          "version": "repo-lines-v1:67:79:sha256:6debcf9598304bcd136f2e87ba83723d80212804e2158e05c3092ec8b2d14e6a:ctx:d78b5298f6e674396230ece1c9d469808ac4e07d0b524a32aee0cf0bd9fb78c6:d689dfee229930a93545ff62f45093ac19aaa7e9854cd83f056dce400e2dfa58"
+        }
+      ]
+    },
+    {
+      "id": "clm_94d418fcdf4368e3",
+      "statement": "hooks/workflowMechanicalIo.js dispatches the closed ALLOWED_OPS set (write_ledger, git_scope_report, improve_baseline, improve_exit, patch_run_runner, repowiki_preflight, repowiki_finalize).",
+      "evidence": [
+        {
+          "resource": "repo://hooks/workflowMechanicalIo.js#L12-L20",
+          "version": "repo-lines-v1:12:20:sha256:f5e41428bc84d4eb84c01d44f5a43d3a3a333a11b28aac628739a223243b286c:ctx:e5549f260536f3286c7075ef7add201e04e1044c172d6b6bfd1007462fc5384c:ef814d700772b56a48ba9105eef41f875626d29d375b8503e48ad8d131d0c04d"
+        },
+        {
+          "resource": "repo://hooks/workflowMechanicalIo.js#L760-L782",
+          "version": "repo-lines-v1:760:782:sha256:1e86ece024daab692f96a1443d0507664668579e50bac0c4e92d0bc5afc7461b:ctx:b74303134ec92182e461ad322b940c7fbb39f18f62972ff0873970511647afac:5c2784667a7ab94dadfc0bc68edc4267a1e3e7d1c9bc2da397c23764b6924729"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "mitosis-repowiki",
+    "at": "2026-12-14T07:48:24.205Z"
+  }
+}

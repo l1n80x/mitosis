@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:da87c9304a6f46e766e187333c7ce059a856c259abe2fe38eec337a3478912e8",
+  "claims": [
+    {
+      "id": "clm_002356a30a70fd23",
+      "statement": "Mitosis package.json exposes npm scripts test, check, bundle, and deploy:dsh and requires Node.js ^22.18.0 || >=23.6.0.",
+      "evidence": [
+        {
+          "resource": "repo://package.json#L12-L21",
+          "version": "repo-lines-v1:12:21:sha256:d4cf9c0d34c736650edfa40352e09e2219148e728bce9eb38ac0d22fd08ab002:ctx:863773ffd6ca05f1b05b163be27c779690114a5921e2c5e503621cfa447ee07d:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "clm_8092e20a8db582e0",
+      "statement": "scripts/checkBundle.js validates the 5 expected workflows (improve, spec-compliance, audit-context, validate-patch, repowiki-sync) and 13 expected specialist agents.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/checkBundle.js#L12-L12",
+          "version": "repo-lines-v1:12:12:sha256:6b4c2be47d8e4f97a1133246072fb827aecf9d2718e7fff322f541addb27e5da:ctx:3f6961dc4ce253db57c3b212690e74323c4e3708b11208a82f9342a1c76ea081:f91e2a3080f56b0cb12e1066db9c951c1603230a275e2b15a97b680c7aacc8d9"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L127-L142",
+          "version": "repo-lines-v1:127:142:sha256:b66105d06e86fb80c00426264edf12933d9189f52139adec1b0f2fb8ffe3fc29:ctx:d1b6564ba96da193a476e42a7b92487e45e7c018d6a5a7584b1035d922c207cb:4907172aa83fa22b7b4b6299d100fc12533c6f66c3aa4bc6659bb5bffe41eb35"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "mitosis-repowiki",
+    "at": "2026-12-14T07:48:24.205Z"
+  }
+}

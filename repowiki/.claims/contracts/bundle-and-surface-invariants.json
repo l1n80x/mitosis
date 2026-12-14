@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:aa043158529e861b08d4873b44681bdc4c3a95678a7d3f22ac8d2c4ebb8b13d7",
+  "claims": [
+    {
+      "id": "clm_4693ec12f357f9be",
+      "statement": "scripts/checkBundle.js enforces pairwise disjointness across skills, agents, workflows, and retired_skills surfaces and restricts ARTIFACT_ONLY_NO_BASH_AGENTS (architect, function-analyzer, spec-checker, wiki-writer) to Read, Write, Edit, Grep, Glob.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/checkBundle.js#L141-L144",
+          "version": "repo-lines-v1:141:144:sha256:f5d91dbf456c335b26b312aae25da2076b68cdb1a2d7b6c3347c41302f141623:ctx:ecf44f53d49f22c3dd2fe7f513e876cdd11f9051a47467a8a3fc830011a5793e:f92a7f441b0df4f4754fe4b48b1d3e8e82151bc8ef35e804b95b1190ae689639"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L2116-L2131",
+          "version": "repo-lines-v1:2116:2131:sha256:2a868d17bfd239b7ccc9e654a1f2da915e8590e8a40e0dbf50352fe853468570:ctx:c5146f342ab80c896039f7e4ab2ccf1a5cdd77deeca70370ae98e8821174906d:f54c58263e46853ddaa7fc98b0cd1178d6bf8ee029c36cfd05b43d49f15cce59"
+        }
+      ]
+    },
+    {
+      "id": "clm_ae1cb23fc0d74194",
+      "statement": "scripts/buildBundle.js packages strictly the explicit CONTENTS allowlist so .scratch and repository-local repowiki directories stay out of plugin bundles.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/buildBundle.js#L6-L25",
+          "version": "repo-lines-v1:6:25:sha256:61944720a6d58d4804746251108d53132feb61227cd3979a7283599bc2379858:ctx:e540169ae0e02fe58c2a8c15bd004c2e6314fb3791980ccb73c5f95a72255dd3:37998184306880600c03342ce6ad9f3ebd3c2a473485b53576dd3ef2a9a70f7e"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "mitosis-repowiki",
+    "at": "2026-12-14T07:48:24.205Z"
+  }
+}

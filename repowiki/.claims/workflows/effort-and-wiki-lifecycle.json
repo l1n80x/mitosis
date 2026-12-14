@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:fce548920574aabf0612599ae2bc2fa5d1f7f3c2f60fb16e25c5e74bac1e55c5",
+  "claims": [
+    {
+      "id": "clm_2a9127b42c2d7a18",
+      "statement": "hooks/effortMap.js detects ticket dependency cycles via Tarjan strongly connected components and orders ready decision tickets ahead of implement tickets on the frontier.",
+      "evidence": [
+        {
+          "resource": "repo://hooks/effortMap.js#L186-L223",
+          "version": "repo-lines-v1:186:223:sha256:a8b1d230b8562e63ad9f43361743deacafeb2c9c245b96e0cf95112871755b20:ctx:f46d2e9aa72e79624445e351a6185a0765f0bb226c382c082d8395f1d811ce7a:e06213f3404dd22ae959cc6a6d7505f4ce7cb3c4d33b34f4cbf09c159a4c6631"
+        }
+      ]
+    },
+    {
+      "id": "clm_cb6faabd7ad7e2d3",
+      "statement": "skills/work/SKILL.md Gate advances localized Round-1 Blocking findings to Landing and folds them into the next sequential implement ticket during Redraw when the current ticket tests pass.",
+      "evidence": [
+        {
+          "resource": "repo://skills/work/SKILL.md#L135-L144",
+          "version": "repo-lines-v1:135:144:sha256:ede90e0c40c5c192e8a0b90cd2dc479ad5ba67712242182acacdc42dc4e4497a:ctx:45d51dfe5e9c7167893f7babe8aba75f2fff51e8b107f2fd9d00342348eeb92a:3b7fd83ff17d358863350f8acdf4997aef66e9c5b2b244af1ad8c96570161cb3"
+        }
+      ]
+    },
+    {
+      "id": "clm_ddb48d162bb43866",
+      "statement": "resolveRepoEvidence in hooks/repowikiEngine.js relocates shifted 1-based source line spans using the span SHA-256 hash and 3 surrounding context lines.",
+      "evidence": [
+        {
+          "resource": "repo://hooks/repowikiEngine.js#L18-L20",
+          "version": "repo-lines-v1:18:20:sha256:7fe04d294e7049491d40cd89458bf3578c1bb45dcb96f9c3a337c26f1bbd2e26:ctx:cd555a2d98cafbfccbe5b87626854905564f482c372116b8837e55f4644cb1c5:a2b24ebfc37ee66944b58e3ec33988eb418e8667d19e03d5e6658e68019c1c56"
+        },
+        {
+          "resource": "repo://hooks/repowikiEngine.js#L343-L377",
+          "version": "repo-lines-v1:343:377:sha256:746a00f94503b4c4f8dcab16725b7d17b60dd4b86e93cf222716e83996799081:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:34fb5ba5a214729825d871ead5dd79010ab152ea28406d472e17e7fdc3d2040f"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "mitosis-repowiki",
+    "at": "2026-12-14T07:48:24.205Z"
+  }
+}
