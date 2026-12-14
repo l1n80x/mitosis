@@ -512,6 +512,103 @@ const SCENARIOS = {
     ];
   },
 
+  async reviewPanelRunsMembersInParallelAndMergesOneReview(src) {
+    const PANEL = {
+      kind: 'agent',
+      notes: 'shared adapter',
+      panel: [
+        { name: 'mitosis:code-reviewer', label: 'spec', notes: 'Spec axis only' },
+        { name: 'mitosis:code-reviewer', label: 'standards', notes: 'Standards axis only' },
+        { name: 'mitosis:security-auditor', label: 'security' },
+      ],
+    };
+    const shared = makeFinding({ severity: 'minor' });
+    const sharedMajor = makeFinding({ severity: 'major', evidence: 'spec view' });
+    const fixedPrior = makeFinding({ line: 40, class: 'old', severity: 'major' });
+    const standardsOnly = makeFinding({ line: 70, class: 'naming', severity: 'critical' });
+    const r1Calls = [];
+    const run = await runImprove(
+      src,
+      { reviewer: PANEL, maxRounds: 2 },
+      {
+        baseline: makeBaseline(),
+        'review:1.spec': (prompt, opts) => {
+          r1Calls.push(['spec', opts.agentType, prompt.includes('Your assignment on this review panel: Spec axis only'), prompt.includes('shared adapter')]);
+          return makeAgentReview([sharedMajor, fixedPrior]);
+        },
+        'review:1.standards': (prompt, opts) => {
+          r1Calls.push(['standards', opts.agentType, prompt.includes('Standards axis only')]);
+          return makeAgentReview([shared, standardsOnly]);
+        },
+        'review:1.security': (prompt, opts) => {
+          r1Calls.push(['security', opts.agentType, !prompt.includes('Your assignment on this review panel')]);
+          return makeAgentReview([]);
+        },
+        'fix:1': (prompt) => {
+          const block = prompt.split('Address ONLY these blocking findings')[1] || '';
+          r1Calls.push(['fix', block.split(shared.id).length - 1, block.includes(standardsOnly.id)]);
+          return makeFix([
+            { id: shared.id, verdict: 'fixed', reason: '', pin: 'p', structural: false },
+            { id: fixedPrior.id, verdict: 'fixed', reason: '', pin: 'p', structural: false },
+            { id: standardsOnly.id, verdict: 'fixed', reason: '', pin: 'p', structural: false },
+          ]);
+        },
+        'scope:1': makeScope(),
+        'review:2.spec': makeAgentReview([], [shared.id]),
+        'review:2.standards': makeAgentReview([], [fixedPrior.id]),
+        'review:2.security': makeAgentReview([]),
+        'final-scope': makeScope(),
+        finalize: makeFinalize('1.0.1'),
+        'finalize-check': makeFinalizeCheck(),
+      }
+    );
+    const ledger = parsePersistedLedgerFromCall(run.calls.find((c) => c.label === 'finalize-check'));
+    const merged = ledger.findings[shared.id];
+
+    const rMissing = await runImprove(
+      src,
+      { reviewer: PANEL },
+      {
+        baseline: makeBaseline(),
+        'review:1.spec': makeAgentReview([]),
+        'review:1.standards': makeAgentReview([]),
+        'review:1.security': () => ({ __throw: 'Agent type "mitosis:security-auditor" not found' }),
+      }
+    );
+    const rNull = await runImprove(
+      src,
+      { reviewer: PANEL },
+      {
+        baseline: makeBaseline(),
+        'review:1.spec': makeAgentReview([]),
+        'review:1.standards': null,
+        'review:1.security': makeAgentReview([]),
+      }
+    );
+    const throwsFor = async (reviewer, re) => {
+      try {
+        await runImprove(src, { reviewer }, {});
+      } catch (e) {
+        return re.test(e.message);
+      }
+      return false;
+    };
+    return [
+      [r1Calls.filter((c) => ['spec', 'standards', 'security'].includes(c[0])).length === 3, 'every panel member reviews round 1'],
+      [r1Calls.some((c) => c[0] === 'spec' && c[1] === 'mitosis:code-reviewer' && c[2] && c[3]), 'member gets its agentType, its assignment, and the shared notes'],
+      [r1Calls.some((c) => c[0] === 'security' && c[1] === 'mitosis:security-auditor' && c[2]), 'member without notes gets no assignment line'],
+      [r1Calls.some((c) => c[0] === 'fix' && c[1] === 1), 'a finding two members reported is dispatched once'],
+      [r1Calls.some((c) => c[0] === 'fix' && c[2]), 'a finding only one member reported is dispatched'],
+      [merged && merged.severity === 'major' && merged.rounds_seen.filter((r) => r === 1).length === 1, 'duplicate keeps the higher severity and one round entry'],
+      [ledger.findings[fixedPrior.id].verified === true && merged.verified === true, 'verified_fixed from different members both count'],
+      [run.result.converged === true && run.result.fix_rounds === 1, 'clean panel review converges'],
+      [rMissing.result.halted === 'reviewer-unavailable', 'missing panel agent halts as reviewer-unavailable'],
+      [rNull.result.halted === 'reviewer-failed', 'a member returning nothing halts the round'],
+      [await throwsFor({ kind: 'agent', panel: [{ name: 'mitosis:fixer' }] }, /non-mutating/), 'mutating panel member rejected'],
+      [await throwsFor({ kind: 'agent', panel: [{ name: 'mitosis:code-reviewer' }, { name: 'mitosis:code-reviewer' }] }, /labels must be unique/), 'duplicate panel labels rejected'],
+    ];
+  },
+
   async trampolineWavesSpecialistsAndFailurePaths(src) {
     // A: 2 waves + failed specialist reported as SPECIALIST FAILED + continuation sentinel
     let cont1Prompt = '';
@@ -1245,7 +1342,19 @@ test('improve.js passes two-way non-vacuous mutation suite', async () => {
     ],
     [
       'omit agentType on agent reviewer',
-      (s) => replaceExact(s, "...(REVIEWER.kind === 'agent' ? { agentType: REVIEWER_NAME } : {})", '...({})'),
+      (s) => replaceExact(s, '              agentType: m.name,\n', ''),
+    ],
+    [
+      'let a same-round duplicate overwrite its severity',
+      (s) => replaceExact(s, 'if (ex.rounds_seen.includes(round)) {', 'if (false) {'),
+    ],
+    [
+      'drop panel members after the first',
+      (s) => replaceExact(s, 'findings: reports.flatMap((r) => r.findings || []),', 'findings: reports[0].findings || [],'),
+    ],
+    [
+      'accept a mutating panel reviewer',
+      (s) => replaceExact(s, 'if (!SPECIALIST_TYPE_RE.test(name) || MUTATING_SPECIALIST_TYPES.has(name)) {', 'if (false) {'),
     ],
     [
       'disable baseline skill reviewer_available gate',

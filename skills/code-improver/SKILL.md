@@ -20,7 +20,7 @@ working-tree edits remain uncommitted.
 
 Read [loopContract.md](references/loopContract.md) before launching or continuing a run:
 it defines the `allowGitInit` confirmation gate, anti-Goodhart negative boundaries, the
-mandatory `reviewer.notes` adapter for `mitosis:code-review`, fail-closed waiting rules,
+multi-axis review panel and its mandatory `reviewer.notes` adapter, fail-closed waiting rules,
 result relaying, and the distinction between `resumeFromRunId` crash recovery and
 `args.decision` continuation.
 
@@ -39,9 +39,9 @@ without guessing:
    tracked working-tree changes when requested); stop if empty. Map changed files to
    deduplicated parent directory globs `<dir>/**` so `mitosis:fixer` can update sibling
    tests (`"**"` only when root-level files changed, never `"./**"`).
-4. **Reviewer & `finalize` defaults**: default to `{"kind": "skill", "name": "mitosis:code-review"}`
-   with the pinned `<merge-base>...HEAD` + wave-1 `mode: "dispatch"` trampoline + severity
-   adapter from [loopContract.md](references/loopContract.md#2-mandatory-reviewernotes-adapter-for-mitosiscode-review)
+4. **Reviewer & `finalize` defaults**: default to the multi-axis review panel with the
+   pinned `<merge-base>...HEAD` target and severity adapter from
+   [loopContract.md](references/loopContract.md#2-multi-axis-review-panel-and-mandatory-reviewernotes-adapter)
    (honoring `--reviewer <plugin>:<name>` overrides). Pass
    `"finalize": {"version_bump": false, "narration_strip": true, "docs_pass": true}` unless
    the branch is an intentional plugin release PR that bumps manifest versions.
@@ -67,8 +67,8 @@ without guessing:
    when outside git.
 2. **Reviewer (`reviewer`)**: require an explicit installed `<plugin>:<name>` reviewer. If
    the user asks for a Mitosis reviewer without a full identifier, offer and confirm:
-   - `mitosis:code-review` (`"kind": "skill"`) — multi-axis `Spec` + `Standards` (+
-     `Security` on trust boundaries) via the wave-1 specialist trampoline
+   - `mitosis:code-review` — the multi-axis review panel: `Spec` + `Standards` (+
+     `Security` on trust boundaries) agents running in parallel each round
    - `mitosis:code-reviewer` (`"kind": "agent"`) — single-agent correctness, contract,
      security, and maintainability review
    - `mitosis:security-auditor` (`"kind": "agent"`) — security boundary and OWASP audit
@@ -77,7 +77,7 @@ without guessing:
    - or any installed external `<plugin>:<skill-or-agent>`.
    Whenever `mitosis:code-review`, `mitosis:code-reviewer`, or `mitosis:security-auditor`
    is used, include the mandatory adapter block from
-   [loopContract.md](references/loopContract.md#2-mandatory-reviewernotes-adapter-for-mitosiscode-review)
+   [loopContract.md](references/loopContract.md#2-multi-axis-review-panel-and-mandatory-reviewernotes-adapter)
    in `reviewer.notes`.
 3. **Scope (`scope`)**: repo-relative globs `mitosis:fixer` may edit (`["**"]` at git root,
    never `["./**"]`). If `--scope` was omitted, propose `<repo-relative-target>/**` (or
@@ -103,6 +103,7 @@ with `{ scriptPath: "<resolved improve.js path>", args: { ... } }`:
 }
 ```
 
+- For the multi-axis review panel, `reviewer` carries `panel` in place of `name`.
 - Pass `maxRounds` (`1..20`), `scope`, `out`, `allowGitInit`, `finalize`, or `decision`
   only when applicable.
 - Follow [loopContract.md](references/loopContract.md#3-fail-closed-execution-and-task-waiting)

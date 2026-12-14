@@ -30,34 +30,44 @@ with `mitosis:fixer` as the scoped fix worker.
   `<git_root>/.scratch/workflows/improve/<repo-rel-target-slug>` and exempts `.scratch/`
   from its untracked-file cap and out-of-scope violation checks. Pass `"out"` when the
   user wants artifacts stored elsewhere.
-- **Anti-Goodhart negative boundary invariants**: mechanical `SCOPE` globs bound which files may change, not whether an edit games verification; enforce item 5 of §2 below even when tests or linter configs fall inside `SCOPE`.
+- **Anti-Goodhart negative boundary invariants**: mechanical `SCOPE` globs bound which files may change, not whether an edit games verification; enforce item 3 of §2 below even when tests or linter configs fall inside `SCOPE`.
 
-## 2. Mandatory `reviewer.notes` adapter for `mitosis:code-review`
+## 2. Multi-axis review panel and mandatory `reviewer.notes` adapter
 
-Inner review subagents inside `workflows/improve.js` see only the workflow prompt,
-`reviewer.notes`, and the invoked reviewer skill/agent — they do not read this file.
-Whenever `reviewer.name` is `mitosis:code-review` (or `mitosis:code-reviewer` /
-`mitosis:security-auditor`), include the following adapter rules verbatim (substituting
-the pinned target) inside `args.reviewer.notes`:
+Run `mitosis:code-review`'s axes as an agent panel: the loop dispatches every member in
+parallel each round, gives each the ledger (sticky `rejected` rulings and user decisions
+included), and merges their reports into one review, keeping one ledger entry at the higher
+severity when members file a finding under the same id:
+
+```json
+"reviewer": {
+  "kind": "agent",
+  "notes": "<adapter rules below, with the pinned target>",
+  "panel": [
+    { "name": "mitosis:code-reviewer", "label": "spec", "notes": "Spec axis only; requirements: <sources>" },
+    { "name": "mitosis:code-reviewer", "label": "standards", "notes": "Standards axis only" },
+    { "name": "mitosis:security-auditor", "label": "security", "notes": "Security axis" }
+  ]
+}
+```
+
+Name the `Spec` member's requirement sources (the user's request, PR description, issues
+referenced in commit messages, specs or maps under `docs/`, `specs/` or `.scratch/`). Include
+the `security` member whenever the target touches authentication, secrets, permissions,
+untrusted input, external calls, cryptography, or subprocess/filesystem boundaries.
+
+Review agents inside `workflows/improve.js` see only the workflow prompt, `reviewer.notes`,
+their panel assignment, and their own agent instructions — they do not read this file.
+Whenever the reviewer is the panel, `mitosis:code-reviewer`, or `mitosis:security-auditor`,
+include the following adapter rules verbatim (substituting the pinned target) inside
+`args.reviewer.notes`:
 
 1. **Pinned target**:
    - Branch / PR mode (`--pr` or branch diff): review `git diff <merge-base>...HEAD`
      together with uncommitted working-tree fix hunks accumulated since baseline (`git diff <baseline-sha>`), restricted to `SCOPE`. Never substitute bare uncommitted WIP when `<merge-base>...HEAD` is clean.
    - Directory / module / skill mode: review the files matching `SCOPE`
      under `<target>` (plus current working-tree fix diffs on round 2+).
-2. **Wave-1 specialist trampoline (`mode: "dispatch"`)**: workflow subagents at depth 1
-   do not have the `Agent` tool. When running `mitosis:code-review`, do **not** fall back
-   to single-agent inline passes: on wave 0 return `mode: "dispatch"` with specialist
-   entries for `mitosis:code-reviewer` (separate `Spec` and `Standards` axis prompts) and,
-   whenever the target touches authentication, secrets, permissions, untrusted input,
-   external calls, cryptography, or subprocess/filesystem boundaries,
-   `mitosis:security-auditor` (`Security` axis). Consolidate and deduplicate overlapping
-   `file:line` findings in wave 2 (`mode: "direct"`).
-3. **Forward sticky `rejected` rulings to specialists**: copy every `rejected` entry
-   (`id` and `verdict_reason`) plus `ledger.decisions` from the ledger block into each
-   wave-1 specialist prompt so stateless specialists verify fixes without re-flagging
-   overruled hypotheses unless genuinely new evidence (`new_evidence: true`) exists.
-4. **Severity mapping onto `REVIEW_SCHEMA` (`critical | major | minor | info`)**:
+2. **Severity mapping onto `REVIEW_SCHEMA` (`critical | major | minor | info`)**:
    - `Blocking` (`Spec` / `Standards` confirmed defect, contract miss, documented-standard
      hard violation, newly introduced accidental complexity degrading code health, or
      in-scope test deletion/skipping, assertion loosening, subject-under-test mocking, or
@@ -71,7 +81,7 @@ the pinned target) inside `args.reviewer.notes`:
      `info` (advisory only; never inflate `Nit:` or unverified `Suspected` to `major` or
      `critical`, which would force `mitosis:fixer` churn).
 
-5. **Anti-Goodhart negative boundaries (gate-tampering is `critical`)**: a positive
+3. **Anti-Goodhart negative boundaries (gate-tampering is `critical`)**: a positive
    "checks pass / findings drop" signal is valid only alongside intact verification
    boundaries. Inspect changed file paths and diff hunks inside `SCOPE` (never via brittle
    regexes over commit messages or heredoc prose) and flag as `critical` any fix hunk that:

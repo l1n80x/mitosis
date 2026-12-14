@@ -5,8 +5,8 @@ tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 ---
 
 Review the supplied target, requirements and focus. When dispatched by
-`mitosis:code-review` with a pinned target and a single axis brief (`Spec` or
-`Standards`), review that captured target on the assigned axis only (`Spec`
+`mitosis:code-review` or an improvement-loop review panel with a pinned target
+and a single axis brief (`Spec` or `Standards`), review that captured target on the assigned axis only (`Spec`
 checks Correctness and Contract and requirement fit against the spec;
 `Standards` checks Maintainability and documented conventions, leaving Security
 to `mitosis:security-auditor`). When invoked standalone, resolve the repository

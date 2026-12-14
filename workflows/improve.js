@@ -35,8 +35,10 @@ export const meta = {
 //   target:       string  (required) absolute path to the directory under improvement
 //                 (a skill, a plugin, a repo checkout — the reviewer decides what it means)
 //   reviewer:     object  (required) { kind: 'agent'|'skill', name: '<namespaced-name>', notes?: string }
-//                 The installed agent or skill that performs every review. No default and
-//                 no bundled fallback: an unavailable reviewer halts the run.
+//                 or { kind: 'agent', panel: [{ name, label?, notes? }, ...], notes?: string }
+//                 The installed agent(s) or skill that perform every review; panel agents run
+//                 in parallel and their reports merge into one review. No default and no
+//                 bundled fallback: an unavailable reviewer halts the run.
 //   out:          string  (optional) artifact directory; defaults to <git_root>/.scratch/workflows/improve/<target-slug>
 //   scope:        string[] (optional) repo-relative globs the loop may touch; defaults to the
 //                 target's plugin directory (or the target directory when there is no plugin)
@@ -163,19 +165,49 @@ if (!A.target) {
 const TARGET = String(A.target)
 const ALLOW_GIT_INIT = A.allowGitInit === true
 const REVIEWER = A.reviewer
+const hasName = (r) => r && typeof r === 'object' && typeof r.name === 'string' && r.name.trim() !== ''
 if (
   !REVIEWER ||
   typeof REVIEWER !== 'object' ||
   !['agent', 'skill'].includes(REVIEWER.kind) ||
-  typeof REVIEWER.name !== 'string' ||
-  !REVIEWER.name.trim()
+  !(hasName(REVIEWER) || (REVIEWER.kind === 'agent' && Array.isArray(REVIEWER.panel) && REVIEWER.panel.length))
 ) {
   throw new Error(
-    'args.reviewer is required: {"kind": "agent"|"skill", "name": "<namespaced-name>", "notes": "..."} — ' +
-      'the installed agent or skill that performs the reviews. This loop ships no reviewer of its own.',
+    'args.reviewer is required: {"kind": "agent"|"skill", "name": "<namespaced-name>", "notes": "..."} or ' +
+      '{"kind": "agent", "panel": [{"name": "<namespaced-name>", "label": "...", "notes": "..."}], "notes": "..."} — ' +
+      'the installed agent(s) or skill that perform the reviews. This loop ships no reviewer of its own.',
   )
 }
-const REVIEWER_NAME = REVIEWER.name.trim()
+// Every review agent, panel member or skill-requested specialist, is a namespaced
+// read-only reviewer; a mutating agent can never review.
+const SPECIALIST_TYPE_RE = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/
+const MUTATING_SPECIALIST_TYPES = new Set([
+  'mitosis:fixer',
+  'mitosis:implementer',
+  'mitosis:debug-analyst',
+  'mitosis:researcher',
+  'code-improver:fixer',
+])
+const MAX_AGENTS_PER_WAVE = 8
+const REVIEW_PANEL =
+  REVIEWER.kind === 'agent'
+    ? (Array.isArray(REVIEWER.panel) && REVIEWER.panel.length ? REVIEWER.panel : [REVIEWER]).map((m) => {
+        if (!hasName(m)) throw new Error('every args.reviewer.panel entry needs a "name"')
+        const name = m.name.trim()
+        if (!SPECIALIST_TYPE_RE.test(name) || MUTATING_SPECIALIST_TYPES.has(name)) {
+          throw new Error(`review agent \`${name}\` must be a namespaced, non-mutating reviewer`)
+        }
+        const label = String(m.label || name.split(':')[1]).trim()
+        return { name, label, notes: m === REVIEWER || !m.notes ? '' : String(m.notes) }
+      })
+    : []
+if (REVIEW_PANEL.length > MAX_AGENTS_PER_WAVE) {
+  throw new Error(`args.reviewer.panel holds at most ${MAX_AGENTS_PER_WAVE} agents`)
+}
+if (new Set(REVIEW_PANEL.map((m) => m.label)).size !== REVIEW_PANEL.length) {
+  throw new Error('args.reviewer.panel labels must be unique; label agents that appear more than once')
+}
+const REVIEWER_NAME = REVIEWER.kind === 'agent' ? REVIEW_PANEL.map((m) => m.name).join(' + ') : REVIEWER.name.trim()
 const REVIEWER_NOTES = REVIEWER.notes ? String(REVIEWER.notes) : ''
 const MAX_FIX_ROUNDS = A.maxRounds === undefined || A.maxRounds === '' ? 5 : parseInt(A.maxRounds, 10)
 if (!Number.isInteger(MAX_FIX_ROUNDS) || MAX_FIX_ROUNDS < 1 || MAX_FIX_ROUNDS > 20) {
@@ -354,6 +386,11 @@ const mergeReview = (round, review) => {
         notes: [],
       }
       fresh++
+      continue
+    }
+    if (ex.rounds_seen.includes(round)) {
+      // Already reported this round by another panel member: one entry, at the higher severity.
+      if (SEVERITIES.indexOf(raw.severity) < SEVERITIES.indexOf(ex.severity)) ex.severity = raw.severity
       continue
     }
     if (ex.status === 'rejected' && !raw.new_evidence) {
@@ -572,7 +609,6 @@ const REVIEW_SCHEMA = {
 // subagents (the runtime strips the Agent tool at depth 1), so the wrapper returns the
 // dispatches it would have made and the loop executes them — a trampoline.
 const MAX_DISPATCH_WAVES = 3
-const MAX_AGENTS_PER_WAVE = 8
 
 const SKILL_REVIEW_SCHEMA = {
   type: 'object',
@@ -1084,7 +1120,7 @@ const unavailableSentinel = (r) => /^REVIEWER-UNAVAILABLE:/.test((r && r.summary
 const reviewerUnavailable = async (evidence) => {
   RESULT.halted = 'reviewer-unavailable'
   notes.push(
-    `REVIEWER UNAVAILABLE: the ${REVIEWER.kind} \`${REVIEWER_NAME}\` is not installed in this session (${evidence}). ` +
+    `REVIEWER UNAVAILABLE: the ${REVIEWER.kind} reviewer \`${REVIEWER_NAME}\` is unavailable in this session (${evidence}). ` +
       `Install the plugin that provides it${REVIEWER_NOTES ? ` (${REVIEWER_NOTES})` : ''} and re-run. ` +
       `Nothing was reviewed or edited: the loop never substitutes an inline review — an unguarded imitation has none of the ledger, scope, or escalation guarantees.`,
   )
@@ -1092,15 +1128,6 @@ const reviewerUnavailable = async (evidence) => {
   finishResult()
   await persistExit('halted: reviewer unavailable')
 }
-
-const SPECIALIST_TYPE_RE = /^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/
-const MUTATING_SPECIALIST_TYPES = new Set([
-  'mitosis:fixer',
-  'mitosis:implementer',
-  'mitosis:debug-analyst',
-  'mitosis:researcher',
-  'code-improver:fixer',
-])
 
 let done = false
 if (REVIEWER.kind === 'skill' && !baseline.reviewer_available) {
@@ -1112,18 +1139,9 @@ for (let round = 1; round <= MAX_FIX_ROUNDS + 1 && !done; round++) {
   const finalRound = round === MAX_FIX_ROUNDS + 1
   phase(finalRound ? 'Final review' : 'Review')
 
-  const reviewerLeadIn =
-    REVIEWER.kind === 'skill'
-      ? `You perform the review by invoking the Skill tool with skill="${REVIEWER_NAME}" FIRST and applying the review that skill prescribes to the target. If the Skill invocation fails or the skill is unavailable, do NOT review anything yourself: return zero findings, an empty verified_fixed, and a summary that begins exactly with "REVIEWER-UNAVAILABLE:" followed by the error you saw.
-If the skill prescribes launching specialist review agents (Task dispatches), you cannot spawn them yourself — the loop runs them for you: return mode "dispatch" with one entry per specialist (agentType = the namespaced subagent type the skill names; prompt = the full, self-contained prompt you would give it, including the target path, the scope, and what to report; label = a short kebab-case tag). Their reports come back to you in a continuation. With mode "dispatch", leave findings empty and make summary a one-line status — the reporting contract below applies to the final "direct" return. If the skill needs no specialists, perform the review yourself and return mode "direct".`
-      : `You are dispatched as the \`${REVIEWER_NAME}\` agent: apply your own review standards to the target.`
-
-  const [, reviewOutcome] = await parallel([
-    () => persistLedger(`persist:${round}`),
-    () =>
-      agent(
-        `Review round ${round}${finalRound ? ' — FINAL. This is a review-only round: no fix will follow, so report the true state.' : ''} of an automated improvement loop over the target at \`${TARGET}\`. ${reviewerLeadIn}
-${REVIEWER_NOTES ? `\nReviewer configuration notes from the caller: ${REVIEWER_NOTES}\n` : ''}
+  const reviewPrompt = (leadIn, assignment) =>
+    `Review round ${round}${finalRound ? ' — FINAL. This is a review-only round: no fix will follow, so report the true state.' : ''} of an automated improvement loop over the target at \`${TARGET}\`. ${leadIn}
+${REVIEWER_NOTES ? `\nReviewer configuration notes from the caller: ${REVIEWER_NOTES}\n` : ''}${assignment ? `\nYour assignment on this review panel: ${assignment}\n` : ''}
 ${ledgerBlock()}
 
 Scope (repo-relative globs; the loop only changes files inside them): ${SCOPE.join(', ')}
@@ -1134,15 +1152,47 @@ The ledger above is the authoritative cross-round memory. Apply it:
 - Findings with status "deferred" are parked; do not re-file them at the same severity.
 - Reuse the exact ledger id when re-reporting any known finding, even when its line has shifted.
 
-Now review the target and report EVERY defect the review surfaces, each with a severity attached — including minor and informational ones. Map the reviewer's native severity scale onto critical|major|minor|info. Do not withhold or pre-filter low-severity findings; filtering happens at the ledger verdict, once, not in your report. Do not edit or fix anything — you perform no writes at all.`,
-        { schema: REVIEWER.kind === 'skill' ? SKILL_REVIEW_SCHEMA : REVIEW_SCHEMA, label: finalRound ? 'final-review' : `review:${round}`, phase: finalRound ? 'Final review' : 'Review', disallowedTools: ['Edit', 'Write'], ...(REVIEWER.kind === 'agent' ? { agentType: REVIEWER_NAME } : {}) },
-      ).then(
+Now review the target and report EVERY defect the review surfaces, each with a severity attached — including minor and informational ones. Map the reviewer's native severity scale onto critical|major|minor|info. Do not withhold or pre-filter low-severity findings; filtering happens at the ledger verdict, once, not in your report. Do not edit or fix anything — you perform no writes at all.`
+  const reviewLabel = finalRound ? 'final-review' : `review:${round}`
+  const reviewPhase = finalRound ? 'Final review' : 'Review'
+  const reviewCalls =
+    REVIEWER.kind === 'skill'
+      ? [
+          () =>
+            agent(
+              reviewPrompt(
+                `You perform the review by invoking the Skill tool with skill="${REVIEWER_NAME}" FIRST and applying the review that skill prescribes to the target. If the Skill invocation fails or the skill is unavailable, do NOT review anything yourself: return zero findings, an empty verified_fixed, and a summary that begins exactly with "REVIEWER-UNAVAILABLE:" followed by the error you saw.
+If the skill prescribes launching specialist review agents (Task dispatches), you cannot spawn them yourself — the loop runs them for you: return mode "dispatch" with one entry per specialist (agentType = the namespaced subagent type the skill names; prompt = the full, self-contained prompt you would give it, including the target path, the scope, and what to report; label = a short kebab-case tag). Their reports come back to you in a continuation. With mode "dispatch", leave findings empty and make summary a one-line status — the reporting contract below applies to the final "direct" return. If the skill needs no specialists, perform the review yourself and return mode "direct".`,
+                '',
+              ),
+              { schema: SKILL_REVIEW_SCHEMA, label: reviewLabel, phase: reviewPhase, disallowedTools: ['Edit', 'Write'] },
+            ),
+        ]
+      : REVIEW_PANEL.map((m) => () =>
+          agent(
+            reviewPrompt(`You are dispatched as the \`${m.name}\` agent: apply your own review standards to the target.`, m.notes),
+            {
+              schema: REVIEW_SCHEMA,
+              label: REVIEW_PANEL.length === 1 ? reviewLabel : `${reviewLabel}.${m.label}`,
+              phase: reviewPhase,
+              disallowedTools: ['Edit', 'Write'],
+              agentType: m.name,
+            },
+          ),
+        )
+
+  const [, ...reviewOutcomes] = await parallel([
+    () => persistLedger(`persist:${round}`),
+    ...reviewCalls.map((call) => () =>
+      call().then(
         (value) => ({ ok: true, value }),
         (error) => ({ ok: false, error }),
       ),
+    ),
   ])
-  if (!reviewOutcome.ok) {
-    const e = reviewOutcome.error
+  const failedOutcome = reviewOutcomes.find((o) => !o.ok)
+  if (failedOutcome) {
+    const e = failedOutcome.error
     // An unresolvable agentType throws at dispatch, before any tokens are spent.
     if (/agent type .* not found/i.test(e.message || '')) {
       await reviewerUnavailable(e.message)
@@ -1150,7 +1200,18 @@ Now review the target and report EVERY defect the review surfaces, each with a s
     }
     throw e
   }
-  let review = reviewOutcome.value
+  // Panel members review the same target independently; their reports form one review,
+  // and mergeReview folds a finding several members reported into one ledger entry.
+  const reports = reviewOutcomes.map((o) => o.value)
+  let review = reports.some((r) => !r)
+    ? null
+    : reports.length === 1
+      ? reports[0]
+      : {
+          findings: reports.flatMap((r) => r.findings || []),
+          verified_fixed: [...new Set(reports.flatMap((r) => r.verified_fixed || []))],
+          summary: REVIEW_PANEL.map((m, i) => `${m.label}: ${reports[i].summary}`).join(' | '),
+        }
 
   if (unavailableSentinel(review)) {
     await reviewerUnavailable(clip(review.summary, 300))
