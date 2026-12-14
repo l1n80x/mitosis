@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFile, spawnSync } = require('node:child_process');
 const { realpathNearestExisting, writeAtomic } = require('./mitosis-config.js');
+const { handleRepowikiPreflight, handleRepowikiFinalize } = require('./repowikiEngine.js');
 
 const MECHANICAL_HEADER_PREFIX = '<!--mitosis-io:';
 const MECHANICAL_HEADER_SUFFIX = '-->';
@@ -14,6 +15,8 @@ const ALLOWED_OPS = new Set([
   'improve_baseline',
   'improve_exit',
   'patch_run_runner',
+  'repowiki_preflight',
+  'repowiki_finalize',
 ]);
 
 const NULL_HOOKS_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null';
@@ -769,6 +772,10 @@ async function executeMechanicalOp(spec, ctx = {}) {
       return handleImproveExit(spec, ctx);
     case 'patch_run_runner':
       return handlePatchRunRunner(spec, ctx);
+    case 'repowiki_preflight':
+      return handleRepowikiPreflight(spec, ctx);
+    case 'repowiki_finalize':
+      return handleRepowikiFinalize(spec, ctx);
     default:
       throw new Error(`Unsupported MechanicalOp: ${String(spec.op)}`);
   }

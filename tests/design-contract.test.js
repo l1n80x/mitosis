@@ -75,6 +75,7 @@ for (const skillState of ['missing', 'reformatted']) {
         const expected = mode === 'review' ? '' : getMitosisInstructions(mode);
         for (const script of ['mitosis-activate.js', 'mitosis-subagent.js']) {
           const result = spawnSync(process.execPath, [path.join(fixture, 'hooks', script)], {
+            cwd: fixture,
             env: { ...env, MITOSIS_DEFAULT_MODE: mode },
             input: JSON.stringify({ source: 'resume' }), encoding: 'utf8',
           });

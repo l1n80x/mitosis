@@ -58,6 +58,7 @@ fs.rmSync(migrationHome, { recursive: true, force: true });
 
 function run(script, env, input = '') {
   return spawnSync(process.execPath, [path.join(root, 'hooks', script)], {
+    cwd: temp,
     env: {
       ...process.env,
       CLAUDE_PLUGIN_ROOT: '', PLUGIN_DATA: '', COPILOT_PLUGIN_DATA: '', QODER_SESSION_ID: '',
@@ -102,6 +103,7 @@ function runInProcess(script, env, input = '') {
     } else if (script === 'mitosis-activate.js') {
       let payload = {};
       try { payload = JSON.parse(input) || {}; } catch {}
+      if (payload && typeof payload === 'object' && !payload.cwd) payload = { ...payload, cwd: temp };
       activateMod.activate(payload);
     } else if (script === 'mitosis-subagent.js') {
       subagentMod.handleSubagent(input);
