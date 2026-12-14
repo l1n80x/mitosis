@@ -458,3 +458,51 @@ test('checkBundle.js rejects PreToolUse/PostToolUse missing matcher and hook scr
   assert.match(res.stdout, /PreToolUse\[0\] event "PreToolUse" requires a matcher/);
   assert.match(res.stdout, /missing referenced script hooks\/escaped-link\.js/);
 });
+
+
+test('surfaceCatalog unifies EXPECTED_AGENTS/WORKFLOWS and ROLE_IDENTITY_SKILLS across checkBundle and deployDsh and rejects unmapped agents or user-only skills', (t) => {
+  const catalogPath = path.join(root, 'scripts', 'surfaceCatalog.js');
+  const catalog = require(catalogPath);
+
+  const checkBundleSrc = fs.readFileSync(path.join(root, 'scripts', 'checkBundle.js'), 'utf8');
+  const deployDshSrc = fs.readFileSync(path.join(root, 'scripts', 'deployDsh.js'), 'utf8');
+  assert.doesNotMatch(checkBundleSrc, /^const EXPECTED_AGENTS\s*=/m);
+  assert.doesNotMatch(deployDshSrc, /^const ROLE_IDENTITY_SKILLS\s*=/m);
+  assert.doesNotMatch(deployDshSrc, /^function extractExportedMeta\b/m);
+
+  const validSkills = new Set(
+    fs
+      .readdirSync(path.join(root, 'skills'), { withFileTypes: true })
+      .filter((e) => e.isDirectory() && fs.existsSync(path.join(root, 'skills', e.name, 'SKILL.md')))
+      .map((e) => e.name),
+  );
+  assert.deepEqual(catalog.validateRoleIdentitySkills(validSkills), []);
+
+  // Missing agent entry + unknown skill + user-only skill must all be caught
+  const brokenRoleMap = { ...catalog.ROLE_IDENTITY_SKILLS };
+  delete brokenRoleMap['wiki-writer'];
+  brokenRoleMap['ghost-agent'] = ['tdd'];
+  brokenRoleMap.architect = ['non-existent-skill', 'mitosis'];
+  const errs = catalog.validateRoleIdentitySkills(validSkills, catalog.EXPECTED_AGENTS, brokenRoleMap, catalog.USER_ONLY_SKILLS);
+  assert.ok(errs.some((e) => e.includes('missing') && e.includes('wiki-writer')));
+  assert.ok(errs.some((e) => e.includes('extra') && e.includes('ghost-agent')));
+  assert.ok(errs.some((e) => e.includes('unknown skill') && e.includes('non-existent-skill')));
+  assert.ok(errs.some((e) => e.includes('user-only skill') && e.includes('mitosis')));
+
+  // End-to-end checkBundle failure when surfaceCatalog ROLE_IDENTITY_SKILLS misses an agent
+  const dir = sandbox(t);
+  const bundle = buildBundle(root, path.join(dir, 'catalog-drift-bundle'));
+  const bundleCatalogPath = path.join(bundle, 'scripts', 'surfaceCatalog.js');
+  fs.writeFileSync(
+    bundleCatalogPath,
+    fs.readFileSync(bundleCatalogPath, 'utf8').replace("'wiki-writer': [],", ''),
+    'utf8',
+  );
+  const res = checkBundleFast(bundle);
+  assert.notEqual(res.status, 0);
+  assert.match(res.stdout, /ROLE_IDENTITY_SKILLS.*wiki-writer/);
+
+  const summary = catalog.buildWorkflowToolSummary(['improve', 'audit-context']);
+  assert.match(summary.toolDescription, /2 deterministic Mitosis multi-agent PTC workflows \(audit-context, improve\)/);
+  assert.equal(summary.workflowParamDescription, 'Mitosis workflow to run: audit-context | improve.');
+});

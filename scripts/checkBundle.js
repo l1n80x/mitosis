@@ -8,8 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-
-const EXPECTED_WORKFLOWS = new Set(['improve', 'spec-compliance', 'audit-context', 'validate-patch', 'repowiki-sync']);
+const DEFAULT_SURFACE_CATALOG = require('./surfaceCatalog');
 const ALLOWED_PLUGIN_KEYS = new Set([
   'name',
   'version',
@@ -94,20 +93,6 @@ const UNICODE_SCAN_BINARY_EXTS = new Set([
   '.otf',
   '.pyc',
 ]);
-const WORKFLOW_REF_ALLOWED_DOCS = new Set([
-  'skills/code-improver/SKILL.md',
-  'skills/code-improver/references/loopContract.md',
-  'skills/spec-audit/SKILL.md',
-  'skills/audit-map/SKILL.md',
-  'skills/repowiki/SKILL.md',
-  'skills/patch-validation/SKILL.md',
-  'skills/deliberate/SKILL.md',
-  'skills/deliberate/reference.md',
-  'README.md',
-  'README_zh.md',
-  'NOTICE',
-]);
-
 const ALLOWED_SKILL_KEYS = new Set([
   'name',
   'description',
@@ -117,32 +102,7 @@ const ALLOWED_SKILL_KEYS = new Set([
   'metadata',
   'license',
 ]);
-const USER_ONLY_SKILLS = new Set([
-  'mitosis',
-  'tracker-setup',
-]);
-const MODEL_ONLY_SKILLS = new Set(['doc-standard']);
-
 const ALLOWED_AGENT_KEYS = new Set(['name', 'description', 'tools', 'color']);
-const EXPECTED_AGENTS = new Set([
-  'architect',
-  'code-reviewer',
-  'debug-analyst',
-  'fixer',
-  'function-analyzer',
-  'implementer',
-  'perf-analyst',
-  'researcher',
-  'security-auditor',
-  'skill-reviewer',
-  'spec-checker',
-  'task-validator',
-  'wiki-writer',
-]);
-const ARTIFACT_ONLY_NO_BASH_AGENTS = new Set(['architect', 'function-analyzer', 'spec-checker', 'wiki-writer']);
-const ARTIFACT_ONLY_NO_BASH_TOOLS = new Set(['Read', 'Write', 'Edit', 'Grep', 'Glob']);
-const REQUIRED_INCREMENTAL_AGENT_TOOLS = ['Read', 'Write', 'Edit', 'Grep', 'Glob'];
-const DELEGATION_TOOLS = new Set(['Agent', 'Task', 'SendMessage', 'TeamCreate']);
 
 const RETIRED_SKILL_DIRS = new Set([
   'workflow',
@@ -1464,6 +1424,15 @@ function collectFilesRecursive(dirPath, predicate) {
 
 // --- Workflow Validator Resolution ---
 
+function loadSurfaceCatalog(rootDir) {
+  const candidate = path.join(rootDir, 'scripts', 'surfaceCatalog.js');
+  if (fs.existsSync(candidate)) {
+    delete require.cache[require.resolve(candidate)];
+    return require(candidate);
+  }
+  return DEFAULT_SURFACE_CATALOG;
+}
+
 function loadValidateWorkflows(rootDir) {
   const candidates = [
     path.join(__dirname, 'validateWorkflows.js'),
@@ -2012,6 +1981,19 @@ function validateHookManifests(rootDir, errors) {
 
 function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
   const ROOT = path.resolve(rootDir);
+  const {
+    EXPECTED_WORKFLOWS,
+    WORKFLOW_REF_ALLOWED_DOCS,
+    USER_ONLY_SKILLS,
+    MODEL_ONLY_SKILLS,
+    EXPECTED_AGENTS,
+    ARTIFACT_ONLY_NO_BASH_AGENTS,
+    ARTIFACT_ONLY_NO_BASH_TOOLS,
+    REQUIRED_INCREMENTAL_AGENT_TOOLS,
+    DELEGATION_TOOLS,
+    ROLE_IDENTITY_SKILLS,
+    validateRoleIdentitySkills,
+  } = loadSurfaceCatalog(ROOT);
   const errors = [];
   const check = (condition, message) => {
     if (!condition) errors.push(message);
@@ -2113,6 +2095,9 @@ function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
   );
 
   const SKILLS_SET = new Set(skillsMap.keys());
+  for (const roleErr of validateRoleIdentitySkills(SKILLS_SET, EXPECTED_AGENTS, ROLE_IDENTITY_SKILLS, USER_ONLY_SKILLS)) {
+    errors.push(roleErr);
+  }
   const NAMED_SURFACES = [
     ['skills', SKILLS_SET],
     ['agents', AGENTS],

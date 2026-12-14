@@ -29,6 +29,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
 const { parseFrontmatterYaml } = require('./checkBundle');
+const { ROLE_IDENTITY_SKILLS, extractExportedMeta, buildWorkflowToolSummary } = require('./surfaceCatalog');
 
 const BUNDLE_NAME = '@local/dsh-mitosis';
 
@@ -302,64 +303,6 @@ function extractMarkdownDocument(markdown, fileLabel) {
     frontmatter,
     body: String(match[2] || '').trim(),
   };
-}
-
-function extractExportedMeta(source, fileLabel) {
-  const match = /\bexport\s+const\s+meta\s*=\s*\{/.exec(source);
-  if (!match) throw new Error(`Could not locate "export const meta = {" in ${fileLabel}`);
-  const braceStart = source.indexOf('{', match.index);
-  let depth = 0;
-  let quote = null;
-  let inLineComment = false;
-  let inBlockComment = false;
-  let endIdx = -1;
-  for (let i = braceStart; i < source.length; i += 1) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (inLineComment) {
-      if (ch === '\n') inLineComment = false;
-      continue;
-    }
-    if (inBlockComment) {
-      if (ch === '*' && next === '/') {
-        inBlockComment = false;
-        i += 1;
-      }
-      continue;
-    }
-    if (quote) {
-      if (ch === '\\') {
-        i += 1;
-      } else if (ch === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      inLineComment = true;
-      i += 1;
-      continue;
-    }
-    if (ch === '/' && next === '*') {
-      inBlockComment = true;
-      i += 1;
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === '`') {
-      quote = ch;
-    } else if (ch === '{') {
-      depth += 1;
-    } else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        endIdx = i;
-        break;
-      }
-    }
-  }
-  if (endIdx === -1) throw new Error(`Unclosed meta literal in ${fileLabel}`);
-  const literal = source.slice(braceStart, endIdx + 1);
-  return vm.runInNewContext(`(${literal})`, Object.create(null), { filename: fileLabel });
 }
 
 function detectDshCliRoot(explicitRoot) {
@@ -755,16 +698,16 @@ function buildBundleIndexSource({
     '}',
     '',
     'function createMitosisWorkflowTool(wfCtx) {',
+    '  const wfToolSummary = ' + JSON.stringify(buildWorkflowToolSummary(workflows.map((w) => w.name))) + ';',
     '  return makeToolDefinition({',
     '    name: "mitosis_workflow",',
-    '    description:',
-    '      "Run one of the 5 deterministic Mitosis multi-agent PTC workflows (audit-context, improve, repowiki-sync, spec-compliance, validate-patch) with tool-isolated specialist subagents.",',
+    '    description: wfToolSummary.toolDescription,',
     '    parameters: {',
     '      workflow: {',
     '        type: "string",',
     '        required: true,',
     '        enum: WORKFLOW_NAMES,',
-    '        description: "Mitosis workflow to run: audit-context | improve | repowiki-sync | spec-compliance | validate-patch.",',
+    '        description: wfToolSummary.workflowParamDescription,',
     '      },',
     '      args: {',
     '        type: "object",',
@@ -1719,22 +1662,6 @@ function discoverMitosisSkills(mitosisRoot) {
 // dispatcher skills that spawn the worker (code-review, code-improver, audit-map,
 // spec-audit, patch-validation). Deep reference links (../skills/<sk>/...) resolve
 // to absolute paths in the persona text and are read directly with `read`.
-const ROLE_IDENTITY_SKILLS = {
-  architect: ['case-check', 'codebase-design', 'doc-standard', 'domain-modeling', 'mitosis-review', 'statechart', 'tdd'],
-  'code-reviewer': ['case-check', 'codebase-design', 'mitosis-review', 'sharp-edges'],
-  'debug-analyst': ['case-check', 'diagnosing-bugs', 'property-testing', 'statechart', 'tdd', 'verify-harness'],
-  fixer: ['diagnosing-bugs', 'sharp-edges', 'skill-craft', 'tdd'],
-  'function-analyzer': [],
-  implementer: ['case-check', 'codebase-design', 'doc-standard', 'property-testing', 'sharp-edges', 'skill-craft', 'statechart', 'tdd', 'ui-design', 'verify-harness'],
-  'perf-analyst': ['context-management', 'diagnosing-bugs', 'verify-harness'],
-  researcher: ['context-management', 'doc-standard', 'research', 'tdd'],
-  'security-auditor': ['case-check', 'sharp-edges'],
-  'skill-reviewer': ['agents-md', 'doc-standard', 'prompt-brief', 'skill-craft'],
-  'spec-checker': [],
-  'task-validator': ['case-check', 'context-management', 'property-testing', 'tdd', 'verify-harness'],
-  'wiki-writer': [],
-};
-
 function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
   return String(text).replace(/(\/?)mitosis:([a-z0-9-]+)/g, (full, slash, token) => {
     if (skillSet.has(token)) {
