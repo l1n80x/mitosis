@@ -57,4 +57,4 @@ at once.
 ```
 
 ## 5. Re-Verify Description Before Landing or Shipping
-Changes often evolve significantly during review fix rounds (`Round >= 2` in `/mitosis:work` or Step 3 in `/mitosis:ship`). Always re-read and update the commit or PR description *after* review fixes land so the final recorded message matches the code that actually ships.
+Changes often evolve significantly during review fix rounds (`Round >= 2` in `/mitosis:work` or `/mitosis:ship`). Always re-read and update the commit or PR description *after* review fixes land so the final recorded message matches the code that actually ships.

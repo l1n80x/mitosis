@@ -19,12 +19,9 @@ for another. A review authorizes neither fixes nor publication.
 
 Delegation: with authorized delegation, run axes as parallel sub-agents from the
 same captured target — `mitosis:code-reviewer` for Standards and Spec,
-`mitosis:security-auditor` for Security. Standalone and whole-branch (`/mitosis:ship`)
-reviews run the selected axes in parallel from the pinned target, whereas gated
-per-ticket workflows (`/mitosis:work`) run `Spec` first and skip non-blocking
-`Standards` smell enumeration on code being rewritten when a spec or core-design
-defect already requires a rewrite, while `Security` still runs whenever the
-change touches a trust boundary even if `Spec` found a defect. When invoked
+`mitosis:security-auditor` for Security — skipping non-blocking `Standards`
+smell enumeration on code that a `Spec` or core-design defect already requires
+rewriting. When invoked
 inside an automated workflow review wave that withholds `Agent` and offers a
 specialist trampoline (`mode: "dispatch"`), return wave-1 dispatch entries for
 `mitosis:code-reviewer` (separate `Spec` and `Standards` prompts) and

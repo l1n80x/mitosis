@@ -42,7 +42,9 @@ Tracker operations (frontier query, claim, resolve) follow
 5. **Record**: a `## Resolution` on the ticket (answer or what landed, commits
    or diff, rulings made, verification run, assets linked), close it, append a
    linked gist to the map's Decisions so far.
-6. **Redraw**: ticket newly precise fog, wire new edges, mark tickets the
+6. **Redraw**: ticket newly precise fog, fold deferred Round 1 findings and
+   their paths into the next `implement` ticket as acceptance criteria to clear
+   first, wire new edges, mark tickets the
    resolution invalidated as superseded with reasons and links, rule a ticket
    out of scope when the answer places it past the destination. Reopen a
    decision only when its premise changes and it remains in scope.
@@ -115,25 +117,29 @@ judgment or unfamiliar code. Name the model explicitly.
 **Gate**, after the implementer reports done: capture the ticket's change set,
 check modified and newly created paths against the brief's owned files or
 directory globs and rule on any out-of-scope edits, then run
-`/mitosis:code-review` on the ticket's change set.
-Spec axis first, against the ticket's acceptance criteria and the map's
-decisions; when the ticket touches a trust boundary, run Security as well
-(Security is never skipped when the ticket touches a trust boundary, and a
-security-remediation ticket with authorized local execution may additionally run
-`/mitosis:patch-validation` for differential baseline-versus-patched proof
-across root-cause variants); a spec miss goes back before Standards quality is
-judged, otherwise run Standards axis next. The review runs from the captured target, not the implementer's summary.
+`/mitosis:code-review` on the captured target, not the implementer's summary,
+across all applicable axes in parallel — `Spec` against the ticket's
+acceptance criteria and the map's decisions, `Standards`, and `Security`
+whenever the ticket touches a trust boundary (a security-remediation ticket with authorized local execution may
+additionally run `/mitosis:patch-validation` for differential
+baseline-versus-patched proof across root-cause variants).
 For **Suspected (`needs evidence`)** findings, the controller runs the one-line
 check or reproduction command first to promote the item to **Blocking** or
-dismiss it before dispatching a fix round. Trigger a fix round only for
-**Blocking** findings: unmet `Spec` acceptance criteria, confirmed
-runtime/contract correctness defects, documented repo-standard hard violations,
-newly introduced accidental complexity that degrades code health, or
-`Critical`/`High` (and demonstrably exploitable `Medium`) `Security` findings.
-When only **`Nit:` (`non-blocking judgement call`)** items remain, record them
-in the ticket's `## Resolution` and advance to Landing without another fix
-round (see `mitosis:code-review` and
-[reviewPushback.md](../code-review/references/reviewPushback.md)).
+dismiss it. **Blocking** findings are unmet `Spec` acceptance criteria,
+confirmed runtime/contract correctness defects, documented repo-standard hard
+violations, newly introduced accidental complexity that degrades code health, or
+`Critical`/`High` (and demonstrably exploitable `Medium`) `Security` findings
+(see `mitosis:code-review` and
+[reviewPushback.md](../code-review/references/reviewPushback.md)):
+- **No Blocking findings**: record any **`Nit:` (`non-blocking judgement call`)**
+  items in `## Resolution` and advance to **Landing**.
+- **Round 1 Blocking findings the next ticket can absorb**: when commits are
+  authorized, the ticket's tests pass in the controller's own run, no finding
+  exposes a scope or root-cause problem or reopens a finding folded in from an
+  earlier ticket, and the next frontier ticket is a sequential `implement`
+  ticket in the same worktree, advance to **Landing**; **Redraw** folds the
+  findings into that ticket and `## Resolution` records the handoff.
+- **Otherwise**: enter **Fix loop**.
 
 **Fix loop**: when review at Round 1 (or any review round) exposes a
 fundamental scope or root-cause problem, split an oversized/multi-concern
@@ -190,7 +196,7 @@ summaries like `"Fix bug"` or `"Address review findings"`) and a
 self-contained What/Why/Shortcomings body that distills key `Rulings`, rejected
 alternatives and any `mitosis:` ceilings directly into the commit body so
 `git log` stands alone without `.scratch/` files; re-verify the description
-after review fix rounds ([changeDescriptions.md](../git-master/references/changeDescriptions.md)). `/mitosis:ship` Step 2 owns the whole-branch
+after review fix rounds ([changeDescriptions.md](../git-master/references/changeDescriptions.md)). `/mitosis:ship` owns the whole-branch
 `mitosis:task-validator` pass when closing an effort via `ship`;
 `/mitosis:work` runs `mitosis:task-validator` only when `Notes`
 explicitly request per-ticket validation or when the user closes work without
