@@ -3,8 +3,18 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFile, spawnSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 const { realpathNearestExisting, writeAtomic } = require('./mitosis-config.js');
+const {
+  SECRET_RESET_PATTERNS,
+  toPosix,
+  splitNul,
+  assertNoSymlinkPath,
+  isWithinCanonicalRoot,
+  assertConfinedWriteTarget,
+  execFileAsync,
+  runGit,
+} = require('./repoSandbox.js');
 const { handleRepowikiPreflight, handleRepowikiFinalize } = require('./repowikiEngine.js');
 
 const MECHANICAL_HEADER_PREFIX = '<!--mitosis-io:';
@@ -19,26 +29,8 @@ const ALLOWED_OPS = new Set([
   'repowiki_finalize',
 ]);
 
-const NULL_HOOKS_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null';
 const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEX_SHA_RE = /^[0-9a-f]{40,64}$/;
-
-const SECRET_RESET_PATTERNS = [
-  ':(glob)**/.env',
-  ':(glob)**/.env.*',
-  ':(glob)**/*.pem',
-  ':(glob)**/*.key',
-  ':(glob)**/*.p12',
-  ':(glob)**/*.pfx',
-  ':(glob)**/*credentials*',
-  ':(glob)**/*secret*',
-  ':(glob)**/id_rsa*',
-  ':(glob)**/id_ed25519*',
-  ':(glob)**/id_ecdsa*',
-  ':(glob)**/.npmrc',
-  ':(glob)**/.pypirc',
-  ':(glob)**/.netrc',
-];
 
 function withMechanicalOp(spec, fallbackPrompt) {
   const encoded = JSON.stringify(spec).replace(/-->/g, "--\\u003e");
@@ -66,81 +58,6 @@ function parseMechanicalOpHeader(promptText) {
   if (typeof spec.op !== 'string' || !ALLOWED_OPS.has(spec.op)) return null;
   const fallbackPrompt = nlIdx === -1 ? '' : promptText.slice(nlIdx + 1);
   return { spec, fallbackPrompt };
-}
-
-function toPosix(p) {
-  return String(p || '').split(path.sep).join('/');
-}
-
-function assertNoSymlinkPath(rawPath, baseCwd = process.cwd()) {
-  if (typeof rawPath !== 'string' || !rawPath.trim()) {
-    throw new Error('Refusing empty mechanical I/O path');
-  }
-  // 1. Walk raw segments before '..' lexical collapse so `symlink_dir/../leaf` is caught.
-  let curRaw = path.isAbsolute(rawPath) ? path.parse(rawPath).root : path.resolve(baseCwd);
-  const rawTail = path.isAbsolute(rawPath) ? rawPath.slice(curRaw.length) : rawPath;
-  for (const seg of rawTail.split(/[\\/]+/).filter(Boolean)) {
-    if (seg === '.') continue;
-    if (seg === '..') {
-      curRaw = path.dirname(curRaw);
-      continue;
-    }
-    if (seg === '.git') {
-      throw new Error(`Refusing .git path segment in mechanical I/O target: ${rawPath}`);
-    }
-    curRaw = path.join(curRaw, seg);
-    try {
-      if (fs.lstatSync(curRaw).isSymbolicLink()) {
-        throw new Error(`Refusing symlinked mechanical I/O path component: ${curRaw}`);
-      }
-    } catch (err) {
-      if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) break;
-      throw err;
-    }
-  }
-
-  // 2. Walk resolved absolute path segments and verify canonical nearest-existing ancestor matches.
-  const abs = path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(baseCwd, rawPath);
-  const root = path.parse(abs).root;
-  let curAbs = root;
-  for (const seg of abs.slice(root.length).split(path.sep).filter(Boolean)) {
-    if (seg === '.git') {
-      throw new Error(`Refusing .git path segment in mechanical I/O target: ${abs}`);
-    }
-    curAbs = path.join(curAbs, seg);
-    try {
-      if (fs.lstatSync(curAbs).isSymbolicLink()) {
-        throw new Error(`Refusing symlinked mechanical I/O path component: ${curAbs}`);
-      }
-    } catch (err) {
-      if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) break;
-      throw err;
-    }
-  }
-
-  const canonical = realpathNearestExisting(abs);
-  if (canonical !== abs) {
-    throw new Error(`Refusing symlinked ancestor in mechanical I/O path: ${abs} -> ${canonical}`);
-  }
-  return abs;
-}
-
-function isWithinCanonicalRoot(candidateAbs, rootAbs) {
-  const rel = path.relative(rootAbs, candidateAbs);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
-function assertConfinedWriteTarget(targetPath, allowedRoots, baseCwd) {
-  const absTarget = assertNoSymlinkPath(targetPath, baseCwd);
-  const cleanRoots = allowedRoots
-    .filter((r) => typeof r === 'string' && r.trim())
-    .map((r) => assertNoSymlinkPath(r, baseCwd));
-  if (cleanRoots.length === 0 || !cleanRoots.some((root) => isWithinCanonicalRoot(absTarget, root))) {
-    throw new Error(
-      `Mechanical I/O target ${absTarget} is outside allowed root confinement (${cleanRoots.join(', ')})`,
-    );
-  }
-  return absTarget;
 }
 
 function isVerifiedMitosisPluginDir(dir) {
@@ -232,44 +149,6 @@ function resolveTrustedMetricsScript(mitosisRoot, pluginRootHint) {
     }
   }
   return '';
-}
-
-function execFileAsync(cmd, args, opts = {}) {
-  return new Promise((resolve) => {
-    execFile(
-      cmd,
-      args,
-      {
-        cwd: opts.cwd,
-        encoding: opts.encoding ?? 'utf8',
-        maxBuffer: opts.maxBuffer ?? 64 * 1024 * 1024,
-        signal: opts.signal,
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        resolve({
-          ok: !error,
-          code: error && typeof error.code === 'number' ? error.code : error ? 1 : 0,
-          error,
-          stdout: stdout ?? '',
-          stderr: stderr ?? '',
-        });
-      },
-    );
-  });
-}
-
-function runGit(gitRoot, gitArgs, opts = {}) {
-  return execFileAsync(
-    'git',
-    ['-c', `core.hooksPath=${NULL_HOOKS_PATH}`, '-C', gitRoot, ...gitArgs],
-    opts,
-  );
-}
-
-function splitNul(text) {
-  if (!text) return [];
-  return text.split('\0').filter(Boolean);
 }
 
 async function computeGitDigests(gitRoot, paths, signal) {
