@@ -1009,7 +1009,7 @@ class TestValidatePatchWorkflowContract(unittest.TestCase):
         self.assertGreaterEqual(text.count("additionalProperties: false"), 6)
         self.assertEqual(text.count("disallowedTools: ['Bash', 'Edit', 'Write']"), 2)
         self.assertIn("REVIEW_OUTCOME_SCHEMA", text)
-        self.assertIn("human_review_required: { const: true }", text)
+        self.assertIn("human_review_required: { type: 'boolean', const: true }", text)
         self.assertIn("const status = finalStatus(execution.assessment, reviews)", text)
         self.assertIn("assessment: execution.assessment", text)
 

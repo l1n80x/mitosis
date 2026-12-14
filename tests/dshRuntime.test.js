@@ -170,17 +170,21 @@ test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:.
           snapshotEvents: () => turn1Events,
         },
       });
+      const resultPromise = new Promise((resolve) => {
+        setImmediate(() => {
+          // Match dsh-subagent finishDisposal(): handle.dispose() unregisters childId BEFORE result.resolve()
+          liveAgents.delete(childId);
+          resolve({
+            stopReason: 'completed',
+            output: 'done',
+            structured: { path: '/repowiki/quickstart.md', ok: true },
+          });
+        });
+      });
       return {
         childId,
-        result: Promise.resolve({
-          stopReason: 'completed',
-          output: 'done',
-          structured: { path: '/repowiki/quickstart.md', ok: true },
-        }),
-        async dispose() {
-          // Simulate workflow-ptc immediately disposing child right after result settles
-          liveAgents.delete(childId);
-        },
+        result: resultPromise,
+        async dispose() {},
       };
     },
   };

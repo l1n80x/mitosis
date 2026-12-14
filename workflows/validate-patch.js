@@ -37,10 +37,10 @@ const INVENTORY_SCHEMA = {
   properties: {
     planPath: { type: 'string' },
     baseCommit: { type: 'string' },
-    patchedCommit: { type: ['string', 'null'] },
+    patchedCommit: { oneOf: [{ type: 'string' }, { type: 'null' }] },
     patchSha256: { type: 'string' },
     changedFiles: { type: 'array', items: { type: 'string' } },
-    evidenceLevel: { enum: ['source', 'build', 'runtime'] },
+    evidenceLevel: { type: 'string', enum: ['source', 'build', 'runtime'] },
     submodules: { type: 'array', items: { type: 'string' } },
     findingSummary: { type: 'string' },
     runnerPy: { type: 'string', enum: ['uv run --no-project', 'python3 -IB'] },
@@ -64,6 +64,7 @@ const PROPOSAL_SCHEMA = {
         properties: {
           id: { type: 'string' },
           kind: {
+            type: 'string',
             enum: ['control', 'exploit', 'variant', 'behavior', 'regression', 'security', 'suite'],
           },
           rationale: { type: 'string' },
@@ -92,9 +93,9 @@ const PLAN_SCHEMA = {
     checkCount: { type: 'integer' },
     coverage: {
       type: 'array',
-      items: { enum: ['control', 'exploit', 'variant', 'behavior', 'regression', 'security', 'suite'] },
+      items: { type: 'string', enum: ['control', 'exploit', 'variant', 'behavior', 'regression', 'security', 'suite'] },
     },
-    evidenceLevel: { enum: ['source', 'build', 'runtime'] },
+    evidenceLevel: { type: 'string', enum: ['source', 'build', 'runtime'] },
     validationOutput: { type: 'string' },
     blocker: { type: 'string' },
     allowEnv: { type: 'array', items: { type: 'string' } },
@@ -106,7 +107,7 @@ const ASSESSMENT_SCHEMA = {
   additionalProperties: false,
   required: ['status', 'findings', 'gaps', 'human_review_required'],
   properties: {
-    status: { enum: ['complete', 'incomplete'] },
+    status: { type: 'string', enum: ['complete', 'incomplete'] },
     findings: {
       type: 'array',
       items: {
@@ -115,7 +116,7 @@ const ASSESSMENT_SCHEMA = {
         required: ['check_id', 'kind', 'message'],
         properties: {
           check_id: { type: 'string' },
-          kind: { enum: ['exploit', 'variant', 'behavior', 'regression', 'security', 'suite'] },
+          kind: { type: 'string', enum: ['exploit', 'variant', 'behavior', 'regression', 'security', 'suite'] },
           message: { type: 'string' },
         },
       },
@@ -127,12 +128,12 @@ const ASSESSMENT_SCHEMA = {
         additionalProperties: false,
         required: ['check_id', 'reason'],
         properties: {
-          check_id: { type: ['string', 'null'] },
+          check_id: { oneOf: [{ type: 'string' }, { type: 'null' }] },
           reason: { type: 'string' },
         },
       },
     },
-    human_review_required: { const: true },
+    human_review_required: { type: 'boolean', const: true },
   },
 }
 
@@ -148,7 +149,7 @@ const EXECUTION_SCHEMA = {
     resultPath: { type: 'string' },
     reportPath: { type: 'string' },
     assessment: REVIEW_OUTCOME_SCHEMA,
-    evidenceLevel: { enum: ['source', 'build', 'runtime'] },
+    evidenceLevel: { type: 'string', enum: ['source', 'build', 'runtime'] },
   },
 }
 
@@ -160,9 +161,8 @@ const REVIEW_SCHEMA = {
     lens: { type: 'string' },
     approved: { type: 'boolean' },
     concerns: { type: 'array', items: { type: 'string' } },
-    // A reviewer that read nothing cannot approve anything. Without minItems an agent could
-    // return approved:true with empty arrays and approve a result having inspected no evidence.
-    evidenceRead: { type: 'array', items: { type: 'string' }, minItems: 1 },
+    // Empty evidenceRead is rejected deterministically by finalStatus() below; keep schema within DSH portable subset.
+    evidenceRead: { type: 'array', items: { type: 'string' } },
   },
 }
 

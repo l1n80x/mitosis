@@ -763,14 +763,14 @@ test('AX1-03 / AX1-04 / AX1-09 / SEC-11: validateWorkflows & workflowHarness han
     "    schema: { type: 'string' },",
     "    tools: { type: 'array', items: { type: 'string' } },",
     '    nullableSub: {',
-    "      type: ['object', 'null'],",
-    "      required: ['ok'],",
-    "      properties: { ok: { type: 'boolean' } },",
+    '      oneOf: [',
+    "        { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean' } } },",
+    "        { type: 'null' },",
+    '      ],',
     '    },',
     '    tuple: {',
     "      type: 'array',",
-    "      prefixItems: [{ type: 'number' }, { type: 'boolean' }],",
-    "      items: { type: 'string' },",
+    "      items: { oneOf: [{ type: 'number' }, { type: 'boolean' }, { type: 'string' }] },",
     '    },',
     '  },',
     '};',
@@ -784,6 +784,19 @@ test('AX1-03 / AX1-04 / AX1-09 / SEC-11: validateWorkflows & workflowHarness han
 
   const validRes = validateWorkflowSource(validComplexWf, { filename: 'complex-valid.js' });
   assert.equal(validRes.ok, true, JSON.stringify(validRes.errors, null, 2));
+
+  // Non-portable JSON Schema type arrays and unsupported keywords (e.g. prefixItems, minItems)
+  // must be rejected statically so workflows never fail DSH workflow-ptc assertObjectJsonSchema at runtime.
+  const nonPortableSchemaWf = [
+    `export const meta = { name: 'non-portable', ${MIN_META_FIELDS} };`,
+    "const BAD_SCHEMA = { type: 'object', properties: { x: { type: ['string', 'null'] }, y: { type: 'array', items: { type: 'string' }, minItems: 1 } } };",
+    "phase('Run');",
+    "return await agent('go', { label: 'w1', phase: 'Run', schema: BAD_SCHEMA });",
+  ].join('\n');
+  const nonPortableRes = validateWorkflowSource(nonPortableSchemaWf, { filename: 'non-portable.js' });
+  assert.equal(nonPortableRes.ok, false);
+  assert.ok(nonPortableRes.errors.some((e) => /use oneOf.*instead of a type array/.test(e.message)));
+  assert.ok(nonPortableRes.errors.some((e) => /minItems is outside the portable/.test(e.message)));
 
   // Execute through workflowHarness: verifies 6-char export/*header*/const meta blanking AND prefixItems + items validation!
   const runComplex = await runWorkflow(validComplexWf, {

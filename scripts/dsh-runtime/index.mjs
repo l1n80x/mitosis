@@ -381,15 +381,17 @@ export function installSubagentPresetRouter(ctx, subagents) {
       if (reservedResumeChildId) PENDING_RESUME_SEEDS.delete(reservedResumeChildId);
     }
     const childId = receipt?.childId;
-    if (childId && nextSpec?.agentPreset && ALL_MITOSIS_PRESETS.has(nextSpec.agentPreset)) {
-      const liveChild = typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined;
-      if (liveChild) enforceAgentToolIsolation(ctx, liveChild, nextSpec.agentPreset, disallowedSet);
+    const liveChildRef =
+      childId && typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined;
+    if (liveChildRef && nextSpec?.agentPreset && ALL_MITOSIS_PRESETS.has(nextSpec.agentPreset)) {
+      enforceAgentToolIsolation(ctx, liveChildRef, nextSpec.agentPreset, disallowedSet);
     }
     if (childId && threadKey && receipt?.result) {
       const capturedResult = Promise.resolve(receipt.result).then((res) => {
         if (res?.stopReason === 'completed') {
-          const liveChild = typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined;
-          const seed = completedTurnPrefix(liveChild);
+          const currentChild =
+            liveChildRef || (typeof ctx?.get === 'function' ? ctx.get('agents')?.get?.(childId) : undefined);
+          const seed = completedTurnPrefix(currentChild);
           if (seed.length > 0) storeThreadSeed(parentKey, threadKey, seed);
         }
         return res;

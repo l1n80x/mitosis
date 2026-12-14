@@ -833,6 +833,21 @@ function parseVmSyntaxError(err, filename, lineStarts) {
   return { line, col, message: msg };
 }
 
+const ALLOWED_SCHEMA_KEYWORDS = new Set([
+  'type',
+  'oneOf',
+  'properties',
+  'required',
+  'additionalProperties',
+  'items',
+  'enum',
+  'const',
+  'description',
+  'title',
+  'default',
+  'examples',
+]);
+
 function validateSchemaNode(node, pathLabel, offset, lineStarts, addErr, seen) {
   if (!isPlainObject(node)) {
     addErr(offset, `${pathLabel} must be a plain schema object`);
@@ -841,20 +856,35 @@ function validateSchemaNode(node, pathLabel, offset, lineStarts, addErr, seen) {
   if (seen.has(node)) return;
   seen.add(node);
 
-  if (node.type !== undefined) {
-    const types = Array.isArray(node.type) ? node.type : [node.type];
-    if (types.length === 0 || types.some((t) => typeof t !== 'string' || !VALID_SCHEMA_TYPES.has(t))) {
-      addErr(offset, `${pathLabel}.type must be one or more of ${[...VALID_SCHEMA_TYPES].join(', ')}`);
+  for (const key of Object.keys(node)) {
+    if (!ALLOWED_SCHEMA_KEYWORDS.has(key)) {
+      addErr(
+        offset,
+        `${pathLabel}.${key} is outside the portable Claude Code + DSH workflow-ptc JSON Schema subset (${[...ALLOWED_SCHEMA_KEYWORDS].join(', ')})`
+      );
     }
+  }
+
+  if (node.type !== undefined) {
+    if (Array.isArray(node.type)) {
+      addErr(
+        offset,
+        `${pathLabel}.type must be a single type string; use oneOf: [{ type: '...' }, { type: 'null' }] instead of a type array`
+      );
+    } else if (typeof node.type !== 'string' || !VALID_SCHEMA_TYPES.has(node.type)) {
+      addErr(offset, `${pathLabel}.type must be one of ${[...VALID_SCHEMA_TYPES].join(', ')}`);
+    }
+  }
+
+  if (node.type !== undefined && node.oneOf !== undefined) {
+    addErr(offset, `${pathLabel} cannot combine type and oneOf on the same schema node`);
   }
 
   if (node.required !== undefined) {
     if (!Array.isArray(node.required)) {
       addErr(offset, `${pathLabel}.required must be an array`);
     } else {
-      const allowsObject =
-        node.type === 'object' || (Array.isArray(node.type) && node.type.includes('object'));
-      if (!allowsObject) {
+      if (node.type !== 'object') {
         addErr(offset, `${pathLabel} defines required keys but type is not 'object'`);
       }
       if (!isPlainObject(node.properties)) {
@@ -882,21 +912,17 @@ function validateSchemaNode(node, pathLabel, offset, lineStarts, addErr, seen) {
     if (!Array.isArray(node.enum) || node.enum.length === 0) {
       addErr(offset, `${pathLabel}.enum must be a non-empty array`);
     }
+    if (node.type === undefined && node.oneOf === undefined) {
+      addErr(offset, `${pathLabel}.enum requires an explicit type (e.g. type: 'string') or oneOf`);
+    }
   }
 
-  if (node.additionalProperties !== undefined) {
-    if (typeof node.additionalProperties !== 'boolean' && !isPlainObject(node.additionalProperties)) {
-      addErr(offset, `${pathLabel}.additionalProperties must be a boolean or plain schema object`);
-    } else if (isPlainObject(node.additionalProperties)) {
-      validateSchemaNode(
-        node.additionalProperties,
-        `${pathLabel}.additionalProperties`,
-        offset,
-        lineStarts,
-        addErr,
-        seen
-      );
-    }
+  if (node.const !== undefined && node.type === undefined && node.oneOf === undefined) {
+    addErr(offset, `${pathLabel}.const requires an explicit type or oneOf`);
+  }
+
+  if (node.additionalProperties !== undefined && typeof node.additionalProperties !== 'boolean') {
+    addErr(offset, `${pathLabel}.additionalProperties must be a boolean in the portable workflow schema subset`);
   }
 
   if (node.properties !== undefined) {
@@ -911,33 +937,19 @@ function validateSchemaNode(node, pathLabel, offset, lineStarts, addErr, seen) {
 
   if (node.items !== undefined) {
     if (Array.isArray(node.items)) {
-      node.items.forEach((itemSchema, idx) => {
-        validateSchemaNode(itemSchema, `${pathLabel}.items[${idx}]`, offset, lineStarts, addErr, seen);
-      });
+      addErr(offset, `${pathLabel}.items must be a single schema object (tuple arrays are unsupported in DSH workflow-ptc)`);
     } else {
       validateSchemaNode(node.items, `${pathLabel}.items`, offset, lineStarts, addErr, seen);
     }
   }
 
-  if (node.prefixItems !== undefined) {
-    if (!Array.isArray(node.prefixItems)) {
-      addErr(offset, `${pathLabel}.prefixItems must be an array`);
+  if (node.oneOf !== undefined) {
+    if (!Array.isArray(node.oneOf) || node.oneOf.length === 0) {
+      addErr(offset, `${pathLabel}.oneOf must be a non-empty array`);
     } else {
-      node.prefixItems.forEach((itemSchema, idx) => {
-        validateSchemaNode(itemSchema, `${pathLabel}.prefixItems[${idx}]`, offset, lineStarts, addErr, seen);
+      node.oneOf.forEach((sub, idx) => {
+        validateSchemaNode(sub, `${pathLabel}.oneOf[${idx}]`, offset, lineStarts, addErr, seen);
       });
-    }
-  }
-
-  for (const comb of ['anyOf', 'oneOf', 'allOf']) {
-    if (node[comb] !== undefined) {
-      if (!Array.isArray(node[comb]) || node[comb].length === 0) {
-        addErr(offset, `${pathLabel}.${comb} must be a non-empty array`);
-      } else {
-        node[comb].forEach((sub, idx) => {
-          validateSchemaNode(sub, `${pathLabel}.${comb}[${idx}]`, offset, lineStarts, addErr, seen);
-        });
-      }
     }
   }
 }
