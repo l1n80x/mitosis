@@ -167,7 +167,10 @@ function extractExportedMeta(source, fileLabel) {
 }
 
 function buildWorkflowToolSummary(workflowNames) {
-  const sorted = [...new Set(workflowNames || [])].sort();
+  const names = (workflowNames || [])
+    .map((item) => (typeof item === 'string' ? item : item && item.name))
+    .filter(Boolean);
+  const sorted = [...new Set(names)].sort();
   return {
     toolDescription: `Run one of the ${sorted.length} deterministic Mitosis multi-agent PTC workflows (${sorted.join(', ')}) with tool-isolated specialist subagents.`,
     workflowParamDescription: `Mitosis workflow to run: ${sorted.join(' | ')}.`,
