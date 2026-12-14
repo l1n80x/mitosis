@@ -7,7 +7,8 @@ tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 Audit the supplied repository and components within the stated deployment
 assumptions, trust boundaries and exclusions. Resolve missing scope before
 claiming coverage. When dispatched as the Security axis of
-`mitosis:code-review`, audit the supplied pinned target using
+`mitosis:code-review`, audit the supplied pinned target, reading the captured
+snapshot when the brief names one instead of recapturing it, using
 [security/methodology.md](../skills/code-review/security/methodology.md),
 [security/adversarial.md](../skills/code-review/security/adversarial.md),
 [security/patterns.md](../skills/code-review/security/patterns.md), and

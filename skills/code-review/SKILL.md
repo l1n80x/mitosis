@@ -46,9 +46,13 @@ checkout, stash, add, reset or commit to prepare a review.
 | New files | `git ls-files --others --exclude-standard -z`, then read in-scope files; respect secret exclusions |
 | Branch + WIP | committed comparison plus labeled WIP layers; never add WIP to a commit-only request |
 
-Capture diffs, selected file contents, exclusions and ref identities once and
-share the same snapshot with every axis, recording hashes of reviewed files.
-Recheck hashes before reporting; refresh evidence changed by concurrent edits.
+Capture diffs, selected file contents, exclusions and ref identities once,
+recording hashes of reviewed files. When axes run as sub-agents, write that
+snapshot to a fresh directory under the OS temporary directory (`$TMPDIR`, else
+`/tmp`) — the labeled diff layers plus a manifest of ref identities, exclusions
+and each reviewed file's path and hash — so every axis reads it instead of
+recapturing the target. Recheck hashes before reporting; refresh evidence
+changed by concurrent edits.
 Declare the target empty only after checking every layer and new files.
 
 ## 2. Sources per axis
@@ -172,7 +176,8 @@ exposed secret, report location and affected use and recommend rotation.
 
 ## 3. Briefs
 
-Each pass or sub-agent receives the captured target and only its own sources.
+Each pass or sub-agent receives the captured target (the snapshot directory when
+delegated) and only its own sources.
 Never include the author's or implementer's completion summary in an initial
 review brief; on re-review rounds (`Round >= 2`), include the round number, a 1-line summary
 of prior-round blocking findings, and the controller's adjudicated `Rulings`

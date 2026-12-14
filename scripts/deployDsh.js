@@ -1042,16 +1042,20 @@ function buildBundleIndexSource({
     '      wfCtx.tools.register(createMitosisWorkflowTool(wfCtx));',
     '    });',
     '',
-    '    // 5. Replace DSH Web inline-dump opening sentence in place for writable scopes (no competing patch section).',
+    '    // 5. Rewrite host tool guidance in place (no competing patch sections): DSH Web inline-dump opening for',
+    '    //    writable scopes, and the delegation wait so a parent that stays in its turn waits for results, not polls.',
     '    ctx.inject(["systemPrompt", "tools"], (spCtx) => {',
     '      if (typeof spCtx.on !== "function") return;',
     '      const INLINE_PREFIX = "Prefer showing the primary results within your final response alongside a brief explanation.";',
     '      const DISK_FIRST = "Maintain multi-turn work in one file on disk (the owning doc or .scratch/), replying with the delta and link; answer one-off questions inline.";',
+    '      const HOST_WAIT = "When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn.";',
+    '      const WAIT_ONCE = `${HOST_WAIT} If you must stay in the turn, call \\`wait_agent\\` once with a \\`timeout_ms\\` covering the whole wave (up to 3600000); any result ends it early. Never interleave \\`list_agents\\` checks between waits.`;',
     '      spCtx.on("system-prompt/assemble", async (assembly, context, next) => {',
     '        const current = await next();',
     '        if (!Array.isArray(current?.sections)) return current;',
     '        const canWrite = spCtx.tools?.get?.("write", context?.scope) !== undefined;',
     '        const canGlob = spCtx.tools?.get?.("glob", context?.scope) !== undefined;',
+    '        const canWait = spCtx.tools?.get?.("wait_agent", context?.scope) !== undefined;',
     '        let matched = false;',
     '        const sections = current.sections.map((sec) => {',
     '          if (canGlob && sec?.name === "tool:read" && typeof sec.text === "string") {',
@@ -1062,6 +1066,9 @@ function buildBundleIndexSource({
     '                "to inspect confirmed text files; discover unverified paths with glob first instead of guessing."',
     '              ),',
     '            };',
+    '          }',
+    '          if (canWait && sec?.name?.startsWith?.("tool:") && typeof sec.text === "string" && sec.text.includes(HOST_WAIT)) {',
+    '            return { ...sec, text: sec.text.replace(HOST_WAIT, WAIT_ONCE) };',
     '          }',
     '          if (canWrite && sec?.name === "tool:write" && typeof sec.text === "string") {',
     '            return {',
@@ -1708,19 +1715,23 @@ function discoverMitosisSkills(mitosisRoot) {
   return discovered;
 }
 
+// Only method skills a worker loads during execution belong here — never the
+// dispatcher skills that spawn the worker (code-review, code-improver, audit-map,
+// spec-audit, patch-validation). Deep reference links (../skills/<sk>/...) resolve
+// to absolute paths in the persona text and are read directly with `read`.
 const ROLE_IDENTITY_SKILLS = {
   architect: ['case-check', 'codebase-design', 'doc-standard', 'domain-modeling', 'mitosis-review', 'statechart', 'tdd'],
-  'code-reviewer': ['case-check', 'code-review', 'codebase-design', 'mitosis-review', 'sharp-edges'],
+  'code-reviewer': ['case-check', 'codebase-design', 'mitosis-review', 'sharp-edges'],
   'debug-analyst': ['case-check', 'diagnosing-bugs', 'property-testing', 'statechart', 'tdd', 'verify-harness'],
-  fixer: ['code-improver', 'code-review', 'diagnosing-bugs', 'sharp-edges', 'skill-craft', 'tdd'],
-  'function-analyzer': ['audit-map'],
-  implementer: ['case-check', 'code-review', 'codebase-design', 'doc-standard', 'property-testing', 'sharp-edges', 'skill-craft', 'statechart', 'tdd', 'ui-design', 'verify-harness'],
+  fixer: ['diagnosing-bugs', 'sharp-edges', 'skill-craft', 'tdd'],
+  'function-analyzer': [],
+  implementer: ['case-check', 'codebase-design', 'doc-standard', 'property-testing', 'sharp-edges', 'skill-craft', 'statechart', 'tdd', 'ui-design', 'verify-harness'],
   'perf-analyst': ['context-management', 'diagnosing-bugs', 'verify-harness'],
   researcher: ['context-management', 'doc-standard', 'research', 'tdd'],
-  'security-auditor': ['case-check', 'code-review', 'patch-validation', 'sharp-edges', 'spec-audit'],
+  'security-auditor': ['case-check', 'sharp-edges'],
   'skill-reviewer': ['agents-md', 'doc-standard', 'prompt-brief', 'skill-craft'],
-  'spec-checker': ['spec-audit'],
-  'task-validator': ['case-check', 'context-management', 'patch-validation', 'property-testing', 'tdd', 'verify-harness'],
+  'spec-checker': [],
+  'task-validator': ['case-check', 'context-management', 'property-testing', 'tdd', 'verify-harness'],
 };
 
 function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
@@ -1740,7 +1751,7 @@ function deriveSpecialistSkills(shortName, rawAgentBody, availableSkillSet) {
   for (const s of ROLE_IDENTITY_SKILLS[shortName] || []) {
     if (availableSkillSet.has(s)) matched.add(s);
   }
-  for (const m of String(rawAgentBody || '').matchAll(/\.\.\/skills\/([a-z0-9-]+)\//g)) {
+  for (const m of String(rawAgentBody || '').matchAll(/\.\.\/skills\/([a-z0-9-]+)\/SKILL\.md/g)) {
     if (availableSkillSet.has(m[1])) matched.add(m[1]);
   }
   return [...matched].sort();

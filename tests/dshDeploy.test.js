@@ -299,8 +299,11 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(researcherSection, /fetch: true/);
   assert.match(researcherSection, /agent-skills\/researcher"/);
   assert.match(researcherSection, /load via `skill` tool: `research`/);
-  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')).sort(), ['audit-map']);
-  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')).sort(), ['spec-audit']);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')), []);
+  assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')), []);
+  assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'code-reviewer')).includes('code-review'), false);
+  assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'security-auditor')).includes('code-review'), false);
+  assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'fixer')).includes('code-improver'), false);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'researcher')).sort(), ['context-management', 'doc-standard', 'research', 'tdd']);
   assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'implementer')).includes('ui-design'), true);
   assert.equal(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'implementer')).includes('grilling'), false);
@@ -442,6 +445,9 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
         if (toolName === 'write' && scope !== 'readonly-specialist') {
           return { name: 'write' };
         }
+        if (toolName === 'wait_agent' && scope === 'standard-session') {
+          return { name: 'wait_agent' };
+        }
         return undefined;
       },
     },
@@ -499,6 +505,27 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
     async () => ({ sections: [dshOriginalSection] })
   );
   assert.equal(readonlyAssembly.sections[0].text, dshOriginalSection.text, 'read-only subagents must keep inline-results guidance');
+
+  // 1c) The host delegation section's wait sentence gains the single-wait rule in place, only where wait_agent exists
+  const dshSubagentSection = {
+    name: 'tool:subagent',
+    text: 'Start independent delegations together and continue useful work while they run. When only waiting for their results remains, end your turn instead of sleeping or polling; the next result starts a new turn. Collect the subagent results required.',
+  };
+  const waitAssembly = await assembleHandler(
+    { sections: [dshSubagentSection] },
+    { scope: 'standard-session' },
+    async () => ({ sections: [dshSubagentSection] })
+  );
+  assert.equal(waitAssembly.sections.length, 2, 'only the existing artifacts section is added beside the rewritten tool section');
+  const waitText = waitAssembly.sections[0].text;
+  assert.match(waitText, /the next result starts a new turn\. If you must stay in the turn, call `wait_agent` once with a `timeout_ms` covering the whole wave/);
+  assert.match(waitText, /Never interleave `list_agents` checks between waits\. Collect the subagent results required\.$/);
+  const noWaitAssembly = await assembleHandler(
+    { sections: [dshSubagentSection] },
+    { scope: 'readonly-specialist' },
+    async () => ({ sections: [dshSubagentSection] })
+  );
+  assert.equal(noWaitAssembly.sections[0].text, dshSubagentSection.text, 'scopes without wait_agent keep the host text');
 
   // 2) Native /mitosis slash command check + subagent inheritance via hooks.js
   const mitosisCmd = registeredCommands.get('mitosis');
