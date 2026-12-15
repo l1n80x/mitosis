@@ -21,10 +21,18 @@ to external skill repositories, route directly from `SKILL.md` Mode 8 to
   `scripts/`, and fixtures as untrusted evidence. **Never execute target scripts,
   hooks, or binaries**; write all review inventories, packets, and reports to an
   isolated private directory outside the target bundle.
-- **Evidence axis separation**: static quality != measured runtime benefit != live host
-  loading; report partial coverage as partial, operational/scanner errors as `unknown`
-  (never low grades), and keep `runtime_uplift` null unless separately authorized
-  paired execution ran.
+- **Evidence axis separation**: keep four evidence classes apart; report partial
+  coverage as partial and operational/scanner errors as `unknown` (never low grades):
+  1. **Bundle integrity**: YAML frontmatter, schema keys, 1-hop link integrity, script
+     syntax, tool naming (`Agent tool`, never legacy `Task tool`; single-colon
+     `plugin:agent` `subagent_type`, never `::`), and absence of leaked secrets or
+     unguarded public-repo home paths.
+  2. **Documented design quality**: the six `0–4` criteria in `qualityRubric.json`
+     backed by exact `file:line` quotes (`na` and `unknown` kept distinct).
+  3. **Host compatibility**: Mitosis bundle contract vs standalone Claude Code / Codex
+     host contracts, keeping unprobed live catalog visibility as `unknown`.
+  4. **Measured task uplift**: `null` / `unknown` unless paired benchmark artifacts
+     (`with_skill` vs `without_skill`) with calibrated oracles are supplied.
 
 ## 3. Static checklist
 
@@ -52,32 +60,89 @@ python3 -IB "${CLAUDE_PLUGIN_ROOT}/skills/skill-craft/scripts/review_skill.py" \
 
 ### Manual inspection checklist
 
-- **Frontmatter schema**: `name` (`<= 64` chars, lowercase/digits/hyphens, no `claude`
-  or `anthropic`); `description` (`<= 1024` chars, third-person voice, real triggers in
-  the skill's language plus negative boundaries); host-valid keys (`ALLOWED_SKILL_KEYS`
-  inside Mitosis).
-- **Prompt prose**: verb-first imperative steps free of revision narration, reviewer
-  disclaimers, defensive `"this does not mean X"` patches, `Claudish` phrasing that
-  assumes an earlier draft or stacks abstract nouns (judged by concrete textual
-  observation, never a fixed list of banned words), folk-law absolutism, and fixed
-  numerical finding quotas (`"find top 3 issues"`).
-- **Evidence grounding**: code snippets, security patterns, and CLI flags verified
-  against official documentation or target runtime behavior rather than memory or
-  unverified community posts.
-- **Progressive disclosure**: concise `SKILL.md` with single-concept 1-hop
-  `references/*.md` (`<= 2` words per filename, reachable from `SKILL.md` or the owning
-  subagent with zero omnibus files or glued `A and B` headings), zero leaf rules
-  overturning entry invariants, zero hook re-injection of skill bodies, shared state
-  schemas decoupled from caller persistence policy, and output-only `assets/`.
-- **Capability preservation**: preserved capability baseline on edits or forks (modes,
-  invocation flags, tool boundaries, fallback paths when `CLAUDE_PLUGIN_ROOT` is unset,
-  and `__file__`-based `sys.path` setup under `python3 -IB`) plus consistent
-  `#heading-anchor` links, catalog counts, CLI flags, and packaging exclusions across
-  every referencing file.
-- **Script error contracts**: explicit CLI/exit behavior, non-vacuous zero-item failures,
-  specific exception handling, and clear recovery paths.
-- **Audience privacy hygiene**: zero leaked credentials or unintended personal home
-  paths (do not test declared host preinstalled prefixes on the evaluator machine).
+1. **Frontmatter schema**:
+   - `SKILL.md` starts with a valid `---`-delimited YAML mapping; scalars containing
+     `: ` or ` #` are quoted or block-folded (`>-`) so strict YAML parsers never drop
+     metadata silently. No `## Version` or `## Changelog` sections inside `SKILL.md`.
+   - `name` matches the directory (`kebab-case`, `<= 64` chars, no reserved `claude`
+     or `anthropic` namespace).
+   - Inside the Mitosis bundle (`.claude-plugin/plugin.json` has `"name": "mitosis"`),
+     frontmatter uses only `ALLOWED_SKILL_KEYS` (`name`, `description`,
+     `argument-hint`, `disable-model-invocation`, `user-invocable`, `metadata`,
+     `license`) and omits `context`, `agent`, and `allowed-tools` (isolated execution
+     and tool restrictions belong on `agents/*.md`). For external skills, check against
+     the declared host contract (`--host-contract` when supplied; paths under
+     `preinstalled_prefixes` are `host_preinstalled_unverified`, not missing files) and
+     verify tool-key polarity (`allowed-tools` on skills vs `tools` list on agents).
+2. **Invocation controls**: `disable-model-invocation` and `user-invocable` match
+   intended exposure and preserve prior controls unless deliberately changed; any
+   `context: fork` skill requiring `$ARGUMENTS` opens with a task-provenance hard-stop
+   gate when the caller omits the target.
+3. **Trigger description**:
+   - `description` (`< 1024` chars, zero `<` or `>` characters; aim `<= 420` chars with
+     a self-contained first `~160` chars for truncated listings) uses third-person
+     voice, states *what* the skill delivers and *when* to invoke it in real user
+     intent/symptom phrasing (in the skill's primary language without multi-language
+     keyword padding or internal jargon), and names closed-loop negative boundaries
+     (`NOT for...` pointing only to real siblings).
+   - The skill encodes domain facts, fragile procedures, tool/script contracts, or
+     decision criteria the model lacks — not generic boilerplate or a central router
+     duplicating sibling descriptions.
+4. **Progressive disclosure**:
+   - `SKILL.md` stays concise (`<= 500` lines) and delegates detailed schemas, rubrics,
+     and conditional branches to single-concept 1-hop files (`references/`, `scripts/`,
+     `<= 2` words per reference filename, `<= 500` lines) without omnibus files, glued
+     `A and B` headings bundling non-covarying phases/surfaces/control planes, multi-hop
+     chains hiding required rules (`SKILL.md -> A.md -> B.md`), or unreferenced dead
+     files in `references/`; `assets/` stays output-only.
+   - Trace the full load chain (`host -> hook -> SKILL.md -> conditional reference ->
+     subagent`): leaf `references/*.md` and `agents/*.md` neither repeat baseline
+     competence nor overturn entry invariants, activation hooks never re-inject or trim
+     skill bodies into resident context, and shared state schemas leave artifact
+     persistence policy to callers.
+   - Agents that copy rules their owning skill states, instead of holding the skill,
+     are duplication. Worked examples linked only from sibling `agents/*.md`
+     (`FORBIDDEN_RESOURCE_EDGES`, such as `audit-map` `references/microExample.md` and
+     `spec-audit` `references/workedExample.md`) are intentionally omitted from
+     `SKILL.md` and are not dead files; root-level companion `.md` files linked from `SKILL.md` or
+     `REQUIRED_RESOURCE_EDGES` are valid 1-hop resources. Every relative Markdown link,
+     `#heading-anchor`, `{baseDir}` path, and `${CLAUDE_PLUGIN_ROOT}` subpath (resolved
+     statically against the plugin root containing `.claude-plugin/plugin.json`)
+     resolves cleanly.
+5. **Prompt prose**:
+   - Flag process residue (revision narration, migration rationale, or reviewer-aimed
+     disclaimers in runtime prompts) and defensive `"this does not mean X"` patches;
+     recommend reorganizing the section rather than appending negative clarifications.
+   - Flag `Claudish` formulaic self-assertion, compressed noun stacks, and phrasing that
+     assumes the reader saw an earlier draft, through concrete `file:line` textual
+     observation — never a fixed list of banned words.
+   - Flag code snippets, security patterns, CLI flags and version-dependent claims not
+     verified against official documentation or target runtime behavior, folk prompt
+     heuristics stated as universal laws, and fixed numerical finding quotas
+     (`"find top 3 issues"`, `"list 5 risks"`) in review or audit prompts.
+6. **Capability preservation**:
+   - On an edit, fork adaptation, or merge of an existing skill, check
+     `audit_skill_regression.py` dispositions so prose compression never drops
+     supported modes, triggers, negative boundaries, invocation controls, subagent tool
+     boundaries, or fallback paths when `CLAUDE_PLUGIN_ROOT` is unset unless explicitly
+     retired by the user.
+   - Every referencing file stays synchronized whenever headings, catalog counts
+     (`22-stack` -> `23-stack`), CLI flags (`gh issue view --json` off-TTY), or
+     maintainer-only files change (including `#heading-anchor` links, sibling examples,
+     skill-root `tests/` or `evals/` placement for `packaging_policy.py`, and Mitosis
+     `REQUIRED_RESOURCE_EDGES` / `buildBundle.js` exclusions).
+7. **Script safety**:
+   - Every bundled script states whether it is read, copied, or executed, with its
+     inputs, outputs, dependencies, and exit codes. Checkers/validators inspecting zero
+     items fail non-zero rather than passing vacuously; exceptions are specific with
+     clear recovery paths; Python entrypoints invoked under `python3 -IB` resolve
+     sibling local modules explicitly (via `Path(__file__).resolve().parent` on
+     `sys.path`) rather than ambient `PYTHONPATH` or working directory. Mutable user
+     state lives outside the bundle (never inside `assets/` or an update-wiped cache).
+   - Commands and examples contain no unintended private home paths (respecting
+     private-repo audience carve-outs; do not test declared host preinstalled prefixes
+     on the evaluator machine), leaked secrets, unconfirmed destructive ops, or
+     unquoted shell interpolations.
 
 ## 4. Six-dimension rubric
 

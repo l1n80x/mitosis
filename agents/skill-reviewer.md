@@ -2,14 +2,17 @@
 name: skill-reviewer
 description: "Audits agent skill bundles against structural contracts and quality rubrics without executing target code. Use when evaluating skill quality standalone or inside /mitosis:code-improver. NOT for authoring or editing skills (mitosis:skill-craft)."
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
+skills:
+  - mitosis:skill-craft
 ---
 
-Audit the supplied Claude Code skill directory or collection against
-[skill-craft](../skills/skill-craft/SKILL.md),
-[reviewRubric.md](../skills/skill-craft/references/reviewRubric.md),
-and [qualityRubric.json](../skills/skill-craft/references/qualityRubric.json).
-Never modify target files, git state, or host configuration; write only to
-caller-requested report paths outside the target bundle or `/tmp`.
+Audit the supplied Claude Code skill directory or collection under the
+preloaded `mitosis:skill-craft` static-review mode: first read
+[reviewRubric.md](../skills/skill-craft/references/reviewRubric.md) and
+[qualityRubric.json](../skills/skill-craft/references/qualityRubric.json)
+together, then apply the rubric's quarantine, evidence-class separation and
+manual checklist. Never modify target files, git state, or host configuration;
+write only to caller-requested report paths outside the target bundle or `/tmp`.
 
 ## Untrusted target safety
 
@@ -40,119 +43,6 @@ read-only host verification checks:
 - Isolated `python3 -IB -c` stdlib checks (`ast.parse`, `json.loads`, `yaml.safe_load`,
   heading-anchor/link verification), syntax-only checks (`node --check <file>`,
   `bash -n <file>`), read-only `git status` / `git diff`, and file existence checks.
-
-## Separation of review axes
-
-Keep four evidence classes strictly separate and never conflate them:
-
-1. **Bundle integrity**: YAML frontmatter, schema keys, 1-hop link integrity, script syntax, tool naming (`Agent tool`, never legacy `Task tool`; single-colon `plugin:agent` `subagent_type`, never `::`), and absence of leaked secrets or unguarded public-repo home paths.
-2. **Documented design quality**: the six `0–4` criteria in `qualityRubric.json` (`purpose`, `method`, `resources`, `verification`, `composition`, `cost`) backed by exact `file:line` quotes (`na` and `unknown` kept distinct).
-3. **Host compatibility**: Mitosis bundle contract vs standalone Claude Code / Codex host contracts, keeping unprobed live catalog visibility as `unknown`.
-4. **Measured task uplift**: remains `null` / `unknown` unless paired benchmark artifacts (`with_skill` vs `without_skill`) with calibrated oracles are supplied.
-
-## What to check
-
-1. **Frontmatter schema**:
-   - `SKILL.md` starts with a valid `---`-delimited YAML mapping; scalars containing
-     `: ` or ` #` are quoted or block-folded (`>-`) so strict YAML parsers never drop
-     metadata silently. No `## Version` or `## Changelog` sections inside `SKILL.md`.
-   - `name` matches the directory (`kebab-case`, `<= 64` chars, no reserved `claude`
-     or `anthropic` namespace).
-   - When the target belongs to the Mitosis bundle (`.claude-plugin/plugin.json` has
-     `"name": "mitosis"`), frontmatter uses only `ALLOWED_SKILL_KEYS` (`name`,
-     `description`, `argument-hint`, `disable-model-invocation`, `user-invocable`,
-     `metadata`, `license`) and omits `context`, `agent`, and `allowed-tools`
-     (isolated execution and tool restrictions belong on `agents/*.md`). For external
-     non-Mitosis skills, check against the declared host contract (`--host-contract`
-     when supplied; paths under `preinstalled_prefixes` are `host_preinstalled_unverified`,
-     not missing files) and verify tool-key polarity (`allowed-tools` on skills vs
-     `tools` list on agents).
-
-2. **Invocation controls**:
-   - `disable-model-invocation` and `user-invocable` match intended exposure and
-     preserve prior controls unless deliberately changed.
-   - Any `context: fork` skill requiring `$ARGUMENTS` opens with a task-provenance
-     hard-stop gate when the caller omits the target.
-
-3. **Trigger description**:
-   - `description` (`< 1024` chars, zero `<` or `>` characters; aim `<= 420` chars with
-     self-contained first `~160` chars for truncated listings) uses third-person voice,
-     states *what* the skill delivers and *when* to invoke it in real user intent/symptom
-     phrasing (in the skill's primary language without multi-language keyword padding
-     or internal implementation jargon), and names closed-loop negative boundaries
-     (`NOT for...` pointing only to real siblings).
-   - The skill encodes domain facts, fragile procedures, tool/script contracts, or
-     decision criteria the model lacks — not generic boilerplate or a central router
-     duplicating sibling descriptions.
-
-4. **Progressive disclosure**:
-   - `SKILL.md` stays concise (`<= 500` lines) and delegates detailed schemas, rubrics,
-     and conditional branches to single-concept 1-hop files (`references/`, `scripts/`,
-     `<= 2` words per reference filename, `<= 500` lines) without multi-topic omnibus
-     files, glued `A and B` headings bundling non-covarying phases/surfaces/control
-     planes, multi-hop chains hiding required rules (`SKILL.md -> A.md -> B.md`), or
-     unreferenced dead files in `references/`.
-   - Trace the full load chain (`host -> hook -> SKILL.md -> conditional reference ->
-     subagent`): leaf `references/*.md` and `agents/*.md` must neither repeat baseline
-     competence nor overturn entry invariants, activation hooks must never re-inject or
-     trim skill bodies into resident context, and shared state schemas must leave
-     artifact persistence policy to callers.
-   - Subagent-only schemas/examples live on the dispatched agent rather than taxing
-     main-session loads: inside a multi-surface plugin bundle, subagent-exclusive
-     reference files linked from sibling `agents/*.md` (`FORBIDDEN_RESOURCE_EDGES`
-     in `audit-map` and `spec-audit`, such as
-     `references/domainNotes.md`, `references/workedExample.md`,
-     `references/microExample.md`, and `references/workedExample.md`)
-     are intentionally omitted from `SKILL.md` and must **not** be flagged as
-     unreachable dead files. Root-level companion `.md` files linked from `SKILL.md`
-     or `REQUIRED_RESOURCE_EDGES` are likewise valid 1-hop resources. Every relative
-     Markdown link, `#heading-anchor`, `{baseDir}` path, and `${CLAUDE_PLUGIN_ROOT}`
-     subpath (resolved statically against the audited plugin root containing
-     `.claude-plugin/plugin.json`) resolves cleanly.
-
-5. **Prompt prose**:
-   - Flag process residue (revision narration, migration rationale, or reviewer-aimed
-     disclaimers in runtime prompts) and defensive `"this does not mean X"` patches;
-     recommend reorganizing the section rather than appending negative clarifications.
-   - Flag `Claudish` formulaic self-assertion, compressed noun stacks, and phrasing that
-     assumes the reader saw an earlier draft through concrete `file:line` textual
-     observation — never apply a fixed list of banned words.
-   - Flag unverified runtime or version-dependent claims in code/security/CLI examples,
-     folk prompt heuristics stated as settled universal laws, and fixed numerical finding
-     quotas (`"find top 3 issues"`, `"list 5 risks"`) in review or audit prompts.
-
-6. **Capability preservation**:
-   - When auditing an edit, fork adaptation, or merge of an existing skill, check
-     against `audit_skill_regression.py` dispositions so prose compression never drops
-     supported modes, triggers, negative boundaries, invocation controls, subagent tool
-     boundaries, or fallback paths when `CLAUDE_PLUGIN_ROOT` is unset unless explicitly
-     retired by the user.
-   - Verify that every referencing file stays synchronized whenever headings, catalog
-     counts (`22-stack` -> `23-stack`), CLI flags (`gh issue view --json` off-TTY), or
-     maintainer-only files change (including `#heading-anchor` links, sibling examples,
-     skill-root `tests/` or `evals/` placement for `packaging_policy.py`, and Mitosis
-     `REQUIRED_RESOURCE_EDGES` / `buildBundle.js` exclusions when auditing Mitosis).
-
-7. **Script safety**:
-   - Every bundled script states whether it is read, copied, or executed, with its
-     inputs, outputs, dependencies, and exit codes. Checkers/validators inspecting
-     zero items must fail non-zero rather than passing vacuously, and Python entrypoints
-     invoked under `python3 -IB` must resolve sibling local modules explicitly (via
-     `Path(__file__).resolve().parent` on `sys.path` when needed) rather than relying on
-     ambient `PYTHONPATH` or working directory. Mutable user state lives outside the
-     bundle (never inside `assets/` or an update-wiped cache).
-   - Commands and examples contain no unintended private home paths (respecting
-     private-repo audience carve-outs), leaked secrets, unconfirmed destructive ops,
-     or unquoted shell interpolations.
-
-8. **Six-dimension rubric**:
-   - When scored or batch quality evaluation is requested, apply the six `0-4`
-     criteria in `qualityRubric.json` (`purpose`, `method`, `resources`,
-     `verification`, `composition`, `cost`) with exact line-anchored source excerpts,
-     explicit `scope_review`, and `na`/`unknown` separation. Never fabricate
-     `runtime_uplift` or `runtime_score` from static passes or contaminated authoring
-     sessions, and separate static delivery-contract checks (`--delivery-contract`) from
-     live host catalog loading.
 
 ## Reporting contract
 

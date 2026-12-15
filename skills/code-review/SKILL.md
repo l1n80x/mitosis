@@ -69,8 +69,11 @@ invariants, races).
 
 **Standards.** Whatever the repo documents (`CODING_STANDARDS.md`,
 `CONTRIBUTING.md`, lint configs, or an accepted `design-system/<project>/MASTER.md`
-and `pages/<page>.md` for UI changes) plus the smell baseline below. A
-documented repo standard overrides the baseline; unaccepted aesthetic or
+and `pages/<page>.md` for UI changes) plus the smell baseline (Fowler,
+*Refactoring* ch. 3): Mysterious Name · Duplicated Code · Feature Envy · Data
+Clumps · Primitive Obsession · Repeated Switches · Shotgun Surgery · Divergent
+Change · Speculative Generality · Message Chains · Middle Man · Refused Bequest.
+A documented repo standard overrides the baseline; unaccepted aesthetic or
 database suggestions and each smell are labelled judgement calls, never hard
 violations. Prefix non-blocking polish or smell judgement calls (that do not
 break a contract or documented repo standard) with `Nit:`; a change set passes
@@ -103,16 +106,19 @@ sanitizer, or state-machine special-case branches with a closed contract).
 
 ### Three-Step Navigation & Eight Review Dimensions
 
-1. **Broad view**: check intent and architectural fit first; flag retired-module
-   edits or subsystem duplication immediately.
+1. **Broad view**: read the change description, spec and diff shape first; flag
+   architecture conflicts, retired-module edits or subsystem duplication
+   immediately with the alternative path.
 2. **Core logic & tests**: inspect primary logical files and tests next; request
    decomposition via [changeSplitting.md](../chart/references/changeSplitting.md)
-   when tangled, and report rewrite-level flaws immediately without nitpicking
-   lines slated for replacement.
+   when tangled, and report rewrite-level flaws immediately at the
+   representation or contract level, not as another local patch, without
+   nitpicking lines slated for replacement.
 3. **All remaining files**: inspect every remaining file in logical sequence and
-   zoom out to enclosing functions/files to prevent compounding bloat.
+   zoom out to enclosing functions/files to prevent compounding bloat, so one
+   round surfaces every blocking issue.
 
-Check all eight dimensions:
+Check all eight dimensions, reading the code and its callers, not the diff alone:
 - **Design**: module ownership, boundary placement, and integration fit.
 - **Functionality**: active falsification beyond happy-path tests; rendered UI
   verification; concurrency/locking/atomicity; **live-overlay state parity**
@@ -123,8 +129,8 @@ Check all eight dimensions:
   transactional checks).
 - **Structural Simplicity**: solve current requirements without speculative
   generality, single-caller pass-through wrappers, or wide mutable state.
-- **Tests**: direct behavioral assertions over tautological or mock-only wiring
-  checks, kept maintainable.
+- **Tests**: direct behavioral assertions over tautological, mock-only wiring or
+  "does not throw" smoke checks, kept maintainable.
 - **Naming**: clear role-communicating identifiers without line-obscuring bloat.
 - **Comments**: explain *why* over *what*; prune stale comments/completed
   `TODO`s, treat internal workaround apology comments as refactoring signals,
@@ -139,7 +145,8 @@ Zero findings on a clean diff is valid — never manufacture filler:
 - **Caller-guaranteed preconditions**: do not ask private helpers to re-validate
   inputs or re-wrap errors already owned by callers or upstream boundaries.
 - **Sound local idioms**: do not flag clear, type- and logic-sound language
-  constructs or test tables merely to satisfy generic style tropes when no
+  constructs or test tables merely to satisfy generic style tropes (line count,
+  "magic number") when no
   behavioral defect, readability hazard, or documented repo rule is violated.
 - **Out-of-scope conventions & non-security randomness**: do not demand JS-to-TS
   migration, JSDoc on clear private helpers, changes to test-fixture literals,
@@ -154,23 +161,40 @@ names, and toolchain flags against pinned local dependencies or a direct runtime
 check rather than relying on memory. A remedy is a hypothesis: recommend it only
 when the domain relationship and affected callers support it.
 
-Smell baseline (Fowler, *Refactoring* ch. 3): Mysterious Name · Duplicated Code
-· Feature Envy · Data Clumps · Primitive Obsession · Repeated Switches · Shotgun
-Surgery · Divergent Change · Speculative Generality · Message Chains · Middle
-Man · Refused Bequest.
+Verify suspected defects against actual inputs, types and control flow. Run
+available static checks and tests within the task's authorization; existing
+tests settle only what they assert. Settle each changed branch at the lowest
+verification rung that decides it (`file:line` -> unreachable trace -> executed
+real code probe in `/tmp` -> live app repro against isolated `/tmp` state when
+authorized): branches settled by the call chain and existing tests close at
+`file:line`, while `/tmp` probes are reserved for stateful, parsing/encoding,
+numeric, or ordering edges that reading and existing tests leave open. Isolate
+the core safety fact a risky diff depends on, check beyond symbol grep (pinned
+dependency source, microtask/unmount teardown ordering, wire/DB schema
+compatibility, feature flags), and state the rung reached or mark unproven
+assumptions explicitly.
 
 **Security.** Trace attacker-controlled input from entry to sink across the
-changed boundaries and reachable callers: access control scoped to the caller,
-injection (SQL/command/path/SSRF, output encoding), authentication and sessions,
-secrets in source or logs, cryptography, error disclosure, dependency CVEs on
-the affected path (run the project's audit tool). Removed or loosened protection
-is a lead: read blame for deleted security code where history exists. Read
+changed boundaries and reachable callers, establishing the access and state
+needed to reach each weakness: authentication, sessions and access control
+scoped to the caller (object and tenant ownership); SQL, NoSQL, command,
+template and path injection, SSRF, unsafe deserialization and output encoding;
+secrets in source, configuration, logs or CI and weak or misused cryptography;
+insecure configuration, container, dependency and CI/CD defaults, with CVEs from
+the project's read-only audit tool (`npm audit`, `pip-audit`, `cargo audit`,
+`trivy`) treated as leads until correlated with a reachable path; and error
+handling or logging that exposes internals or hides security events. Diagnose
+ad-hoc flat-text lexing, denylists or escape heuristics across nested encodings
+as a representation flaw (typed construction, structural decode-check-reencode,
+or fail-closed whole-value rejection) rather than coaching special-case
+branches. Removed or loosened protection is a lead: read blame for deleted security code where history exists. Read
 [security/methodology.md](security/methodology.md) for baseline context, blast
 radius and history tracing; [security/adversarial.md](security/adversarial.md)
 when a boundary changes and a concrete attack sequence must be modelled;
 [security/patterns.md](security/patterns.md) for regression shapes; and [security/boundaryTraps.md](security/boundaryTraps.md) for recurring parser, encoding, Unicode, redaction, confinement, SSRF, mass-assignment, and exhaustion traps. When the
 change introduces or modifies API choice points, configuration defaults or
-cryptographic ergonomics, evaluate them with `mitosis:sharp-edges`. Review-only:
+cryptographic ergonomics, evaluate them with
+[`mitosis:sharp-edges`](../sharp-edges/SKILL.md). Review-only:
 no live exploitation, credential rotation or publication by implication. For an
 exposed secret, report location and affected use and recommend rotation.
 
@@ -207,12 +231,15 @@ without merging or reranking across axes. Check each against the captured
 source, the cited rule, requirement or scenario; drop unsupported findings,
 label remaining uncertainty, and when `Spec` and `Security` demand incompatible
 behavior on the same input boundary, flag the zero-sum contract conflict
-explicitly as a **Blocking** boundary/representation issue. Every reported finding is explicitly classified as
-one of:
+explicitly as a **Blocking** boundary/representation issue. Rank findings by
+consequence, give each its `file:line`, triggering scenario, what fails,
+consequence and correction direction, and classify each as one of:
 
 1. **Blocking** (`confirmed defect`, `spec/contract miss`, `documented-standard hard violation`, `newly introduced accidental complexity degrading code health`, or `Critical`/`High` security finding — plus `Medium` security findings when concrete exploitation is demonstrated on a changed boundary).
 2. **Suspected (`needs evidence`)**: a plausible defect or Medium/Low security gap whose trigger depends on unverified runtime state; state the exact one-line check or reproduction command needed for the controller to confirm or dismiss it before re-dispatching.
 3. **`Nit:` (`non-blocking judgement call`)**: minor polish, clarity suggestions, Low best-practice notes, or Fowler smell judgement calls that do not break a contract or documented standard.
+
+When invoked inside an automated `REVIEW_SCHEMA` improvement loop, map `Blocking`/gate-tampering -> `critical`, `Security High`/confirmed `Suspected` -> `major`, non-blocking test/edge gaps -> `minor`, and unconfirmed `Suspected`, `Nit:`, or `Security Low` -> `info` (see `mitosis:code-reviewer` and `mitosis:security-auditor`).
 
 End with each axis's finding count, worst issue and coverage gaps. Recommend
 resolving supported Critical and High security findings before merge; merging

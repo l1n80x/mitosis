@@ -74,7 +74,9 @@ Match investigation breadth to question scope rather than fan-outing by reflex:
 ## 5. Grounded synthesis
 
 For comparison questions, evaluate options against shared criteria, state
-trade-offs and version/ecosystem constraints, and recommend a concrete choice.
+trade-offs and version/ecosystem constraints, and recommend a concrete choice;
+evaluate runnable experiments per
+[candidateComparison.md](../tdd/candidateComparison.md).
 Deliver a cited synthesis stating what is verified, what still needs a runnable
 probe, an explicit unresolved/conflicts summary whenever primary sources
 disagree or data is missing, and any user choices for `mitosis:grilling`. For

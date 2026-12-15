@@ -298,7 +298,11 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(researcherSection, /search: true/);
   assert.match(researcherSection, /fetch: true/);
   assert.match(researcherSection, /agent-skills\/researcher"/);
-  assert.match(researcherSection, /load via `skill` tool: `research`/);
+  // Agents holding a skill via frontmatter `skills:` get its SKILL.md inlined with absolute links
+  assert.match(researcherSection, /## Preloaded skill: research/);
+  const reviewerSection = patchText.slice(patchText.indexOf('preset-mitosis-code-reviewer'), patchText.indexOf('preset-mitosis-debug-analyst'));
+  assert.match(reviewerSection, /## Preloaded skill: code-review/);
+  assert.doesNotMatch(reviewerSection, /\]\((?:references|security)\//, 'preloaded skill links must be absolutized');
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')), []);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')), []);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'wiki-writer')), []);

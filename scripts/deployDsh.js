@@ -505,11 +505,20 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
       agentNameSet
     );
 
+    const preloadedSkills = renderPreloadedSkills(
+      frontmatter.skills,
+      path.join(mitosisRoot, 'skills'),
+      skillBasePosix,
+      availableSkillSet,
+      agentNameSet
+    );
+
     const personaPrefix = [
       `You are the Mitosis specialist subagent "${presetId}".`,
       `Role summary: ${description}`,
       '',
       resolvedBody,
+      ...preloadedSkills,
     ].join('\n');
 
     for (const key of [`mitosis:${shortName}`, shortName, presetId]) {
@@ -952,6 +961,25 @@ function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
     }
     return full;
   });
+}
+
+// Inline each `skills:` entry of an agent (Claude Code preloads them at launch) so
+// DSH specialists start with the same rules without a runtime `skill` call.
+function renderPreloadedSkills(held, skillsRoot, skillBasePosix, skillSet, agentSet) {
+  const out = [];
+  for (const entry of Array.isArray(held) ? held : []) {
+    const m = /^mitosis:([a-z0-9-]+)$/.exec(String(entry));
+    if (!m || !skillSet.has(m[1])) throw new Error(`Unknown preloaded skill "${entry}"`);
+    const name = m[1];
+    const file = path.join(skillsRoot, name, 'SKILL.md');
+    const { body } = extractMarkdownDocument(fs.readFileSync(file, 'utf8'), file);
+    const linked = body.replace(/\]\(([^)\s]+)\)/g, (full, target) => {
+      if (/^([a-z]+:|#|\/)/i.test(target)) return full;
+      return `](${path.posix.normalize(`${skillBasePosix}/${name}/${target}`)})`;
+    });
+    out.push('', `## Preloaded skill: ${name}`, '', rewriteMarkdownForDshNames(linked, skillSet, agentSet));
+  }
+  return out;
 }
 
 function deriveSpecialistSkills(shortName, rawAgentBody, availableSkillSet) {

@@ -86,8 +86,8 @@ Separate **infrastructure** from **domain methodology**:
   lives in `~/.<skill-name>/`, never inside the update-wiped skill directory.
 - **`references/`**: single-concept `<topic><Specificity>.md` (`<= 2` words, `<= 500`
   lines) files split by independent change cadence and reader intent, kept 1-hop
-  reachable from their owning entry surface (`SKILL.md` for main-session branches, or
-  dispatched `agents/*.md` for subagent-exclusive schemas; plus `REQUIRED_RESOURCE_EDGES`
+  reachable from `SKILL.md`, which owns every rule and schema its work needs because the
+  work may run inline (dispatched `agents/*.md` link only worked examples; plus `REQUIRED_RESOURCE_EDGES`
   when editing inside the Mitosis repository) with zero duplication of `SKILL.md`,
   multi-topic omnibus manuals, or glued `A and B` headings bundling non-covarying phases,
   surfaces, or control planes.
@@ -133,6 +133,9 @@ Separate **infrastructure** from **domain methodology**:
   Cut local over-explanation of baseline model competence or co-loaded host rules, ensure
   leaf `references/*.md` and `agents/*.md` never overturn entry invariants, and forbid
   activation hooks from concatenating or trimming skill Markdown into resident context.
+  A dispatched agent holds its owning skill (`skills: [mitosis:<skill>]` in Mitosis)
+  and keeps only its assignment, boundaries and report — never a copy of the skill's
+  rules.
 - **Shared schema decoupling**: when skills share a continuation or record format (such
   as `sessionState.md` or `ADR-FORMAT.md`), keep only field definitions and validation
   rules in the shared resource while each caller retains ownership of its distinct

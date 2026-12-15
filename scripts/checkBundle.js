@@ -102,7 +102,7 @@ const ALLOWED_SKILL_KEYS = new Set([
   'metadata',
   'license',
 ]);
-const ALLOWED_AGENT_KEYS = new Set(['name', 'description', 'tools', 'color']);
+const ALLOWED_AGENT_KEYS = new Set(['name', 'description', 'tools', 'color', 'skills']);
 
 const RETIRED_SKILL_DIRS = new Set([
   'workflow',
@@ -2188,6 +2188,22 @@ function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
         `${fileName}: unknown agent frontmatter keys ${formatPySorted(unknownAgentKeys)}`
       );
 
+      if (Object.prototype.hasOwnProperty.call(meta, 'skills')) {
+        const held = meta.skills;
+        check(
+          Array.isArray(held) && held.length > 0 && held.every((x) => typeof x === 'string'),
+          `${fileName}: skills must be a non-empty list of mitosis:<skill> names`
+        );
+        for (const name of Array.isArray(held) ? held : []) {
+          const m = /^mitosis:([a-z0-9-]+)$/.exec(String(name));
+          check(
+            m && fs.existsSync(path.join(ROOT, 'skills', m[1], 'SKILL.md')),
+            `${fileName}: skills entry "${name}" must name an existing mitosis:<skill>`
+          );
+          check(!m || !USER_ONLY_SKILLS.has(m[1]), `${fileName}: skills entry "${name}" is user-only`);
+        }
+      }
+
       const tools = meta.tools;
       const validToolsList =
         Array.isArray(tools) &&
@@ -2278,6 +2294,17 @@ function checkBundle(rootDir = path.resolve(__dirname, '..'), options = {}) {
       check(exists, `missing resource consumer ${src}`);
       if (!exists) continue;
       const resolvedLinks = extractResolvedDocLinks(srcPath, fs.readFileSync(srcPath, 'utf8'));
+      // An agent that preloads a skill reaches every resource that skill links.
+      if (src.startsWith('agents/')) {
+        const held = parseFrontmatterYaml(fs.readFileSync(srcPath, 'utf8')).skills;
+        for (const name of Array.isArray(held) ? held : []) {
+          const m = /^mitosis:([a-z0-9-]+)$/.exec(String(name));
+          const skillPath = m && path.join(ROOT, 'skills', m[1], 'SKILL.md');
+          if (!skillPath || !fs.existsSync(skillPath)) continue;
+          resolvedLinks.add(path.resolve(skillPath));
+          for (const l of extractResolvedDocLinks(skillPath, fs.readFileSync(skillPath, 'utf8'))) resolvedLinks.add(l);
+        }
+      }
       check(resolvedLinks.has(resPath), `${src}: missing required link to ${resource}`);
     }
   }

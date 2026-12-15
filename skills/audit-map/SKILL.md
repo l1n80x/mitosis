@@ -49,7 +49,8 @@ only compact structured records return here:
      `.scratch/workflows/audit-context/<slug>/DOSSIER.md` while deterministically surfacing every assumption
      whose `establishedBy` was `"nothing found"`.
 2. **A single function**: Dispatch `mitosis:function-analyzer` via `Agent` on that function with an explicit
-   `outDir` under `.scratch/workflows/audit-context/`.
+   `outDir` under `.scratch/workflows/audit-context/`. Each function analysis, dispatched or inline, follows
+   [analysisFormat.md](references/analysisFormat.md).
 3. **When `Workflow` is unavailable**: Never inline multi-function block-by-block walkthroughs in the main
    conversation. If `Agent` delegation is available, run one shallow orientation pass, dispatch parallel
    `mitosis:function-analyzer` subagents writing disjoint files under `.scratch/workflows/audit-context/<slug>/functions/`,
