@@ -298,11 +298,13 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.match(researcherSection, /search: true/);
   assert.match(researcherSection, /fetch: true/);
   assert.match(researcherSection, /agent-skills\/researcher"/);
-  // Agents holding a skill via frontmatter `skills:` get its SKILL.md inlined with absolute links
-  assert.match(researcherSection, /## Preloaded skill: research/);
-  const reviewerSection = patchText.slice(patchText.indexOf('preset-mitosis-code-reviewer'), patchText.indexOf('preset-mitosis-debug-analyst'));
-  assert.match(reviewerSection, /## Preloaded skill: code-review/);
-  assert.doesNotMatch(reviewerSection, /\]\((?:references|security)\//, 'preloaded skill links must be absolutized');
+  // Held skills (agent frontmatter `skills:`) are injected by the runtime at specialist start, never inlined into personas
+  assert.doesNotMatch(patchText, /<skill_content|# Change review/, 'held skill bodies must not be baked into preset personas');
+  const runtimeCfg = JSON.parse(fs.readFileSync(path.join(bundleDir, 'bundle-config.json'), 'utf8'));
+  assert.deepEqual(runtimeCfg.presetHeldSkills['mitosis-code-reviewer'], ['code-review']);
+  assert.deepEqual(runtimeCfg.presetHeldSkills['mitosis-researcher'], ['research']);
+  assert.equal(runtimeCfg.presetHeldSkills['mitosis-implementer'], undefined);
+  assert.ok(fs.existsSync(path.join(runtimeCfg.heldSkillsDir, 'code-review', 'SKILL.md')));
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'function-analyzer')), []);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'spec-checker')), []);
   assert.deepEqual(fs.readdirSync(path.join(bundleDir, 'agent-skills', 'wiki-writer')), []);
@@ -788,6 +790,24 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   };
   createdListener({ agent: wfRunnerAgent, source: 'startup' });
   assert.equal(wfRunnerInjected.length, 0, 'internal deterministic workflow presets must omit intensity prose');
+
+  // Held skills arrive as a skill-invocation injection in the canonical <skill_content> shape
+  const reviewerInjected = [];
+  const reviewerAgent = {
+    id: 'reviewer-4',
+    ctx: { preset: 'mitosis-code-reviewer', tools: { restrict() {} } },
+    session: { header: { id: 'reviewer-4', cwd: tmpDir, parentSession: 'parent-sess-42' } },
+    inject(m) { reviewerInjected.push(m); },
+  };
+  createdListener({ agent: reviewerAgent, source: 'startup' });
+  const heldSkillMsg = reviewerInjected.find((m) => m.source?.kind === 'skill-invocation');
+  assert.ok(heldSkillMsg, 'code-reviewer must receive its held code-review skill at start');
+  assert.deepEqual({ ...heldSkillMsg.source }, { kind: 'skill-invocation', name: 'code-review', form: 'instructions' });
+  const heldText = heldSkillMsg.content[0].text;
+  assert.match(heldText, /^<skill_content name="code-review">/);
+  assert.match(heldText, /Base directory for this skill: .*code-review/);
+  assert.match(heldText, /# Change review/);
+  assert.doesNotMatch(heldText, /^name: code-review$/m, 'frontmatter must be stripped');
 
   // (b) tools/post-execute isolates checkAfterEditAsync state strictly under $DSH_HOME/state (never ~/.claude/state)
   const postExecHandler = eventListeners.get('tools/post-execute');

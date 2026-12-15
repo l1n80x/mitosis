@@ -39,6 +39,8 @@ const MITOSIS_ROOT = BUNDLE_CFG.mitosisRoot;
 const SPECIALIST_PRESETS = new Set(BUNDLE_CFG.specialistPresetIds || []);
 const ALL_MITOSIS_PRESETS = new Set(BUNDLE_CFG.allMitosisPresetIds || BUNDLE_CFG.specialistPresetIds || []);
 const PRESET_ALLOWED_TOOLS = BUNDLE_CFG.presetAllowedToolsMap || {};
+const PRESET_HELD_SKILLS = BUNDLE_CFG.presetHeldSkills || {};
+const HELD_SKILLS_DIR = BUNDLE_CFG.heldSkillsDir || path.join(MITOSIS_ROOT, 'skills');
 const ISOLATED_AGENTS = new WeakSet();
 const WORKFLOW_NAMES = Array.isArray(BUNDLE_CFG.workflowNames) ? BUNDLE_CFG.workflowNames : [];
 const WF_TOOL_SUMMARY = BUNDLE_CFG.workflowToolSummary || {
@@ -142,7 +144,11 @@ let dshDefineTool = null;
 let dshCreateUserMessage = null;
 let dshScopeOf = null;
 let dshSearchTools = null;
+let dshRenderSkillContent = null;
 const dshImports = BUNDLE_CFG.dshImports || {};
+try {
+  ({ renderSkillContent: dshRenderSkillContent } = await import(toImportTarget(dshImports.skill || '@deepseek-ai/dsh-skill')));
+} catch {}
 try {
   ({ defineTool: dshDefineTool } = await import(toImportTarget(dshImports.tools || '@deepseek-ai/dsh-tools')));
 } catch {}
@@ -168,6 +174,42 @@ function buildUserMessage(text, sourceKind = 'mitosis') {
     role: 'user',
     content: Object.freeze([Object.freeze({ type: 'text', text })]),
     source: Object.freeze({ kind: sourceKind }),
+  });
+}
+
+// The skills an agent holds through frontmatter `skills:` (Claude Code preloads
+// them), rendered in the same `<skill_content>` block the `skill` tool returns.
+function renderHeldSkill(name) {
+  const dir = path.join(HELD_SKILLS_DIR, name);
+  const raw = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+  const content = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+  const skill = { name, provider: 'mitosis', resourceBase: { kind: 'directory', path: dir }, content };
+  if (typeof dshRenderSkillContent === 'function') return dshRenderSkillContent(skill);
+  return [
+    `<skill_content name="${name}">`,
+    '<skill_resources>',
+    `Base directory for this skill: ${dir}`,
+    'Resolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed.',
+    '</skill_resources>',
+    '',
+    '<skill_instructions>',
+    content,
+    '</skill_instructions>',
+    '</skill_content>',
+  ].join('\n');
+}
+
+function buildHeldSkillMessage(name) {
+  const text = renderHeldSkill(name);
+  const source = { kind: 'skill-invocation', name, form: 'instructions' };
+  if (typeof dshCreateUserMessage === 'function') {
+    return dshCreateUserMessage({ content: [{ type: 'text', text }], source });
+  }
+  return Object.freeze({
+    id: randomUUID(),
+    role: 'user',
+    content: Object.freeze([Object.freeze({ type: 'text', text })]),
+    source: Object.freeze(source),
   });
 }
 
@@ -620,6 +662,11 @@ export function apply(ctx) {
             { ...DSH_HOST_OPTS, ancestorSessionIds },
           );
           if (additionalContext) agent.inject(buildUserMessage(additionalContext, 'mitosis-subagent-start'));
+          for (const skillName of PRESET_HELD_SKILLS[presetId] || []) {
+            try {
+              agent.inject(buildHeldSkillMessage(skillName));
+            } catch {}
+          }
         }
       } catch {}
     });

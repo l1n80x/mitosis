@@ -352,6 +352,8 @@ function materializeDshRuntimeFiles({
   specialistPresetIds,
   allMitosisPresetIds,
   presetAllowedToolsMap,
+  presetHeldSkills,
+  heldSkillsDir,
   workflows,
 }) {
   const runtimeSrcDir = path.join(__dirname, 'dsh-runtime');
@@ -364,12 +366,15 @@ function materializeDshRuntimeFiles({
     specialistPresetIds,
     allMitosisPresetIds: allMitosisPresetIds || specialistPresetIds,
     presetAllowedToolsMap: presetAllowedToolsMap || {},
+    presetHeldSkills: presetHeldSkills || {},
+    heldSkillsDir: heldSkillsDir ? toPosix(heldSkillsDir) : null,
     workflowNames,
     workflowToolSummary: buildWorkflowToolSummary(workflowNames),
     dshImports: {
       hooksBridge: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-hooks-claude-code'),
       tools: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tools'),
       llm: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-llm'),
+      skill: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-skill'),
       scope: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-scope'),
       searchTools: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tool-fs-search'),
     },
@@ -505,20 +510,11 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
       agentNameSet
     );
 
-    const preloadedSkills = renderPreloadedSkills(
-      frontmatter.skills,
-      path.join(mitosisRoot, 'skills'),
-      skillBasePosix,
-      availableSkillSet,
-      agentNameSet
-    );
-
     const personaPrefix = [
       `You are the Mitosis specialist subagent "${presetId}".`,
       `Role summary: ${description}`,
       '',
       resolvedBody,
-      ...preloadedSkills,
     ].join('\n');
 
     for (const key of [`mitosis:${shortName}`, shortName, presetId]) {
@@ -531,6 +527,7 @@ function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider
       presetId,
       description,
       matchedSkills,
+      heldSkills: parseHeldSkills(frontmatter.skills, availableSkillSet, fullPath),
       isolateSkills: true,
       skillDirPosix: matchedSkills.length > 0 ? `${agentSkillsPosixRoot}/${shortName}` : null,
       allowRead: tools.has('Read'),
@@ -963,23 +960,14 @@ function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
   });
 }
 
-// Inline each `skills:` entry of an agent (Claude Code preloads them at launch) so
-// DSH specialists start with the same rules without a runtime `skill` call.
-function renderPreloadedSkills(held, skillsRoot, skillBasePosix, skillSet, agentSet) {
-  const out = [];
-  for (const entry of Array.isArray(held) ? held : []) {
+// Agent frontmatter `skills: [mitosis:<skill>]` (Claude Code preloads these at
+// launch). The DSH runtime injects the same skills when the specialist starts.
+function parseHeldSkills(held, skillSet, fileLabel) {
+  return (Array.isArray(held) ? held : []).map((entry) => {
     const m = /^mitosis:([a-z0-9-]+)$/.exec(String(entry));
-    if (!m || !skillSet.has(m[1])) throw new Error(`Unknown preloaded skill "${entry}"`);
-    const name = m[1];
-    const file = path.join(skillsRoot, name, 'SKILL.md');
-    const { body } = extractMarkdownDocument(fs.readFileSync(file, 'utf8'), file);
-    const linked = body.replace(/\]\(([^)\s]+)\)/g, (full, target) => {
-      if (/^([a-z]+:|#|\/)/i.test(target)) return full;
-      return `](${path.posix.normalize(`${skillBasePosix}/${name}/${target}`)})`;
-    });
-    out.push('', `## Preloaded skill: ${name}`, '', rewriteMarkdownForDshNames(linked, skillSet, agentSet));
-  }
-  return out;
+    if (!m || !skillSet.has(m[1])) throw new Error(`Unknown held skill "${entry}" in ${fileLabel}`);
+    return m[1];
+  });
 }
 
 function deriveSpecialistSkills(shortName, rawAgentBody, availableSkillSet) {
@@ -1270,6 +1258,10 @@ function deployDsh(options = {}) {
     specialistPresetIds: specialistIds,
     allMitosisPresetIds: allPresetIds,
     presetAllowedToolsMap,
+    presetHeldSkills: Object.fromEntries(
+      specialistSpecs.filter((s) => s.heldSkills.length > 0).map((s) => [s.presetId, s.heldSkills])
+    ),
+    heldSkillsDir: dshSkillTrees ? dshSkillTrees.dshSkillsDir : path.join(mitosisRoot, 'skills'),
     workflows,
   });
 
