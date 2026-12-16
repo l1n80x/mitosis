@@ -21,6 +21,36 @@ const {
   dumpYamlNode,
 } = require('../scripts/deployDsh');
 
+const ISOLATED_DSH_ENV_KEYS = [
+  'DSH_HOME',
+  'DSH_CONFIG_DIR',
+  'XDG_CONFIG_HOME',
+  'MITOSIS_DEFAULT_MODE',
+  'PONYTAIL_DEFAULT_MODE',
+  'MITOSIS_HOST',
+  'MITOSIS_SUBAGENT_MATCHER',
+  'MITOSIS_ALLOW_NO_VERIFY',
+];
+
+function isolateDshEnv(t, dshHome, xdgDir) {
+  const saved = Object.fromEntries(ISOLATED_DSH_ENV_KEYS.map((key) => [key, process.env[key]]));
+  fs.mkdirSync(xdgDir, { recursive: true });
+  process.env.DSH_HOME = dshHome;
+  delete process.env.DSH_CONFIG_DIR;
+  process.env.XDG_CONFIG_HOME = xdgDir;
+  delete process.env.MITOSIS_DEFAULT_MODE;
+  delete process.env.PONYTAIL_DEFAULT_MODE;
+  delete process.env.MITOSIS_HOST;
+  delete process.env.MITOSIS_SUBAGENT_MATCHER;
+  delete process.env.MITOSIS_ALLOW_NO_VERIFY;
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
 test('deployDsh stays a lean (<550 lines) orchestrator without checkBundle imports, splits assets & compiler under scripts/dsh/, and retires dead DSH bridge shims', () => {
   const deployPath = path.join(ROOT, 'scripts', 'deployDsh.js');
   const deploySrc = fs.readFileSync(deployPath, 'utf8');
@@ -279,9 +309,18 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(fs.existsSync(path.join(bundleDir, enMeta.detail)), true);
   assert.equal(fs.existsSync(path.join(bundleDir, zhMeta.detail)), true);
 
+  // Isolate DSH_CONFIG_DIR, DSH_HOME, XDG_CONFIG_HOME, and MITOSIS_* / PONYTAIL_* env vars
+  // before spawning sync-from-mitosis.mjs or driving the generated Cordis bundle in-process.
+  const xdgDir = path.join(tmpDir, 'xdg');
+  isolateDshEnv(t, dshHome, xdgDir);
+
   // Execute generated sync-from-mitosis.mjs inside a spaced path
+  const syncEnv = { ...process.env, DSH_HOME: dshHome, XDG_CONFIG_HOME: xdgDir, DSH_CLI_ROOT: fakeCliRoot };
+  for (const key of ['DSH_CONFIG_DIR', 'MITOSIS_DEFAULT_MODE', 'PONYTAIL_DEFAULT_MODE', 'MITOSIS_HOST', 'MITOSIS_SUBAGENT_MATCHER', 'MITOSIS_ALLOW_NO_VERIFY']) {
+    delete syncEnv[key];
+  }
   const syncRun = spawnSync(process.execPath, [path.join(bundleDir, 'sync-from-mitosis.mjs')], {
-    env: { ...process.env, DSH_HOME: dshHome, DSH_CLI_ROOT: fakeCliRoot },
+    env: syncEnv,
     encoding: 'utf8',
     timeout: 10000,
   });
@@ -293,16 +332,6 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   //   2) native `/mitosis` slash command
   //   3) `ctx.subagents.startActivation` preset router
   //   4) `mitosis_workflow` tool foreground execution & cleanup
-  const prevDshHome = process.env.DSH_HOME;
-  const prevXdg = process.env.XDG_CONFIG_HOME;
-  process.env.DSH_HOME = dshHome;
-  process.env.XDG_CONFIG_HOME = path.join(tmpDir, 'xdg');
-  t.after(() => {
-    if (prevDshHome === undefined) delete process.env.DSH_HOME;
-    else process.env.DSH_HOME = prevDshHome;
-    if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
-    else process.env.XDG_CONFIG_HOME = prevXdg;
-  });
 
   const bundleEntry = await import(pathToFileURL(path.join(bundleDir, 'index.js')).href);
   const guards = [];

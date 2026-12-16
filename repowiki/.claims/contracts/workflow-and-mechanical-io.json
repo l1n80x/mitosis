@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:30ef13dc696cf05ee84a4d098eb5cce4c52648646de26a2335e52c9a4a7ced57",
+  "pageVersion": "sha256:ff2688c8c3ad5720a3975dae5c1f14dd0876921db4e0ae048768fbaa03be595f",
   "claims": [
     {
       "id": "clm_ebeebab419b7ee58",
@@ -82,7 +82,7 @@
     },
     {
       "id": "clm_590e51d056c5f461",
-      "statement": "When a subagent prompt carries <!--mitosis-thread:<key>-->, scripts/dsh-runtime/index.mjs caches its completed event prefix through the last turn/end event per parent workflow run and, on subsequent turns containing <!--mitosis-thread-context--> (such as workflows/repowiki-sync.js Verify repairs), calls stripThreadContextSection (hooks/workflowEnvelope.js) to drop repeated static context while preserving role/boundary preamble lines and resumes from the cached seed via mitosis-resume before clearing parent seeds at workflow exit.",
+      "statement": "When a subagent prompt carries <!--mitosis-thread:<key>-->, scripts/dsh-runtime/index.mjs caches its completed event prefix through the last turn/end event per parent workflow run and, on subsequent turns containing <!--mitosis-thread-context--> (such as workflows/repowiki-sync.js Verify repairs), calls stripThreadContextSection (hooks/workflowEnvelope.js) to drop both the static suffix after <!--mitosis-thread-context--> and duplicate leading [Specialist role] / [Tool boundary] lines when resumed: true with non-empty dynamicDelta (while retaining role/boundary preamble and full prompt body with only the marker removed when resumed: false or dynamicDelta is empty), resuming from the cached seed via mitosis-resume before clearing parent seeds at workflow exit.",
       "evidence": [
         {
           "resource": "repo://workflows/repowiki-sync.js#L463-L474",
@@ -127,6 +127,6 @@
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T10:44:25.542Z"
+    "at": "2026-12-16T12:10:32.174Z"
   }
 }

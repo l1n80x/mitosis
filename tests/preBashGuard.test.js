@@ -192,7 +192,14 @@ test('preBashGuard blocks config/env hook redirects, HUSKY=0/LEFTHOOK=0, and she
   assert.equal(checkCommand('export HUSKY=0; env -i git commit -m "clean"').blocked, false);
 });
 
-test('preBashGuard fails closed on truncated git input and fails open on empty held-open input', async () => {
+test('preBashGuard fails closed on truncated git input and fails open on empty held-open input', async (t) => {
+  const prevAllowNoVerify = process.env.MITOSIS_ALLOW_NO_VERIFY;
+  delete process.env.MITOSIS_ALLOW_NO_VERIFY;
+  t.after(() => {
+    if (prevAllowNoVerify === undefined) delete process.env.MITOSIS_ALLOW_NO_VERIFY;
+    else process.env.MITOSIS_ALLOW_NO_VERIFY = prevAllowNoVerify;
+  });
+
   assert.equal(
     run('{"tool_name":"Bash","tool_input":{"command":"git commit -m x', { truncated: true }).exitCode,
     2

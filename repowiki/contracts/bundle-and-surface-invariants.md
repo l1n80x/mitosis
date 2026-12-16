@@ -5,7 +5,7 @@ description: Shared frontmatter/YAML codec, inventory sets, namespace disjointne
 tags: [contracts, validation, bundle, skills, agents, frontmatter]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-16T10:19:16.453Z"
+  at: "2026-12-16T12:10:32.174Z"
 ---
 
 # Bundle & Surface Validation Invariants
@@ -16,7 +16,7 @@ generated:
 
 All Markdown frontmatter validation, skill/agent compilation, and YAML patch emission share one zero-dependency codec in `scripts/lib/frontmatter.js` rather than duplicating ad-hoc YAML parsers or regex strippers:
 
-- **Strict frontmatter parsing & document splitting (`parseFrontmatterYaml`, `splitFrontmatterDocument`, `stripFrontmatter`)**: Rejects tab indentation, unclosed fences, and ambiguous nested plain scalars while handling multi-line double/single-quoted scalars, block scalars (`|`, `>`, `|-`, `>-`), flow sequences/mappings, and UTF-8 BOM/CRLF normalization in single-pass `O(N)` scans. Used by `scripts/checkBundle.js` to validate `skills/*/SKILL.md` and `agents/*.md`, by `scripts/dsh/compileBundle.js` (`extractMarkdownDocument`), and by `scripts/dsh-runtime/index.mjs` (`renderHeldSkill`).
+- **Strict frontmatter parsing & document splitting (`parseFrontmatterYaml`, `splitFrontmatterDocument`, `stripFrontmatter`)**: Rejects tab indentation, unclosed fences, and ambiguous nested plain scalars while handling multi-line double/single-quoted scalars, block scalars (`|`, `>`, `|-`, `>-`), flow sequences/mappings, and CRLF normalization in single-pass `O(N)` scans. Used by `scripts/checkBundle.js` to validate `skills/*/SKILL.md` and `agents/*.md`, by `scripts/dsh/compileBundle.js` (`extractMarkdownDocument`), and by `scripts/dsh-runtime/index.mjs` (`renderHeldSkill`).
 - **Deterministic YAML serialization (`dumpYaml`, `dumpYamlNode`)**: Serializes nested mappings, block sequences, literal block scalars, Unicode/C1-safe quoted strings, and Loader `{ __jsExpr }` expressions for DSH `cordis.patch.yml` generation (`scripts/dsh/compileBundle.js`), verified by round-trip unit suites in `tests/frontmatter.test.js`.
 
 ## 2. Disjoint Named Surfaces (`NAMED_SURFACES`)

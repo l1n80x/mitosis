@@ -9,6 +9,39 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
 
+const ISOLATED_DSH_ENV_KEYS = [
+  'DSH_HOME',
+  'DSH_CONFIG_DIR',
+  'XDG_CONFIG_HOME',
+  'MITOSIS_DEFAULT_MODE',
+  'PONYTAIL_DEFAULT_MODE',
+  'MITOSIS_HOST',
+  'MITOSIS_SUBAGENT_MATCHER',
+  'MITOSIS_ALLOW_NO_VERIFY',
+];
+
+function isolateDshEnv(t, baseDir) {
+  const saved = Object.fromEntries(ISOLATED_DSH_ENV_KEYS.map((key) => [key, process.env[key]]));
+  const dshHome = path.join(baseDir, 'dsh-home');
+  const xdgDir = path.join(baseDir, 'xdg-config');
+  fs.mkdirSync(dshHome, { recursive: true });
+  fs.mkdirSync(xdgDir, { recursive: true });
+  process.env.DSH_HOME = dshHome;
+  delete process.env.DSH_CONFIG_DIR;
+  process.env.XDG_CONFIG_HOME = xdgDir;
+  delete process.env.MITOSIS_DEFAULT_MODE;
+  delete process.env.PONYTAIL_DEFAULT_MODE;
+  delete process.env.MITOSIS_HOST;
+  delete process.env.MITOSIS_SUBAGENT_MATCHER;
+  delete process.env.MITOSIS_ALLOW_NO_VERIFY;
+  t.after(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+}
+
 test('dsh-runtime modules load directly without CLI scaffolding, expose accurate workflow tool schema, short-circuit MechanicalOp headers, and guard destructive commands', async (t) => {
   const deploySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'deployDsh.js'), 'utf8');
   assert.doesNotMatch(deploySrc, /function buildBundleIndexSource\b/);
@@ -59,6 +92,7 @@ test('dsh-runtime modules load directly without CLI scaffolding, expose accurate
   // 2. Direct MechanicalOp short-circuit via installSubagentPresetRouter
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-rt-')));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  isolateDshEnv(t, tmp);
   fs.mkdirSync(path.join(tmp, '.scratch'), { recursive: true });
 
   let llmFallthroughCalls = 0;
@@ -110,6 +144,7 @@ test('dsh-runtime decodes workflow step envelopes in arbitrary header orders, ha
 
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-env-')));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  isolateDshEnv(t, tmp);
   fs.mkdirSync(path.join(tmp, '.scratch'), { recursive: true });
 
   const activationSpecs = [];
@@ -212,6 +247,10 @@ test('dsh-runtime decodes workflow step envelopes in arbitrary header orders, ha
 });
 
 test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:...--> repair turns and strips repeated static context', async (t) => {
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-resume-')));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  isolateDshEnv(t, tmp);
+
   const runtimeUrl = pathToFileURL(path.join(ROOT, 'scripts', 'dsh-runtime', 'index.mjs')).href;
   const rt = await import(runtimeUrl);
 

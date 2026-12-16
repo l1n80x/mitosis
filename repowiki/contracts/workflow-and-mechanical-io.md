@@ -5,7 +5,7 @@ description: Replay-determinism rules, canonical PTC prelude parity, portable DS
 tags: [workflows, ptc, determinism, mechanical-io, envelope]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-16T10:19:16.453Z"
+  at: "2026-12-16T12:10:32.174Z"
 ---
 
 # PTC Workflows & Mechanical Host I/O
@@ -88,7 +88,7 @@ sequenceDiagram
   <!--mitosis-thread-context-->
   Author ONLY the single repository wiki page /repowiki/quickstart.md on disk at: ...
   ```
-  When `getThreadSeed(parentKey, threadKey)` hits and `env.dynamicPromptBeforeCut` is non-empty, `installSubagentPresetRouter` calls `stripThreadContextSection(env.body, { resumed: true })` (`hooks/workflowEnvelope.js`) to drop the static suffix after the cut while preserving leading `[Specialist role]` / `[Tool boundary]` lines, binds the cached seed in `PENDING_RESUME_SEEDS` to a reserved UUID `childId`, and routes activation through `mitosis-resume`. On hosts without `registerProvider` (such as Claude Code) or on a cache miss, `stripThreadContextSection(..., { resumed: false })` removes only the cut marker line so the worker receives the complete self-contained prompt.
+  When `getThreadSeed(parentKey, threadKey)` hits and `env.dynamicPromptBeforeCut` is non-empty, `installSubagentPresetRouter` calls `stripThreadContextSection(env.body, { resumed: true })` (`hooks/workflowEnvelope.js`) to drop both the static suffix after `<!--mitosis-thread-context-->` and duplicate leading `[Specialist role]` / `[Tool boundary]` lines (already established in the cached Turn-1 seed) so only the dynamic delta is sent, binds the cached seed in `PENDING_RESUME_SEEDS` to a reserved UUID `childId`, and routes activation through `mitosis-resume`. On hosts without `registerProvider` (such as Claude Code), on a cache miss / cold turn (`resumed: false`), or when `dynamicDelta` is empty, `stripThreadContextSection` removes only the `<!--mitosis-thread-context-->` marker line while retaining the role/boundary preamble and full prompt body.
 
 ## Verification Entry Points
 
