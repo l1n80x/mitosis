@@ -40,6 +40,8 @@ git state unchanged. When running `Bash`:
 
 ## Report
 
-Return findings ranked and classified as `mitosis:code-review` specifies. Close
+Return findings ranked and classified as `mitosis:code-review` specifies,
+surfacing any earned `Explosive insight:` alongside or beyond line-level
+findings. Close
 with scope checked, verification performed and checks unavailable; state when
 no supported findings remain.

@@ -9,6 +9,7 @@ When `mitosis:implementer`, `mitosis:fixer`, or the main session applies review 
 - **Problem-first framing**:
   - Fixing the change is the author's/implementer's responsibility. Because the implementer is closest to the call sites and tests, pointing out the defect and letting them design the fix often yields a cleaner solution.
   - Treat any reviewer-proposed remedy as a **hypothesis**: recommend a specific code shape only when the domain relationship and affected callers support it.
+  - **`Explosive insight:`**: Deference to a working design and problem-first framing apply within a sound frame; they must not suppress a verified **`Explosive insight:`** whose shift in perspective reshapes the problem or solution with outsized leverage.
 - **Explicit severity labels**:
   - Without explicit labels, authors and agents treat every suggestion as a mandatory command, leading to unnecessary churn and extra abstraction layers.
   - Tag mandatory defects as **Blocking**, unverified state-dependent leads as **Suspected (`needs evidence`)** with a one-line verification check, and minor polish, educational notes, or smell judgement calls as **`Nit:`** (or `Optional:` / `FYI:`).

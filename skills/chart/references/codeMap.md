@@ -28,10 +28,10 @@ to date for the code the work touches, then hands subagents the path.
 Subagents read it and never write it, so parallel workers cannot overwrite
 each other.
 
-Use this host's existing capabilities. Re-map only files changed since the
-recorded commit plus uncommitted ones, drop sections whose files are gone, add
-the files the current work touches, then record the current commit. Extend the
-map; never rebuild it from scratch.
+Use this host's existing capabilities; never hand-write the map. Re-map only
+files changed since the recorded commit plus uncommitted ones, drop sections
+whose files are gone, add the files the current work touches, then record the
+current commit. Extend the map; never rebuild it from scratch.
 
 ## Reading it
 

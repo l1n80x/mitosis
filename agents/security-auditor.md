@@ -41,7 +41,7 @@ authorization.
 ## Report
 
 Return findings as the `Security` brief specifies, separating confirmed
-weaknesses from unresolved leads. Close with the paths and controls traced,
+weaknesses from unresolved leads and surfacing any earned `Explosive insight:`. Close with the paths and controls traced,
 unavailable checks and residual uncertainty; an empty findings list does not
 establish coverage of unexamined areas.
 

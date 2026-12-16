@@ -106,9 +106,11 @@ sanitizer, or state-machine special-case branches with a closed contract).
 
 ### Three-Step Navigation & Eight Review Dimensions
 
-1. **Broad view**: read the change description, spec and diff shape first; flag
-   architecture conflicts, retired-module edits or subsystem duplication
-   immediately with the alternative path.
+1. **Broad view**: read the change description, spec and diff shape first; step
+   outside the change's chosen frame to see whether an **`Explosive insight:`**
+   reshapes the problem or solution as a whole, and flag architecture conflicts,
+   retired-module edits or subsystem duplication immediately with the
+   alternative path.
 2. **Core logic & tests**: inspect primary logical files and tests next; request
    decomposition via [changeSplitting.md](../chart/references/changeSplitting.md)
    when tangled, and report rewrite-level flaws immediately at the
@@ -239,7 +241,15 @@ consequence and correction direction, and classify each as one of:
 2. **Suspected (`needs evidence`)**: a plausible defect or Medium/Low security gap whose trigger depends on unverified runtime state; state the exact one-line check or reproduction command needed for the controller to confirm or dismiss it before re-dispatching.
 3. **`Nit:` (`non-blocking judgement call`)**: minor polish, clarity suggestions, Low best-practice notes, or Fowler smell judgement calls that do not break a contract or documented standard.
 
-When invoked inside an automated `REVIEW_SCHEMA` improvement loop, map `Blocking`/gate-tampering -> `critical`, `Security High`/confirmed `Suspected` -> `major`, non-blocking test/edge gaps -> `minor`, and unconfirmed `Suspected`, `Nit:`, or `Security Low` -> `info` (see `mitosis:code-reviewer` and `mitosis:security-auditor`).
+**`Explosive insight:`.** Beyond auditing within the change's chosen approach,
+surface any earned **`Explosive insight:`** — a non-obvious realization whose
+shift in perspective yields an outsized gain in how the problem is understood or
+solved. Leave it at `0` unless that leverage is real and verified against the
+codebase (or a `/tmp` probe). Pair it with **Blocking** when the current
+approach violates a contract or degrades code health (omitting local `Nit:`s on
+code it supersedes); otherwise surface it standalone without blocking approval.
+
+When invoked inside an automated `REVIEW_SCHEMA` improvement loop, map `Blocking`/gate-tampering -> `critical`, `Security High`/confirmed `Suspected` -> `major`, non-blocking test/edge gaps -> `minor`, and unconfirmed `Suspected`, `Nit:`, `Security Low`, or standalone non-blocking `Explosive insight:` (prefixed `[Explosive insight]` in `title`) -> `info` (see `mitosis:code-reviewer` and `mitosis:security-auditor`).
 
 End with each axis's finding count, worst issue and coverage gaps. Recommend
 resolving supported Critical and High security findings before merge; merging
