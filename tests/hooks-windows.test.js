@@ -16,7 +16,7 @@ const { spawn, spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
 const HOOKS_JSON = 'hooks/claude-codex-hooks.json';
-const HOOK_MANIFESTS = [HOOKS_JSON, 'hooks/dsh-hooks.json'];
+const HOOK_MANIFESTS = [HOOKS_JSON];
 const HOST_PLUGIN_MANIFESTS = ['.claude-plugin/plugin.json'];
 // PowerShell 5.1 rejects these POSIX shell guards when a host runs `command`.
 const POSIX_GUARD_SYNTAX = /\bcommand\s+-v\b|&&|\|\||>\/dev\/null|2>&1/;

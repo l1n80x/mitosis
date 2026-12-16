@@ -1,308 +1,50 @@
 #!/usr/bin/env node
-// First-principles deployment adapter for DeepSeek Harness (dsh).
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 l1n80x
+// Deployment orchestrator and CLI for DeepSeek Harness (dsh).
 //
-// Generates and optionally registers the `@local/dsh-mitosis` Cordis bundle from
-// a Mitosis checkout without external npm dependencies or hardcoded user paths:
-//   1. Mounts all Mitosis skills via an additive host `@deepseek-ai/dsh-skill-filesystem`
+// Compiles and optionally registers the `@local/dsh-mitosis` root Cordis bundle
+// from a Mitosis checkout without external npm dependencies:
+//   1. Mounts Mitosis skills via an additive `@deepseek-ai/dsh-skill-filesystem`
 //      row (`id: mitosis-skills`, `includeDefaultRoots: false`, `watch: false`) and
-//      prunes any legacy Mitosis skill symlinks from `<dsh-home>/skills` (optional
-//      `--link-skills` / `--copy-skills` remain available for offline exports).
-//   2. Emits a native in-process Cordis entry (`index.js`) providing:
-//      - zero-subprocess `ctx.tools.guard` for `preBashGuard.checkCommand` (<0.2ms);
-//      - native `/mitosis` slash command (`lite|full|ultra|off|status|default <mode>`)
-//        sharing the `.mitosis-sessions/<sha256(sessionId)>/.mitosis-active` state store;
-//      - `mitosis_workflow` model tool (`audit-context`, `improve`, `spec-compliance`,
-//        `validate-patch`) driving `ctx.workflowEngine` (`dsh-workflow-ptc`) while
-//        routing `agentType: "mitosis:<role>"` to real tool-isolated `agentPreset:
-//        "mitosis-<role>"` activations at `ctx.subagents.startActivation`.
-//   3. Emits `hooks.js` bridging `@deepseek-ai/dsh-hooks-claude-code` for
-//      `SessionStart`, `SubagentStart` (forwarding `parent_session_id`),
-//      `UserPromptSubmit`, and `PostToolUse` (`checkAfterEdit.mjs`).
-//   4. Builds 12 tool-isolated `@deepseek-ai/dsh-agent-preset` entries directly
-//      from `agents/*.md` frontmatter `tools` arrays (`mitosis-<agent>`), and
-//      patches `preset-standard` / `preset-ptc` (`allowedAgentPresets` + enabling
-//      `workflow-ptc` inside `preset-ptc`).
+//      prunes legacy Mitosis skill symlinks from `<dsh-home>/skills`.
+//   2. Emits a single root in-process Cordis entry (`index.js` -> `index.mjs`)
+//      handling `ctx.tools.guard`, `/mitosis` intensity transitions, in-process
+//      lifecycle/post-edit hooks, `mitosis_workflow`, Direct-IO short-circuiting,
+//      and `mitosis-resume` thread-seed continuity.
+//   3. Compiles tool-isolated `@deepseek-ai/dsh-agent-preset` entries from
+//      `agents/*.md` frontmatter and patches `preset-standard` / `preset-ptc`.
+
+'use strict';
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const vm = require('node:vm');
 const { spawnSync } = require('node:child_process');
-const { parseFrontmatterYaml } = require('./checkBundle');
-const { ROLE_IDENTITY_SKILLS, extractExportedMeta, buildWorkflowToolSummary } = require('./surfaceCatalog');
+const { extractExportedMeta } = require('./surfaceCatalog');
+const { writeBundleAssets } = require('./dsh/assets');
+const {
+  toPosix,
+  dumpYaml,
+  dumpYamlNode,
+  extractMarkdownDocument,
+  discoverMitosisSkills,
+  buildSpecialistPresets,
+  materializeDshSkillTrees,
+  compileWorkflowsForDsh,
+  patchShippedPresetYaml,
+  compileCordisPatchYaml,
+  pruneRetiredBundleArtifacts,
+  materializeDshRuntimeFiles,
+} = require('./dsh/compileBundle');
 
 const BUNDLE_NAME = '@local/dsh-mitosis';
 
-// Official DSH 36x36 transparent-canvas icon family (Plugin Manager draws the outer 48px/40px hairline card frame;
-// zero opaque background tile, zero <text>/<style>/scripts, genuine mask cutouts for light & dark themes).
-const ICON_SVG = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <g mask="url(#mitosis-root-cutout)">
-    <path d="M13 10.5C9.41 10.5 6.5 13.86 6.5 18C6.5 22.14 9.41 25.5 13 25.5C15.42 25.5 17.08 23.72 18 22.1C18.92 23.72 20.58 25.5 23 25.5C26.59 25.5 29.5 22.14 29.5 18C29.5 13.86 26.59 10.5 23 10.5C20.58 10.5 18.92 12.28 18 13.9C17.08 12.28 15.42 10.5 13 10.5Z" fill="url(#mitosis-lobe-left)" fill-opacity="0.88" />
-    <path d="M18 13.9C18.92 12.28 20.58 10.5 23 10.5C26.59 10.5 29.5 13.86 29.5 18C29.5 22.14 26.59 25.5 23 25.5C20.58 25.5 18.92 23.72 18 22.1C17.36 20.96 17.05 19.54 17.05 18C17.05 16.46 17.36 15.04 18 13.9Z" fill="url(#mitosis-lobe-right)" fill-opacity="0.92" />
-  </g>
-  <circle cx="12.6" cy="18" r="1.45" fill="#67C7FE" />
-  <circle cx="23.4" cy="18" r="1.45" fill="#41E1AC" />
-  <defs>
-    <mask id="mitosis-root-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
-      <rect width="36" height="36" fill="#FFFFFF" />
-      <circle cx="12.6" cy="18" r="3.1" fill="#000000" />
-      <circle cx="23.4" cy="18" r="3.1" fill="#000000" />
-    </mask>
-    <linearGradient id="mitosis-lobe-left" x1="7" y1="11" x2="19" y2="25" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#4561EE" />
-    </linearGradient>
-    <linearGradient id="mitosis-lobe-right" x1="17" y1="11" x2="29" y2="25" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6AECB6" />
-      <stop offset="1" stop-color="#2FA7B8" />
-    </linearGradient>
-  </defs>
-</svg>
-`;
-
-const HOOKS_ICON_SVG = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M18 6.8L27.5 10.1V17.4C27.5 22.95 23.45 27.9 18 29.4C12.55 27.9 8.5 22.95 8.5 17.4V10.1L18 6.8Z" fill="url(#mitosis-hooks-shield)" fill-opacity="0.84" />
-  <path d="M12.5 18.2H15.1L16.7 14.4L19.3 21.6L21.1 18.2H23.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <defs>
-    <linearGradient id="mitosis-hooks-shield" x1="18" y1="6.8" x2="18" y2="29.4" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#4A65E8" />
-    </linearGradient>
-  </defs>
-</svg>
-`;
-
-const WORKFLOW_ICON_SVG = `<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <g mask="url(#mitosis-wf-cutout)">
-    <path d="M11.5 18H14.5C16.2 18 17.2 12.5 19.5 12.5H23.5M14.5 18C16.2 18 17.2 23.5 19.5 23.5H23.5" stroke="url(#mitosis-wf-track)" stroke-width="2.6" stroke-linecap="round" />
-    <circle cx="10.5" cy="18" r="3.6" fill="url(#mitosis-wf-node-a)" />
-    <circle cx="25" cy="12.5" r="3.4" fill="url(#mitosis-wf-node-b)" />
-    <circle cx="25" cy="23.5" r="3.4" fill="url(#mitosis-wf-node-c)" />
-  </g>
-  <defs>
-    <mask id="mitosis-wf-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
-      <rect width="36" height="36" fill="#FFFFFF" />
-      <circle cx="10.5" cy="18" r="1.45" fill="#000000" />
-      <circle cx="25" cy="12.5" r="1.35" fill="#000000" />
-      <circle cx="25" cy="23.5" r="1.35" fill="#000000" />
-    </mask>
-    <linearGradient id="mitosis-wf-track" x1="11" y1="12.5" x2="25" y2="23.5" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#45D9E7" />
-    </linearGradient>
-    <linearGradient id="mitosis-wf-node-a" x1="7" y1="14.5" x2="14" y2="21.5" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#4561EE" />
-    </linearGradient>
-    <linearGradient id="mitosis-wf-node-b" x1="21.5" y1="9" x2="28.5" y2="16" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6AECB6" />
-      <stop offset="1" stop-color="#2FA7B8" />
-    </linearGradient>
-    <linearGradient id="mitosis-wf-node-c" x1="21.5" y1="20" x2="28.5" y2="27" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#86B8F5" />
-      <stop offset="1" stop-color="#5269E1" />
-    </linearGradient>
-  </defs>
-</svg>
-`;
-
-// Text-free 640x300 detail illustration adhering strictly to DSH plugin-details.md:
-// zero <text>/<style>/scripts/foreignObject, 32px safe margins, light & dark theme adaptive via semi-transparent layers.
-const PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" fill="none">
-  <!-- Outer subtle stage frame (works on both light #F5F6FC and dark #14171F host cards) -->
-  <rect x="24" y="24" width="592" height="252" rx="18" fill="url(#mitosis-stage-bg)" fill-opacity="0.12" stroke="#658EFF" stroke-opacity="0.24" stroke-width="1.5" />
-
-  <!-- Left panel: Main session composer (/mitosis + skill & guard pill) -->
-  <rect x="48" y="64" width="164" height="172" rx="14" fill="url(#mitosis-card-left)" fill-opacity="0.16" stroke="#69B9FF" stroke-opacity="0.38" stroke-width="1.5" />
-  <circle cx="68" cy="84" r="4.5" fill="#67C7FE" />
-  <circle cx="82" cy="84" r="4.5" fill="#41E1AC" />
-  <rect x="98" y="80" width="66" height="8" rx="4" fill="#658EFF" fill-opacity="0.35" />
-  <!-- Command prompt glyph "> _" -->
-  <path d="M68 118L77 125L68 132" stroke="#5EA3FF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="85" y="122" width="76" height="6" rx="3" fill="#5EA3FF" fill-opacity="0.72" />
-  <rect x="68" y="146" width="124" height="6" rx="3" fill="#658EFF" fill-opacity="0.28" />
-  <rect x="68" y="160" width="96" height="6" rx="3" fill="#658EFF" fill-opacity="0.22" />
-  <!-- In-process guard shield badge -->
-  <rect x="68" y="188" width="124" height="28" rx="8" fill="#4561EE" fill-opacity="0.18" stroke="#67C7FE" stroke-opacity="0.4" stroke-width="1.2" />
-  <path d="M84 195L90.5 197.3V202.2C90.5 205.8 87.8 209 84 210.1C80.2 209 77.5 205.8 77.5 202.2V197.3L84 195Z" fill="url(#mitosis-badge-blue)" />
-  <path d="M81.5 202.3L83.3 204.1L86.8 200.6" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="99" y="199" width="74" height="6" rx="3" fill="#67C7FE" fill-opacity="0.7" />
-
-  <!-- Flow connectors: Main session -> Mitosis division hub -> 3 isolated specialist lanes -->
-  <path d="M212 150H258" stroke="url(#mitosis-flow-a)" stroke-width="2.6" stroke-linecap="round" />
-  <path d="M338 150C362 150 366 84 392 84" stroke="url(#mitosis-flow-b)" stroke-width="2.4" stroke-linecap="round" />
-  <path d="M338 150H392" stroke="url(#mitosis-flow-b)" stroke-width="2.4" stroke-linecap="round" />
-  <path d="M338 150C362 150 366 216 392 216" stroke="url(#mitosis-flow-b)" stroke-width="2.4" stroke-linecap="round" />
-
-  <!-- Center emblem: Mitosis dividing cell hub -->
-  <circle cx="298" cy="150" r="40" fill="url(#mitosis-hub-halo)" fill-opacity="0.16" stroke="#67C7FE" stroke-opacity="0.36" stroke-width="1.5" />
-  <g mask="url(#mitosis-preview-cutout)">
-    <path d="M283 128C272.5 128 264 137.85 264 150C264 162.15 272.5 172 283 172C290.1 172 295.3 166.7 298 162C300.7 166.7 305.9 172 313 172C323.5 172 332 162.15 332 150C332 137.85 323.5 128 313 128C305.9 128 300.7 133.3 298 138C295.3 133.3 290.1 128 283 128Z" fill="url(#mitosis-badge-blue)" fill-opacity="0.9" />
-    <path d="M298 138C300.7 133.3 305.9 128 313 128C323.5 128 332 137.85 332 150C332 162.15 323.5 172 313 172C305.9 172 300.7 166.7 298 162C296.1 158.6 295.2 154.5 295.2 150C295.2 145.5 296.1 141.4 298 138Z" fill="url(#mitosis-badge-teal)" fill-opacity="0.94" />
-  </g>
-  <circle cx="282" cy="150" r="3.6" fill="#67C7FE" />
-  <circle cx="314" cy="150" r="3.6" fill="#41E1AC" />
-
-  <!-- Right Lane 1: Read-only Spec & Security Review Preset -->
-  <rect x="392" y="56" width="196" height="56" rx="12" fill="#4561EE" fill-opacity="0.14" stroke="#69B9FF" stroke-opacity="0.38" stroke-width="1.4" />
-  <circle cx="420" cy="84" r="13" fill="url(#mitosis-badge-blue)" fill-opacity="0.88" />
-  <circle cx="418.5" cy="82.5" r="4.5" stroke="#FFFFFF" stroke-width="1.8" />
-  <path d="M422 86L425.5 89.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" />
-  <rect x="444" y="75" width="92" height="7" rx="3.5" fill="#69B9FF" fill-opacity="0.78" />
-  <rect x="444" y="88" width="124" height="5.5" rx="2.75" fill="#658EFF" fill-opacity="0.34" />
-  <circle cx="568" cy="78" r="4.5" fill="#41E1AC" />
-
-  <!-- Right Lane 2: Scoped Implementer / Fixer Preset -->
-  <rect x="392" y="122" width="196" height="56" rx="12" fill="#2FA7B8" fill-opacity="0.14" stroke="#45D9E7" stroke-opacity="0.4" stroke-width="1.4" />
-  <circle cx="420" cy="150" r="13" fill="url(#mitosis-badge-teal)" fill-opacity="0.9" />
-  <path d="M416 146.5L412.5 150L416 153.5M424 146.5L427.5 150L424 153.5M421.2 145L418.8 155" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="444" y="141" width="104" height="7" rx="3.5" fill="#45D9E7" fill-opacity="0.82" />
-  <rect x="444" y="154" width="118" height="5.5" rx="2.75" fill="#45D9E7" fill-opacity="0.34" />
-  <circle cx="568" cy="144" r="4.5" fill="#41E1AC" />
-
-  <!-- Right Lane 3: Deterministic PTC Workflow Verification Gate -->
-  <rect x="392" y="188" width="196" height="56" rx="12" fill="#5269E1" fill-opacity="0.14" stroke="#86B8F5" stroke-opacity="0.38" stroke-width="1.4" />
-  <circle cx="420" cy="216" r="13" fill="url(#mitosis-badge-indigo)" fill-opacity="0.9" />
-  <path d="M414.8 216.2L418.4 219.8L425.4 212.6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="444" y="207" width="84" height="7" rx="3.5" fill="#86B8F5" fill-opacity="0.82" />
-  <rect x="444" y="220" width="128" height="5.5" rx="2.75" fill="#86B8F5" fill-opacity="0.34" />
-  <circle cx="568" cy="210" r="4.5" fill="#41E1AC" />
-
-  <defs>
-    <mask id="mitosis-preview-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="300">
-      <rect width="640" height="300" fill="#FFFFFF" />
-      <circle cx="282" cy="150" r="8.2" fill="#000000" />
-      <circle cx="314" cy="150" r="8.2" fill="#000000" />
-    </mask>
-    <linearGradient id="mitosis-stage-bg" x1="24" y1="24" x2="616" y2="276" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#69B9FF" />
-      <stop offset="1" stop-color="#41E1AC" />
-    </linearGradient>
-    <linearGradient id="mitosis-card-left" x1="48" y1="64" x2="212" y2="236" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#4561EE" />
-    </linearGradient>
-    <linearGradient id="mitosis-hub-halo" x1="258" y1="110" x2="338" y2="190" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#67C7FE" />
-      <stop offset="1" stop-color="#41E1AC" />
-    </linearGradient>
-    <linearGradient id="mitosis-flow-a" x1="212" y1="150" x2="258" y2="150" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5EA3FF" />
-      <stop offset="1" stop-color="#67C7FE" />
-    </linearGradient>
-    <linearGradient id="mitosis-flow-b" x1="338" y1="150" x2="392" y2="150" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#41E1AC" />
-      <stop offset="1" stop-color="#69B9FF" />
-    </linearGradient>
-    <linearGradient id="mitosis-badge-blue" x1="264" y1="128" x2="302" y2="172" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#7AC2FF" />
-      <stop offset="1" stop-color="#4561EE" />
-    </linearGradient>
-    <linearGradient id="mitosis-badge-teal" x1="295" y1="128" x2="332" y2="172" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#6AECB6" />
-      <stop offset="1" stop-color="#2FA7B8" />
-    </linearGradient>
-    <linearGradient id="mitosis-badge-indigo" x1="407" y1="203" x2="433" y2="229" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#86B8F5" />
-      <stop offset="1" stop-color="#5269E1" />
-    </linearGradient>
-  </defs>
-</svg>
-`;
-
-function toPosix(p) {
-  return String(p).replace(/\\/g, '/');
-}
-
-// Deterministic YAML emitter for plain JSON-like values + Cordis `!!js` markers
-// (`{ __jsExpr: "..." }`), keeping zero external npm dependencies.
-function yamlScalar(val) {
-  if (val === null || val === undefined) return 'null';
-  if (typeof val === 'boolean' || typeof val === 'number') return String(val);
-  if (typeof val === 'string') return JSON.stringify(val);
-  throw new TypeError(`Unsupported YAML scalar: ${typeof val}`);
-}
-
-function isJsExpr(val) {
-  return Boolean(val && typeof val === 'object' && !Array.isArray(val) && typeof val.__jsExpr === 'string');
-}
-
-function dumpYamlNode(val, indent) {
-  const pad = ' '.repeat(indent);
-  if (isJsExpr(val)) {
-    return `!!js ${val.__jsExpr}`;
-  }
-  if (val === null || typeof val !== 'object') {
-    return yamlScalar(val);
-  }
-  if (Array.isArray(val)) {
-    if (val.length === 0) return '[]';
-    const lines = [];
-    for (const item of val) {
-      if (item !== null && typeof item === 'object' && !isJsExpr(item)) {
-        if (Array.isArray(item)) {
-          const nested = dumpYamlNode(item, indent + 2);
-          lines.push(`${pad}- ${nested.trimStart()}`);
-        } else {
-          const entries = Object.entries(item).filter(([, v]) => v !== undefined);
-          if (entries.length === 0) {
-            lines.push(`${pad}- {}`);
-          } else {
-            const [firstKey, firstVal] = entries[0];
-            const firstRendered = renderKeyValue(firstKey, firstVal, indent + 2);
-            lines.push(`${pad}- ${firstRendered.trimStart()}`);
-            for (let i = 1; i < entries.length; i += 1) {
-              const [k, v] = entries[i];
-              lines.push(renderKeyValue(k, v, indent + 2));
-            }
-          }
-        }
-      } else {
-        lines.push(`${pad}- ${dumpYamlNode(item, indent + 2)}`);
-      }
-    }
-    return lines.join('\n');
-  }
-
-  const entries = Object.entries(val).filter(([, v]) => v !== undefined);
-  if (entries.length === 0) return '{}';
-  return entries.map(([k, v]) => renderKeyValue(k, v, indent)).join('\n');
-}
-
-function renderKeyValue(key, val, indent) {
-  const pad = ' '.repeat(indent);
-  const safeKey = /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) ? key : JSON.stringify(key);
-  if (typeof val === 'string' && val.includes('\n')) {
-    const clean = val.replace(/\r\n/g, '\n').replace(/\n+$/, '');
-    const body = clean
-      .split('\n')
-      .map((line) => (line.length > 0 ? `${' '.repeat(indent + 2)}${line}` : ''))
-      .join('\n');
-    return `${pad}${safeKey}: |-\n${body}`;
-  }
-  if (val !== null && typeof val === 'object' && !isJsExpr(val)) {
-    if (Array.isArray(val) && val.length === 0) return `${pad}${safeKey}: []`;
-    if (!Array.isArray(val) && Object.keys(val).length === 0) return `${pad}${safeKey}: {}`;
-    return `${pad}${safeKey}:\n${dumpYamlNode(val, indent + 2)}`;
-  }
-  return `${pad}${safeKey}: ${dumpYamlNode(val, indent + 2)}`;
-}
-
-function extractMarkdownDocument(markdown, fileLabel) {
-  const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n([\s\S]*))?$/.exec(markdown);
-  if (!match) {
-    throw new Error(`Missing YAML frontmatter in ${fileLabel}`);
-  }
-  let frontmatter;
-  try {
-    frontmatter = parseFrontmatterYaml(markdown);
-  } catch (err) {
-    throw new Error(`Invalid YAML frontmatter in ${fileLabel}: ${err && err.message ? err.message : String(err)}`);
-  }
-  return {
-    frontmatter,
-    body: String(match[2] || '').trim(),
-  };
+function hasDshCliPackages(candidateDir) {
+  const scopeDir = path.join(candidateDir, 'node_modules', '@deepseek-ai');
+  return ['dsh-tools', 'dsh-web-app', 'dsh-app-boot', 'dsh-hooks-claude-code'].some((pkg) =>
+    fs.existsSync(path.join(scopeDir, pkg)),
+  );
 }
 
 function detectDshCliRoot(explicitRoot) {
@@ -316,9 +58,7 @@ function detectDshCliRoot(explicitRoot) {
     if (firstLine && fs.existsSync(firstLine)) {
       let cur = path.dirname(fs.realpathSync(firstLine));
       for (let i = 0; i < 6; i += 1) {
-        if (fs.existsSync(path.join(cur, 'node_modules', '@deepseek-ai', 'dsh-hooks-claude-code'))) {
-          return cur;
-        }
+        if (hasDshCliPackages(cur)) return cur;
         const parent = path.dirname(cur);
         if (parent === cur) break;
         cur = parent;
@@ -327,698 +67,8 @@ function detectDshCliRoot(explicitRoot) {
   }
 
   const defaultCandidate = path.join(os.homedir(), '.local', 'share', 'dsh-cli');
-  if (fs.existsSync(path.join(defaultCandidate, 'node_modules', '@deepseek-ai', 'dsh-hooks-claude-code'))) {
-    return defaultCandidate;
-  }
+  if (hasDshCliPackages(defaultCandidate)) return defaultCandidate;
   return null;
-}
-
-function resolveDshModuleImport(dshCliRoot, bundleDir, barePkgName) {
-  if (dshCliRoot) {
-    const candidate = path.join(dshCliRoot, 'node_modules', ...barePkgName.split('/'), 'lib', 'index.js');
-    if (fs.existsSync(candidate)) {
-      let rel = toPosix(path.relative(bundleDir, candidate));
-      if (!rel.startsWith('.')) rel = `./${rel}`;
-      return rel;
-    }
-  }
-  return barePkgName;
-}
-
-function materializeDshRuntimeFiles({
-  mitosisRoot,
-  dshCliRoot,
-  bundleDir,
-  specialistPresetIds,
-  allMitosisPresetIds,
-  presetAllowedToolsMap,
-  presetHeldSkills,
-  heldSkillsDir,
-  workflows,
-}) {
-  const runtimeSrcDir = path.join(__dirname, 'dsh-runtime');
-  const workflowNames = (workflows || [])
-    .map((item) => (typeof item === 'string' ? item : item && item.name))
-    .filter(Boolean);
-
-  const bundleConfig = {
-    mitosisRoot: toPosix(mitosisRoot),
-    specialistPresetIds,
-    allMitosisPresetIds: allMitosisPresetIds || specialistPresetIds,
-    presetAllowedToolsMap: presetAllowedToolsMap || {},
-    presetHeldSkills: presetHeldSkills || {},
-    heldSkillsDir: heldSkillsDir ? toPosix(heldSkillsDir) : null,
-    workflowNames,
-    workflowToolSummary: buildWorkflowToolSummary(workflowNames),
-    dshImports: {
-      hooksBridge: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-hooks-claude-code'),
-      tools: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tools'),
-      llm: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-llm'),
-      skill: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-skill'),
-      scope: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-scope'),
-      searchTools: resolveDshModuleImport(dshCliRoot, bundleDir, '@deepseek-ai/dsh-tool-fs-search'),
-    },
-  };
-
-  fs.writeFileSync(
-    path.join(bundleDir, 'bundle-config.json'),
-    `${JSON.stringify(bundleConfig, null, 2)}\n`,
-    'utf8'
-  );
-
-  for (const mjsFile of ['index.mjs', 'workflow-tool.mjs', 'tool-isolation.mjs', 'hooks-bridge.mjs']) {
-    fs.copyFileSync(path.join(runtimeSrcDir, mjsFile), path.join(bundleDir, mjsFile));
-  }
-
-  fs.writeFileSync(path.join(bundleDir, 'index.js'), "export * from './index.mjs';\n", 'utf8');
-  fs.writeFileSync(path.join(bundleDir, 'workflow-tool.js'), "export * from './workflow-tool.mjs';\n", 'utf8');
-  fs.writeFileSync(path.join(bundleDir, 'tool-isolation.js'), "export * from './tool-isolation.mjs';\n", 'utf8');
-  fs.writeFileSync(path.join(bundleDir, 'hooks.js'), "export * from './hooks-bridge.mjs';\n", 'utf8');
-}
-
-function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patchFileName, dshSkillsPosixDir = null) {
-  const expectedHeader = `- insert:\n    - id: preset-${presetId}`;
-  if (!shippedText.includes(expectedHeader)) {
-    throw new Error(`Unexpected header layout in shipped ${patchFileName}`);
-  }
-  const allowedIds = [presetId, ...specialistPresetIds];
-  const allowedYaml = [
-    '                  allowedAgentPresets:',
-    ...allowedIds.map((id) => `                    - ${JSON.stringify(id)}`),
-  ].join('\n');
-  const anchor = '                  modelDiscovery: true';
-  const count = shippedText.split(anchor).length - 1;
-  if (count !== 1) {
-    throw new Error(`Expected exactly 1 "${anchor}" in ${patchFileName}, got ${count}`);
-  }
-
-  let patched = shippedText.replace(anchor, `${anchor}\n${allowedYaml}`);
-
-  // In preset-ptc, `workflow-ptc` is disabled by default; enable `workflow-ptc`
-  // so `mitosis_workflow` can run deterministic PTC workflows in both standard & ptc!
-  if (presetId === 'ptc') {
-    patched = patched.replace(
-      "              - id: workflow-ptc\n                name: '@deepseek-ai/dsh-workflow-ptc'\n                disabled: true",
-      "              - id: workflow-ptc\n                name: '@deepseek-ai/dsh-workflow-ptc'"
-    );
-  }
-
-  // Never mount `@local/dsh-mitosis/*` subplugins inside PresetTree `plugins:`:
-  // PresetTree fibers have no root `ctx.loader` entry owner, which flags HMR as `unmanaged-plugin`.
-  // `mitosis_workflow` is registered at root inside `mitosis-realm` instead.
-
-
-
-  return patched
-    .replace('- insert:\n', '')
-    .replace(/^    /gm, '');
-}
-
-function discoverAllowedModelsFromProfilePatch(profilePatchPath, dshCliRoot) {
-  if (!profilePatchPath || !fs.existsSync(profilePatchPath)) return [];
-  const raw = fs.readFileSync(profilePatchPath, 'utf8');
-  if (dshCliRoot) {
-    try {
-      const { createRequire } = require('node:module');
-      const req = createRequire(path.join(dshCliRoot, 'package.json'));
-      const yaml = req('js-yaml');
-      const entries = yaml.load(raw) || [];
-      const routes = [];
-      for (const row of Array.isArray(entries) ? entries : []) {
-        if (row?.id === 'llm-pi-ai' && row?.config?.providers && typeof row.config.providers === 'object') {
-          for (const [providerId, provCfg] of Object.entries(row.config.providers)) {
-            for (const m of Array.isArray(provCfg?.models) ? provCfg.models : []) {
-              if (typeof m?.id === 'string' && m.id.length > 0) {
-                routes.push({ provider: providerId, model: m.id });
-              }
-            }
-          }
-        }
-      }
-      return routes;
-    } catch {}
-  }
-  return [];
-}
-
-function buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider = true) {
-  const agentsDir = path.join(mitosisRoot, 'agents');
-  const allSkillNames = discoverMitosisSkills(mitosisRoot);
-  const availableSkillSet = new Set(allSkillNames);
-  const agentFiles = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md')).sort();
-  const agentNameSet = new Set(agentFiles.map((f) => f.replace(/\.md$/, '')));
-  const specialistSpecs = [];
-  const roleBriefMap = {};
-  const rolePresetMap = {};
-  const posixRoot = toPosix(mitosisRoot);
-  const dshSkillsPosix = toPosix(path.join(bundleDir, 'dsh-skills'));
-  const agentSkillsPosixRoot = toPosix(path.join(bundleDir, 'agent-skills'));
-
-  for (const file of agentFiles) {
-    const fullPath = path.join(agentsDir, file);
-    const { frontmatter, body } = extractMarkdownDocument(fs.readFileSync(fullPath, 'utf8'), fullPath);
-    const shortName = String(frontmatter.name || '').trim();
-    if (!shortName) throw new Error(`Missing agent name in ${fullPath}`);
-    const presetId = `mitosis-${shortName}`;
-    const tools = new Set(Array.isArray(frontmatter.tools) ? frontmatter.tools.map(String) : []);
-    const rawDescription = String(frontmatter.description || '').trim();
-    const description = rewriteMarkdownForDshNames(rawDescription, availableSkillSet, agentNameSet);
-    const matchedSkills = shouldMountSkillProvider
-      ? deriveSpecialistSkills(shortName, body, availableSkillSet)
-      : [];
-
-    const skillBasePosix = shouldMountSkillProvider ? dshSkillsPosix : `${posixRoot}/skills`;
-    const resolvedBody = rewriteMarkdownForDshNames(
-      body
-        .replace(/\[([^\]]+)\]\(\.\.\/skills\/([a-z0-9-]+)\/SKILL\.md\)/g, (_m, label, sk) =>
-          shouldMountSkillProvider && availableSkillSet.has(sk)
-            ? `${label} (load via \`skill\` tool: \`${sk}\`)`
-            : `[${label}](${skillBasePosix}/${sk}/SKILL.md)`
-        )
-        .replaceAll('${CLAUDE_PLUGIN_ROOT}/skills/', `${skillBasePosix}/`)
-        .replaceAll('${CLAUDE_PLUGIN_ROOT}', posixRoot)
-        .replaceAll('../skills/', `${skillBasePosix}/`),
-      availableSkillSet,
-      agentNameSet
-    );
-
-    const personaPrefix = [
-      `You are the Mitosis specialist subagent "${presetId}".`,
-      `Role summary: ${description}`,
-      '',
-      resolvedBody,
-    ].join('\n');
-
-    for (const key of [`mitosis:${shortName}`, shortName, presetId]) {
-      roleBriefMap[key] = description;
-      rolePresetMap[key] = presetId;
-    }
-
-    specialistSpecs.push({
-      shortName,
-      presetId,
-      description,
-      matchedSkills,
-      heldSkills: parseHeldSkills(frontmatter.skills, availableSkillSet, fullPath),
-      isolateSkills: true,
-      skillDirPosix: matchedSkills.length > 0 ? `${agentSkillsPosixRoot}/${shortName}` : null,
-      allowRead: tools.has('Read'),
-      allowWrite: tools.has('Write'),
-      allowEdit: tools.has('Edit'),
-      allowGrep: tools.has('Grep'),
-      allowGlob: tools.has('Glob'),
-      allowBash: tools.has('Bash'),
-      allowWebSearch: tools.has('WebSearch'),
-      allowWebFetch: tools.has('WebFetch'),
-      allowSkill: tools.has('Skill') || matchedSkills.length > 0,
-      personaPrefix,
-    });
-  }
-
-  const workflowInternalSpecs = [
-    {
-      shortName: 'wf-ro',
-      presetId: 'mitosis-wf-ro',
-      displayName: 'Mitosis · workflow (inspect)',
-      description: 'Confined workflow step preset with Read, Grep, Glob, and Skill only (no Bash/Write/Edit/delegation/globals).',
-      order: 200,
-      allowRead: true,
-      allowWrite: false,
-      allowEdit: false,
-      allowGrep: true,
-      allowGlob: true,
-      allowBash: false,
-      allowWebSearch: false,
-      allowWebFetch: false,
-      allowSkill: shouldMountSkillProvider,
-      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
-      personaPrefix: 'You are a confined Mitosis workflow step worker (inspect-only: Read, Grep, Glob, Skill). Follow the step prompt strictly and return the requested output.',
-    },
-    {
-      shortName: 'wf-write',
-      presetId: 'mitosis-wf-write',
-      displayName: 'Mitosis · workflow (artifact-write)',
-      description: 'Confined workflow step preset with Read, Grep, Glob, Write, and Skill only (no Bash/Edit/delegation/globals).',
-      order: 201,
-      allowRead: true,
-      allowWrite: true,
-      allowEdit: false,
-      allowGrep: true,
-      allowGlob: true,
-      allowBash: false,
-      allowWebSearch: false,
-      allowWebFetch: false,
-      allowSkill: shouldMountSkillProvider,
-      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
-      personaPrefix: 'You are a confined Mitosis workflow step worker (artifact-write: Read, Grep, Glob, Write, Skill). Follow the step prompt strictly and write only the authorized artifact.',
-    },
-    {
-      shortName: 'wf-exec',
-      presetId: 'mitosis-wf-exec',
-      displayName: 'Mitosis · workflow (inspect+bash)',
-      description: 'Confined workflow step preset with Read, Grep, Glob, Bash, and Skill only (no Write/Edit/delegation/globals).',
-      order: 202,
-      allowRead: true,
-      allowWrite: false,
-      allowEdit: false,
-      allowGrep: true,
-      allowGlob: true,
-      allowBash: true,
-      allowWebSearch: false,
-      allowWebFetch: false,
-      allowSkill: shouldMountSkillProvider,
-      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
-      personaPrefix: 'You are a confined Mitosis workflow step worker (inspect+bash: Read, Grep, Glob, Bash, Skill). Do not modify tracked project files.',
-    },
-    {
-      shortName: 'wf-worker',
-      presetId: 'mitosis-wf-worker',
-      displayName: 'Mitosis · workflow (worker)',
-      description: 'Confined workflow step preset with Read, Grep, Glob, Write, Edit, Bash, and Skill (no delegation/ask-user/globals).',
-      order: 203,
-      allowRead: true,
-      allowWrite: true,
-      allowEdit: true,
-      allowGrep: true,
-      allowGlob: true,
-      allowBash: true,
-      allowWebSearch: false,
-      allowWebFetch: false,
-      allowSkill: shouldMountSkillProvider,
-      skillDirPosix: shouldMountSkillProvider ? dshSkillsPosix : null,
-      personaPrefix: 'You are a confined Mitosis workflow step worker. Execute the assigned workflow step strictly within its stated scope.',
-    },
-  ];
-
-  const buildPresetEntry = (spec, defaultOrder) => {
-    const plugins = [
-      {
-        id: 'persona',
-        name: '@deepseek-ai/dsh-persona',
-        config: {
-          prefix: spec.personaPrefix,
-        },
-      },
-      {
-        id: 'agent-instructions',
-        name: '@deepseek-ai/dsh-agent-instructions',
-        config: {
-          maxBytes: 65536,
-        },
-      },
-      {
-        id: 'time-context',
-        name: '@deepseek-ai/dsh-time-context',
-      },
-    ];
-
-    if (spec.allowSkill) {
-      if (spec.isolateSkills && spec.skillDirPosix) {
-        plugins.push({
-          id: 'skill-realm',
-          name: 'cordis:group',
-          group: true,
-          isolate: {
-            skills: true,
-          },
-          config: [
-            {
-              id: 'skills',
-              name: '@deepseek-ai/dsh-skill',
-            },
-            {
-              id: 'mitosis-skills',
-              name: '@deepseek-ai/dsh-skill-filesystem',
-              config: {
-                providerName: 'mitosis',
-                includeDefaultRoots: false,
-                watch: false,
-                bundledSkillDir: spec.skillDirPosix,
-              },
-            },
-            {
-              id: 'tool-skill',
-              name: '@deepseek-ai/dsh-tool-skill',
-            },
-          ],
-        });
-      } else {
-        plugins.push({
-          id: 'tool-skill',
-          name: '@deepseek-ai/dsh-tool-skill',
-        });
-      }
-    }
-
-    plugins.push({
-      id: 'tool-fs',
-      name: '@deepseek-ai/dsh-tool-fs',
-      config: {
-        read: spec.allowRead,
-        readImage: spec.allowRead,
-        write: spec.allowWrite,
-        edit: spec.allowEdit,
-        applyPatch: false,
-      },
-    });
-
-    if (spec.allowGrep || spec.allowGlob) {
-      plugins.push({
-        id: 'tool-fs-search',
-        name: '@deepseek-ai/dsh-tool-fs-search',
-        config: {
-          sampleOverCapGlobResults: false,
-        },
-      });
-    }
-    if (spec.allowBash) {
-      plugins.push(
-        {
-          id: 'tool-bash',
-          name: '@deepseek-ai/dsh-tool-bash',
-          disabled: { __jsExpr: "process.platform === 'win32'" },
-        },
-        {
-          id: 'tool-pwsh',
-          name: '@deepseek-ai/dsh-tool-pwsh',
-          disabled: { __jsExpr: "process.platform !== 'win32'" },
-        }
-      );
-    }
-    if (spec.allowWebSearch || spec.allowWebFetch) {
-      plugins.push({
-        id: 'tool-web',
-        name: '@deepseek-ai/dsh-tool-web',
-        config: {
-          search: spec.allowWebSearch,
-          fetch: spec.allowWebFetch,
-          searchTimeoutMs: 60000,
-        },
-      });
-    }
-
-    plugins.push({
-      id: 'compaction',
-      name: 'cordis:group',
-      group: true,
-      isolate: {
-        compaction: true,
-        toolResultPruner: true,
-      },
-      config: [
-        {
-          id: 'compaction-basic',
-          name: '@deepseek-ai/dsh-compaction-basic',
-        },
-        {
-          id: 'tool-result-pruner',
-          name: '@deepseek-ai/dsh-compaction-tool-result-pruner',
-          config: {
-            thresholdChars: 8192,
-            headChars: 4096,
-            tailChars: 1024,
-          },
-        },
-      ],
-    });
-
-    return {
-      id: `preset-${spec.presetId}`,
-      name: '@deepseek-ai/dsh-agent-preset',
-      config: {
-        id: spec.presetId,
-        name: spec.displayName || `Mitosis · ${spec.shortName}`,
-        description: spec.description,
-        order: spec.order ?? defaultOrder,
-        plugins,
-      },
-    };
-  };
-
-  const entries = [
-    ...specialistSpecs.map((spec, idx) => buildPresetEntry(spec, 100 + idx)),
-    ...workflowInternalSpecs.map((spec, idx) => buildPresetEntry(spec, 200 + idx)),
-  ];
-  const computeAllowedDshToolNames = (spec) => {
-    const names = [];
-    if (spec.allowRead) names.push('read', 'read_image');
-    if (spec.allowWrite) names.push('write');
-    if (spec.allowEdit) names.push('edit');
-    if (spec.allowGrep) names.push('grep');
-    if (spec.allowGlob) names.push('glob');
-    if (spec.allowBash) names.push('bash', 'pwsh');
-    if (spec.allowWebSearch) names.push('web_search');
-    if (spec.allowWebFetch) names.push('web_fetch');
-    if (spec.allowSkill) names.push('skill');
-    return names;
-  };
-  const presetAllowedToolsMap = {};
-  for (const spec of [...specialistSpecs, ...workflowInternalSpecs]) {
-    presetAllowedToolsMap[spec.presetId] = computeAllowedDshToolNames(spec);
-  }
-  const allPresetIds = Object.keys(presetAllowedToolsMap);
-
-  return { specialistSpecs, workflowInternalSpecs, allPresetIds, presetAllowedToolsMap, entries, roleBriefMap, rolePresetMap };
-}
-
-function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rolePresetMap = {}) {
-  const workflowsSrcDir = path.join(mitosisRoot, 'workflows');
-  fs.mkdirSync(workflowsDestDir, { recursive: true });
-  for (const existing of fs.readdirSync(workflowsDestDir)) {
-    if (existing.endsWith('.meta.json') || existing.endsWith('.body.js')) {
-      fs.unlinkSync(path.join(workflowsDestDir, existing));
-    }
-  }
-  const posixRoot = toPosix(mitosisRoot);
-  const compiled = [];
-
-  for (const file of fs.readdirSync(workflowsSrcDir).filter((f) => f.endsWith('.js')).sort()) {
-    const srcFile = path.join(workflowsSrcDir, file);
-    const rawSource = fs.readFileSync(srcFile, 'utf8');
-    const meta = extractExportedMeta(rawSource, srcFile);
-    const stem = path.basename(file, '.js');
-
-    const bodyWithoutExport = rawSource.replace(
-      /^([\s\S]*?)\bexport\s+(?=const\s+meta\s*=)/,
-      '$1'
-    );
-
-    const preamble = [
-      `// Auto-generated DSH workflow-ptc adapter from workflows/${file}`,
-      `const __MITOSIS_PLUGIN_ROOT = ${JSON.stringify(posixRoot)};`,
-      'const __dshRawArgs = globalThis.args;',
-      'const args = (() => {',
-      '  if (__dshRawArgs && typeof __dshRawArgs === "object" && !Array.isArray(__dshRawArgs)) {',
-      '    return __dshRawArgs.pluginRoot ? __dshRawArgs : { ...__dshRawArgs, pluginRoot: __MITOSIS_PLUGIN_ROOT };',
-      '  }',
-      '  if (typeof __dshRawArgs === "string" && __dshRawArgs.trim().startsWith("{")) {',
-      '    try {',
-      '      const parsed = JSON.parse(__dshRawArgs);',
-      '      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && !parsed.pluginRoot) {',
-      '        return { ...parsed, pluginRoot: __MITOSIS_PLUGIN_ROOT };',
-      '      }',
-      '    } catch {}',
-      '  }',
-      '  return __dshRawArgs;',
-      '})();',
-      'const __dshRawAgent = globalThis.agent;',
-      'const budget = globalThis.budget ?? { total: null, spent: () => 0, remaining: () => Infinity };',
-      `const __MITOSIS_ROLE_BRIEFS = ${JSON.stringify(roleBriefMap)};`,
-      `const __MITOSIS_ROLE_PRESETS = ${JSON.stringify(rolePresetMap)};`,
-      'const __mapDisallowedDshTools = (rawList) => {',
-      '  if (!Array.isArray(rawList) || rawList.length === 0) return [];',
-      '  const out = new Set();',
-      '  for (const item of rawList) {',
-      '    const k = String(item || "").trim().toLowerCase();',
-      '    if (!k) continue;',
-      '    if (k === "read") { out.add("read"); out.add("read_image"); }',
-      '    else if (k === "write") { out.add("write"); }',
-      '    else if (k === "edit" || k === "multiedit" || k === "notebookedit") { out.add("edit"); out.add("apply_patch"); }',
-      '    else if (k === "bash") { out.add("bash"); out.add("pwsh"); out.add("bash_persistent"); out.add("pwsh_persistent"); out.add("persistent_bash"); out.add("persistent_pwsh"); }',
-      '    else if (k === "grep") { out.add("grep"); }',
-      '    else if (k === "glob") { out.add("glob"); }',
-      '    else if (k === "websearch") { out.add("web_search"); }',
-      '    else if (k === "webfetch") { out.add("web_fetch"); }',
-      '    else if (k === "skill") { out.add("skill"); }',
-      '    else if (/^[a-z0-9_.-]+$/.test(k)) { out.add(k); }',
-      '  }',
-      '  return [...out].sort();',
-      '};',
-      'const __selectConfinedWorkflowPreset = (disallowedDshTools) => {',
-      '  const deny = new Set(disallowedDshTools);',
-      '  const noBash = deny.has("bash");',
-      '  const noEdit = deny.has("edit");',
-      '  const noWrite = deny.has("write");',
-      '  if (noBash && noEdit && noWrite) return "mitosis-wf-ro";',
-      '  if (noBash && noEdit && !noWrite) return "mitosis-wf-write";',
-      '  if (!noBash && noEdit && noWrite) return "mitosis-wf-exec";',
-      '  return "mitosis-wf-worker";',
-      '};',
-      'const agent = (prompt, opts) => {',
-      '  if (!opts || typeof opts !== "object") {',
-      '    return __dshRawAgent(`<!--mitosis-preset:mitosis-wf-worker-->\\n${String(prompt)}`);',
-      '  }',
-      '  const clean = {};',
-      '  for (const key of ["label", "phase", "schema", "provider", "model"]) {',
-      '    if (opts[key] !== undefined) clean[key] = opts[key];',
-      '  }',
-      '  const prefixes = [];',
-      '  const roleKey = opts.agentType || opts.subagent_type;',
-      '  const mappedDisallowed = __mapDisallowedDshTools(opts.disallowedTools);',
-      '  let targetPreset = roleKey ? __MITOSIS_ROLE_PRESETS[roleKey] : undefined;',
-      '  if (!targetPreset && !roleKey) {',
-      '    targetPreset = __selectConfinedWorkflowPreset(mappedDisallowed);',
-      '  }',
-      '  if (roleKey && __MITOSIS_ROLE_BRIEFS[roleKey]) {',
-      '    prefixes.push(`[Specialist role: ${roleKey}] ${__MITOSIS_ROLE_BRIEFS[roleKey]}`);',
-      '  }',
-      '  if (Array.isArray(opts.disallowedTools) && opts.disallowedTools.length > 0) {',
-      '    prefixes.push(`[Tool boundary] Do NOT invoke or simulate disallowed tools: ${opts.disallowedTools.join(", ")}.`);',
-      '  }',
-      '  const rawPrompt = String(prompt);',
-      '  let mechHeader = "";',
-      '  let humanBody = rawPrompt;',
-      '  if (rawPrompt.startsWith("<!--mitosis-io:") || rawPrompt.startsWith("<!--mitosis-thread:")) {',
-      '    const nl = rawPrompt.indexOf("\\n");',
-      '    if (nl !== -1 && rawPrompt.slice(0, nl).endsWith("-->")) {',
-      '      mechHeader = rawPrompt.slice(0, nl + 1);',
-      '      humanBody = rawPrompt.slice(nl + 1);',
-      '    }',
-      '  }',
-      '  const bodyPrompt = prefixes.length > 0 ? `${mechHeader}${prefixes.join("\\n")}\\n\\n${humanBody}` : rawPrompt;',
-      '  const markers = [];',
-      '  if (targetPreset) markers.push(`<!--mitosis-preset:${targetPreset}-->`);',
-      '  if (mappedDisallowed.length > 0) markers.push(`<!--mitosis-disallow:${mappedDisallowed.join(",")}-->`);',
-      '  const fullPrompt = markers.length > 0 ? `${markers.join("\\n")}\\n${bodyPrompt}` : bodyPrompt;',
-      '  return __dshRawAgent(fullPrompt, clean);',
-      '};',
-      '',
-    ].join('\n');
-
-    const adaptedBody = preamble + bodyWithoutExport;
-    // Validate against the exact wrapper compiled by @deepseek-ai/dsh-workflow-ptc.
-    new vm.Script(`(async () => {\n${adaptedBody}\n})()`, {
-      filename: `workflow:${meta.name}`,
-      lineOffset: -1,
-    });
-
-    const cleanMeta = {
-      name: meta.name,
-      description: meta.description,
-      ...(meta.whenToUse ? { whenToUse: meta.whenToUse } : {}),
-      ...(Array.isArray(meta.phases) ? { phases: meta.phases } : {}),
-    };
-
-    fs.writeFileSync(
-      path.join(workflowsDestDir, `${stem}.meta.json`),
-      `${JSON.stringify(cleanMeta, null, 2)}\n`,
-      'utf8'
-    );
-    fs.writeFileSync(path.join(workflowsDestDir, `${stem}.body.js`), adaptedBody, 'utf8');
-    compiled.push(stem);
-  }
-  return compiled;
-}
-
-function discoverMitosisSkills(mitosisRoot) {
-  const skillsSrcDir = path.resolve(mitosisRoot, 'skills');
-  const discovered = [];
-  for (const entry of fs.readdirSync(skillsSrcDir).sort()) {
-    const srcPath = path.join(skillsSrcDir, entry);
-    const skillFile = path.join(srcPath, 'SKILL.md');
-    if (!fs.statSync(srcPath).isDirectory() || !fs.existsSync(skillFile)) continue;
-    const { frontmatter } = extractMarkdownDocument(fs.readFileSync(skillFile, 'utf8'), skillFile);
-    if (!frontmatter.name || !frontmatter.description) {
-      throw new Error(`Invalid skill frontmatter in ${skillFile}`);
-    }
-    discovered.push(entry);
-  }
-  return discovered;
-}
-
-// Only method skills a worker loads during execution belong here — never the
-// dispatcher skills that spawn the worker (code-review, code-improver, audit-map,
-// spec-audit, patch-validation). Deep reference links (../skills/<sk>/...) resolve
-// to absolute paths in the persona text and are read directly with `read`.
-function rewriteMarkdownForDshNames(text, skillSet, agentSet) {
-  return String(text).replace(/(\/?)mitosis:([a-z0-9-]+)/g, (full, slash, token) => {
-    if (skillSet.has(token)) {
-      return `${slash}${token}`;
-    }
-    if (!slash && agentSet.has(token)) {
-      return `mitosis-${token}`;
-    }
-    return full;
-  });
-}
-
-// Agent frontmatter `skills: [mitosis:<skill>]` (Claude Code preloads these at
-// launch). The DSH runtime injects the same skills when the specialist starts.
-function parseHeldSkills(held, skillSet, fileLabel) {
-  return (Array.isArray(held) ? held : []).map((entry) => {
-    const m = /^mitosis:([a-z0-9-]+)$/.exec(String(entry));
-    if (!m || !skillSet.has(m[1])) throw new Error(`Unknown held skill "${entry}" in ${fileLabel}`);
-    return m[1];
-  });
-}
-
-function deriveSpecialistSkills(shortName, rawAgentBody, availableSkillSet) {
-  const matched = new Set();
-  for (const s of ROLE_IDENTITY_SKILLS[shortName] || []) {
-    if (availableSkillSet.has(s)) matched.add(s);
-  }
-  for (const m of String(rawAgentBody || '').matchAll(/\.\.\/skills\/([a-z0-9-]+)\/SKILL\.md/g)) {
-    if (availableSkillSet.has(m[1])) matched.add(m[1]);
-  }
-  return [...matched].sort();
-}
-
-function materializeDshSkillTrees(mitosisRoot, bundleDir, allSkillNames, specialistSpecs) {
-  const skillsSrcRoot = path.join(mitosisRoot, 'skills');
-  const dshSkillsDir = path.join(bundleDir, 'dsh-skills');
-  const agentSkillsRoot = path.join(bundleDir, 'agent-skills');
-  const skillSet = new Set(allSkillNames);
-  const agentSet = new Set(specialistSpecs.map((s) => s.shortName));
-  const linkKind = process.platform === 'win32' ? 'junction' : 'dir';
-
-  fs.rmSync(dshSkillsDir, { recursive: true, force: true });
-  fs.mkdirSync(dshSkillsDir, { recursive: true });
-
-  for (const skillName of allSkillNames) {
-    const srcDir = path.join(skillsSrcRoot, skillName);
-    const dstDir = path.join(dshSkillsDir, skillName);
-    fs.mkdirSync(dstDir, { recursive: true });
-    const rawSkillMd = fs.readFileSync(path.join(srcDir, 'SKILL.md'), 'utf8');
-    fs.writeFileSync(
-      path.join(dstDir, 'SKILL.md'),
-      rewriteMarkdownForDshNames(rawSkillMd, skillSet, agentSet),
-      'utf8'
-    );
-    for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
-      if (entry.name === 'SKILL.md') continue;
-      const targetPath = path.join(srcDir, entry.name);
-      const linkPath = path.join(dstDir, entry.name);
-      if (entry.isDirectory()) {
-        fs.symlinkSync(targetPath, linkPath, linkKind);
-      } else {
-        fs.symlinkSync(targetPath, linkPath, 'file');
-      }
-    }
-  }
-
-  fs.rmSync(agentSkillsRoot, { recursive: true, force: true });
-  fs.mkdirSync(agentSkillsRoot, { recursive: true });
-  for (const spec of specialistSpecs) {
-    const agentDir = path.join(agentSkillsRoot, spec.shortName);
-    fs.mkdirSync(agentDir, { recursive: true });
-    for (const skillName of spec.matchedSkills || []) {
-      const targetDir = path.join(dshSkillsDir, skillName);
-      if (!fs.existsSync(targetDir)) continue;
-      fs.symlinkSync(targetDir, path.join(agentDir, skillName), linkKind);
-    }
-  }
-
-  return { dshSkillsDir, agentSkillsRoot };
 }
 
 function pruneMitosisSkillSymlinks(mitosisRoot, dshHome, keepNames = new Set()) {
@@ -1078,16 +128,6 @@ function syncSkillsToDshHome(mitosisRoot, dshHome, copySkills = false) {
   return skills;
 }
 
-function buildBundleRuntimeHooksJson(srcDshHooksPath) {
-  const parsed = JSON.parse(fs.readFileSync(srcDshHooksPath, 'utf8'));
-  const hooks = { ...(parsed.hooks || {}) };
-  // PreToolUse is enforced in-process via `ctx.tools.guard` in `index.js` (<0.2ms,
-  // zero subprocess overhead per bash/pwsh call); keep SessionStart, SubagentStart,
-  // UserPromptSubmit, and PostToolUse (`checkAfterEdit.mjs`) on the command bridge.
-  delete hooks.PreToolUse;
-  return `${JSON.stringify({ ...parsed, hooks }, null, 2)}\n`;
-}
-
 function validateDshProfileName(profileName) {
   if (
     typeof profileName !== 'string' ||
@@ -1131,15 +171,13 @@ function registerBundleInProfile(dshHome, profileName, bundleDir) {
   if (fs.existsSync(manifestPath)) {
     manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   }
-  manifest.dependencies = manifest.dependencies && typeof manifest.dependencies === 'object'
-    ? manifest.dependencies
-    : {};
+  manifest.dependencies =
+    manifest.dependencies && typeof manifest.dependencies === 'object' ? manifest.dependencies : {};
   manifest.dependencies[BUNDLE_NAME] = `link:${toPosix(bundleDir)}`;
 
   manifest.dsh = manifest.dsh && typeof manifest.dsh === 'object' ? manifest.dsh : {};
-  manifest.dsh.profile = manifest.dsh.profile && typeof manifest.dsh.profile === 'object'
-    ? manifest.dsh.profile
-    : {};
+  manifest.dsh.profile =
+    manifest.dsh.profile && typeof manifest.dsh.profile === 'object' ? manifest.dsh.profile : {};
   const bundles = Array.isArray(manifest.dsh.profile.bundles)
     ? [...manifest.dsh.profile.bundles]
     : [...(defaultBundlesByProfile[profileName] || ['@deepseek-ai/dsh-base'])];
@@ -1155,7 +193,7 @@ function registerBundleInProfile(dshHome, profileName, bundleDir) {
     fs.writeFileSync(
       patchPath,
       `${revLine}\n# Your patch layer for this dsh profile, applied after every bundle layer:\n[]\n`,
-      'utf8'
+      'utf8',
     );
   } else {
     const cur = fs.readFileSync(patchPath, 'utf8');
@@ -1183,15 +221,11 @@ function registerBundleInProfile(dshHome, profileName, bundleDir) {
 function deployDsh(options = {}) {
   const home = options.homeDir ? path.resolve(options.homeDir) : os.homedir();
   const mitosisRoot = path.resolve(options.mitosisRoot || path.join(__dirname, '..'));
-  const dshHome = path.resolve(
-    options.dshHome || process.env.DSH_HOME || path.join(home, '.dsh')
-  );
+  const dshHome = path.resolve(options.dshHome || process.env.DSH_HOME || path.join(home, '.dsh'));
   const bundleDir = path.resolve(
-    options.bundleDir || path.join(home, '.local', 'share', 'dsh-mitosis-bundle')
+    options.bundleDir || path.join(home, '.local', 'share', 'dsh-mitosis-bundle'),
   );
-  const dshCliRoot = options.dshCliRoot === false
-    ? null
-    : detectDshCliRoot(options.dshCliRoot);
+  const dshCliRoot = options.dshCliRoot === false ? null : detectDshCliRoot(options.dshCliRoot);
   const profileName = options.profile || 'web';
   validateDshProfileName(profileName);
   const shouldMaterializeSkillFiles = Boolean(options.linkSkills || options.copySkills);
@@ -1207,9 +241,6 @@ function deployDsh(options = {}) {
 
   fs.mkdirSync(bundleDir, { recursive: true });
 
-  // 1. Skills: default zero-symlink host provider (`id: mitosis-skills`), pruning any
-  //    legacy Mitosis symlinks in `<dshHome>/skills`. Optional `--link-skills` / `--copy-skills`
-  //    still materializes files when explicitly requested.
   let skills = [];
   let prunedLegacySkillLinks = 0;
   if (shouldMaterializeSkillFiles) {
@@ -1219,7 +250,6 @@ function deployDsh(options = {}) {
     prunedLegacySkillLinks = pruneMitosisSkillSymlinks(mitosisRoot, dshHome);
   }
 
-  // 2. Specialist presets & PTC workflows
   const {
     specialistSpecs,
     allPresetIds,
@@ -1229,20 +259,16 @@ function deployDsh(options = {}) {
     rolePresetMap,
   } = buildSpecialistPresets(mitosisRoot, bundleDir, shouldMountSkillProvider);
   const dshSkillTrees = shouldMountSkillProvider
-    ? materializeDshSkillTrees(mitosisRoot, bundleDir, discoverMitosisSkills(mitosisRoot), specialistSpecs)
+    ? materializeDshSkillTrees(mitosisRoot, bundleDir, skills.length > 0 ? skills : discoverMitosisSkills(mitosisRoot), specialistSpecs)
     : null;
   const specialistIds = specialistSpecs.map((s) => s.presetId);
   const workflows = compileWorkflowsForDsh(
     mitosisRoot,
     path.join(bundleDir, 'workflows-dsh'),
     roleBriefMap,
-    rolePresetMap
+    rolePresetMap,
   );
 
-  // 3. Hooks manifest, SubagentStart bridge, and native Cordis entry (`index.js` + `workflow-tool.js`)
-  const srcDshHooksPath = path.join(mitosisRoot, 'hooks', 'dsh-hooks.json');
-  const destHooksJsonPath = path.join(bundleDir, 'dsh-hooks.json');
-  fs.writeFileSync(destHooksJsonPath, buildBundleRuntimeHooksJson(srcDshHooksPath), 'utf8');
   materializeDshRuntimeFiles({
     mitosisRoot,
     dshCliRoot,
@@ -1251,320 +277,41 @@ function deployDsh(options = {}) {
     allMitosisPresetIds: allPresetIds,
     presetAllowedToolsMap,
     presetHeldSkills: Object.fromEntries(
-      specialistSpecs.filter((s) => s.heldSkills.length > 0).map((s) => [s.presetId, s.heldSkills])
+      specialistSpecs.filter((s) => s.heldSkills.length > 0).map((s) => [s.presetId, s.heldSkills]),
     ),
     heldSkillsDir: dshSkillTrees ? dshSkillTrees.dshSkillsDir : path.join(mitosisRoot, 'skills'),
     workflows,
   });
 
-  // 4. Cordis patch generation
   const profilePatchPath = path.join(dshHome, 'profiles', profileName, 'cordis.patch.yml');
-  const discoveredModelRoutes = discoverAllowedModelsFromProfilePatch(profilePatchPath, dshCliRoot);
+  const { yamlText, patchedWebPresets } = compileCordisPatchYaml({
+    mitosisRoot,
+    dshCliRoot,
+    profileName,
+    profilePatchPath,
+    bundleName: BUNDLE_NAME,
+    shouldMountSkillProvider,
+    dshSkillsDir: dshSkillTrees ? dshSkillTrees.dshSkillsDir : null,
+    specialistEntries,
+    specialistIds,
+  });
+  fs.writeFileSync(path.join(bundleDir, 'cordis.patch.yml'), yamlText, 'utf8');
 
-  const hostInsertRows = [
-    {
-      id: 'mitosis-realm',
-      name: 'cordis:group',
-      group: true,
-      isolate: {
-        workflowEngine: true,
-      },
-      config: [
-        {
-          id: 'mitosis-workflow-engine',
-          name: '@deepseek-ai/dsh-workflow-ptc',
-          config: {
-            provider: 'spawn',
-          },
-        },
-        {
-          id: 'mitosis-runtime',
-          name: BUNDLE_NAME,
-        },
-      ],
-    },
-  ];
-
-  if (shouldMountSkillProvider) {
-    hostInsertRows.push({
-      id: 'mitosis-skills',
-      name: '@deepseek-ai/dsh-skill-filesystem',
-      config: {
-        providerName: 'mitosis',
-        includeDefaultRoots: false,
-        watch: false,
-        bundledSkillDir: toPosix(dshSkillTrees ? dshSkillTrees.dshSkillsDir : path.join(mitosisRoot, 'skills')),
-      },
-    });
-  }
-
-  hostInsertRows.push(...specialistEntries);
-
-  const hostAndPresetsDoc = [
-    {
-      insert: hostInsertRows,
-    },
-    ...(discoveredModelRoutes.length > 0
-      ? [
-          {
-            id: 'subagent-model-selection-settings',
-            name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings',
-            config: {
-              enabled: true,
-              allowedModels: discoveredModelRoutes,
-            },
-          },
-        ]
-      : []),
-  ];
-
-  const patchSections = [
-    '# Auto-generated by scripts/deployDsh.js — re-run `npm run deploy:dsh` to refresh.',
-    dumpYamlNode(hostAndPresetsDoc, 0),
-  ];
-
-  let patchedWebPresets = false;
-  if (dshCliRoot && profileName === 'web') {
-    const presetsDir = path.join(
-      dshCliRoot,
-      'node_modules',
-      '@deepseek-ai',
-      'dsh-web-app',
-      'presets'
-    );
-    const stdPath = path.join(presetsDir, 'standard.patch.yml');
-    const ptcPath = path.join(presetsDir, 'ptc.patch.yml');
-    const cordisPresetPath = path.join(presetsDir, 'cordis.patch.yml');
-    if (fs.existsSync(stdPath) && fs.existsSync(ptcPath)) {
-      const dshSkillsArg = shouldMountSkillProvider && dshSkillTrees ? toPosix(dshSkillTrees.dshSkillsDir) : null;
-      const stdOverride = patchShippedPresetYaml(
-        fs.readFileSync(stdPath, 'utf8'),
-        'standard',
-        specialistIds,
-        'standard.patch.yml',
-        dshSkillsArg
-      );
-      const ptcOverride = patchShippedPresetYaml(
-        fs.readFileSync(ptcPath, 'utf8'),
-        'ptc',
-        specialistIds,
-        'ptc.patch.yml',
-        dshSkillsArg
-      );
-      patchSections.push(
-        '',
-        '# Override standard, ptc, and cordis presets to expose the 13 tool-isolated Mitosis specialist subagents and mitosis_workflow:',
-        stdOverride.trimEnd(),
-        '',
-        ptcOverride.trimEnd()
-      );
-      if (fs.existsSync(cordisPresetPath)) {
-        const cordisOverride = patchShippedPresetYaml(
-          fs.readFileSync(cordisPresetPath, 'utf8'),
-          'cordis',
-          specialistIds,
-          'cordis.patch.yml',
-          dshSkillsArg
-        );
-        patchSections.push('', cordisOverride.trimEnd());
-      }
-      patchedWebPresets = true;
-    }
-  }
-
-  fs.writeFileSync(
-    path.join(bundleDir, 'cordis.patch.yml'),
-    `${patchSections.join('\n')}\n`,
-    'utf8'
-  );
-
-  // 5. Bundle package.json, 36x36 icons (root + subpaths), localized meta & single-image detail docs, sync wrapper, and README
-  const skillsTotal = skills.length || 33;
-  const bundlePackageJson = {
-    name: BUNDLE_NAME,
+  writeBundleAssets({
+    bundleDir,
+    bundleName: BUNDLE_NAME,
     version,
-    private: true,
-    description:
-      `Engineering skills (${skillsTotal}), /mitosis intensity control, isolated specialist subagents (${specialistSpecs.length}), and deterministic review/verification workflows.`,
-    type: 'module',
-    icon: './icon.svg',
-    main: './index.js',
-    exports: {
-      '.': './index.js',
-      './icon': './icon.svg',
-      './locale/*.json': './locale/*.json',
-      './hooks': './hooks.js',
-      './hooks/icon': './hooks-icon.svg',
-      './hooks/locale/*.json': './hooks-locale/*.json',
-      './workflow-tool': './workflow-tool.js',
-      './workflow-tool/icon': './workflow-icon.svg',
-      './workflow-tool/locale/*.json': './workflow-locale/*.json',
-      './tool-isolation': './tool-isolation.js',
-      './tool-isolation/icon': './icon.svg',
-      './tool-isolation/locale/*.json': './locale/*.json',
-      './cordis.patch.yml': './cordis.patch.yml',
-      './package.json': './package.json',
-    },
-    files: [
-      'index.js',
-      'hooks.js',
-      'workflow-tool.js',
-      'tool-isolation.js',
-      'dsh-skills',
-      'agent-skills',
-      'workflows-dsh',
-      'dsh-hooks.json',
-      'cordis.patch.yml',
-      'icon.svg',
-      'hooks-icon.svg',
-      'workflow-icon.svg',
-      'locale/*.json',
-      'hooks-locale/*.json',
-      'workflow-locale/*.json',
-      'docs',
-      'sync-from-mitosis.mjs',
-      'README.md',
-    ],
-    dsh: {
-      manifestVersion: 1,
-      bundle: {
-        patch: './cordis.patch.yml',
-      },
-    },
-  };
-  fs.writeFileSync(
-    path.join(bundleDir, 'package.json'),
-    `${JSON.stringify(bundlePackageJson, null, 2)}\n`,
-    'utf8'
-  );
-  fs.writeFileSync(path.join(bundleDir, 'icon.svg'), ICON_SVG, 'utf8');
-  fs.writeFileSync(path.join(bundleDir, 'hooks-icon.svg'), HOOKS_ICON_SVG, 'utf8');
-  fs.writeFileSync(path.join(bundleDir, 'workflow-icon.svg'), WORKFLOW_ICON_SVG, 'utf8');
+    mitosisRootPosix: toPosix(mitosisRoot),
+    deployScriptPosix: toPosix(path.join(mitosisRoot, 'scripts', 'deployDsh.js')),
+    profileName,
+    skillsTotal: skills.length || 34,
+    specialistPresetIds: specialistIds,
+    workflows,
+  });
 
-  // Detail preview docs (official DSH convention: single self-contained 640x300 SVG per DETAIL*.md)
-  const docsDir = path.join(bundleDir, 'docs');
-  fs.mkdirSync(docsDir, { recursive: true });
-  fs.writeFileSync(path.join(docsDir, 'preview.svg'), PREVIEW_SVG, 'utf8');
-  fs.writeFileSync(
-    path.join(docsDir, 'DETAIL.md'),
-    '![A session running /mitosis with an in-process command guard, splitting work across isolated review, implementation, and verification subagents](preview.svg)\n',
-    'utf8'
-  );
-  fs.writeFileSync(
-    path.join(docsDir, 'DETAIL.zh.md'),
-    '![主会话通过 /mitosis 与进程内命令守卫调度读写隔离的审查、实现与确定性工作流核验子代理](preview.svg)\n',
-    'utf8'
-  );
-
-  // Root bundle locales (sentence-case English title, user-facing action guidance + turn-off semantics)
-  const localeDir = path.join(bundleDir, 'locale');
-  fs.mkdirSync(localeDir, { recursive: true });
-  const enLocale = {
-    meta: {
-      title: 'Mitosis engineering workflow',
-      description: `Adds ${skillsTotal} engineering skills (prompt/goal synthesis, ambiguity interviews, TDD, TLA+ & Lean 4 checks, multi-axis code review, and security patch validation), ${specialistSpecs.length} tool-isolated specialist subagents, and the mitosis_workflow engine tool. Type /<skill-name> in chat to run a skill, use /mitosis [lite|full|ultra|off] to adjust ceremony level, or call mitosis_workflow for multi-phase audits. Turning this plugin off removes Mitosis skills, presets, hooks, and command guards while leaving your workspace files untouched.`,
-      detail: 'docs/DETAIL.md',
-    },
-  };
-  const zhLocale = {
-    meta: {
-      title: 'Mitosis 软件工程套件',
-      description: `为会话挂载 ${skillsTotal} 项软件工程技能（提示词与 /goal 深化、需求质询、TDD、决策表与 TLA+/Lean 4 形式化核验、多维代码审查及安全补丁实测）、${specialistSpecs.length} 个读写权限隔离的专职子代理预设，以及 mitosis_workflow 确定性工作流工具。可在输入框通过 /<技能名> 直接调用技能，输入 /mitosis [lite|full|ultra|off] 切换介入强度，或运行四条确定性审查修复流水线；关闭插件后将立即卸载上述技能、子代理与命令守卫，不会修改工作区文件。`,
-      detail: 'docs/DETAIL.zh.md',
-    },
-  };
-  fs.writeFileSync(path.join(localeDir, 'en.json'), `${JSON.stringify(enLocale, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(localeDir, 'zh-CN.json'), `${JSON.stringify(zhLocale, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(localeDir, 'zh.json'), `${JSON.stringify(zhLocale, null, 2)}\n`, 'utf8');
-
-  // Subpath plugin locales: @local/dsh-mitosis/hooks
-  const hooksLocaleDir = path.join(bundleDir, 'hooks-locale');
-  fs.mkdirSync(hooksLocaleDir, { recursive: true });
-  const hooksEn = {
-    meta: {
-      title: 'Mitosis lifecycle hooks',
-      description: 'Restores active Mitosis intensity mode across sessions and subagents, tracks unfinished .scratch effort maps, and checks syntax after file edits.',
-    },
-  };
-  const hooksZh = {
-    meta: {
-      title: 'Mitosis 生命周期与编辑检查钩子',
-      description: '跨会话与子代理同步 Mitosis 强度档位、扫描未完结的 .scratch 工单进度，并在编辑文件后自动执行语法与类型快速校验。',
-    },
-  };
-  fs.writeFileSync(path.join(hooksLocaleDir, 'en.json'), `${JSON.stringify(hooksEn, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(hooksLocaleDir, 'zh-CN.json'), `${JSON.stringify(hooksZh, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(hooksLocaleDir, 'zh.json'), `${JSON.stringify(hooksZh, null, 2)}\n`, 'utf8');
-
-  // Subpath plugin locales: @local/dsh-mitosis/workflow-tool
-  const wfLocaleDir = path.join(bundleDir, 'workflow-locale');
-  fs.mkdirSync(wfLocaleDir, { recursive: true });
-  const wfEn = {
-    meta: {
-      title: 'Mitosis deterministic workflows',
-      description: 'Provides the mitosis_workflow tool to run bounded review-fix convergence (improve), RFC compliance (spec-compliance), module invariant mapping (audit-context), repository wiki sync (repowiki-sync), and worktree exploit checks (validate-patch).',
-    },
-  };
-  const wfZh = {
-    meta: {
-      title: 'Mitosis 确定性工作流引擎',
-      description: '提供 mitosis_workflow 工具，驱动自动审查修复收敛（improve）、外部规格逐条核对（spec-compliance）、模块不变量建档（audit-context）、仓库知识库同步（repowiki-sync）与隔离工作树补丁验证（validate-patch）。',
-    },
-  };
-  fs.writeFileSync(path.join(wfLocaleDir, 'en.json'), `${JSON.stringify(wfEn, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(wfLocaleDir, 'zh-CN.json'), `${JSON.stringify(wfZh, null, 2)}\n`, 'utf8');
-  fs.writeFileSync(path.join(wfLocaleDir, 'zh.json'), `${JSON.stringify(wfZh, null, 2)}\n`, 'utf8');
-
-  const deployScriptPosix = toPosix(path.join(mitosisRoot, 'scripts', 'deployDsh.js'));
-  fs.writeFileSync(
-    path.join(bundleDir, 'sync-from-mitosis.mjs'),
-    [
-      '#!/usr/bin/env node',
-      "import { createRequire } from 'node:module';",
-      "import { fileURLToPath } from 'node:url';",
-      'const require = createRequire(import.meta.url);',
-      `const { deployDsh } = require(${JSON.stringify(deployScriptPosix)});`,
-      'const result = deployDsh({',
-      '  bundleDir: fileURLToPath(new URL(".", import.meta.url)),',
-      `  mitosisRoot: process.env.MITOSIS_ROOT || ${JSON.stringify(toPosix(mitosisRoot))},`,
-      '  dshHome: process.env.DSH_HOME,',
-      '  dshCliRoot: process.env.DSH_CLI_ROOT,',
-      '});',
-      'console.log(`Synced ${result.skillsCount} skills, ${result.specialistsCount} specialist presets, ${result.workflowsCount} workflows -> ${result.bundleDir}`);',
-      '',
-    ].join('\n'),
-    'utf8'
-  );
-
-  fs.writeFileSync(
-    path.join(bundleDir, 'README.md'),
-    [
-      '# Mitosis Bundle for DeepSeek Harness (`@local/dsh-mitosis`)',
-      '',
-      `Generated from \`${toPosix(mitosisRoot)}\` (\`v${version}\`) by \`scripts/deployDsh.js\`.`,
-      '',
-      '## Refresh after updating Mitosis',
-      '',
-      '```bash',
-      `node "${deployScriptPosix}" --profile ${profileName} --register --verify`,
-      '```',
-      '',
-      '## Included capabilities',
-      '',
-      `- **Skills (Zero-Symlink Host Provider)**: ${skills.length || 33} skills mounted via additive \`id: mitosis-skills\` (\`@deepseek-ai/dsh-skill-filesystem\`, \`includeDefaultRoots: false\`).`,
-      '- **In-Process Tool Guard & Native `/mitosis` Command**: `ctx.tools.guard` runs `preBashGuard.checkCommand` in <0.2ms without spawning subprocesses; `/mitosis [lite|full|ultra|off|status|default <mode>]` switches session intensity immediately without an extra LLM turn.',
-      '- **Lifecycle Hooks**: `SessionStart` (`mitosis-activate.js`), `SubagentStart` (`mitosis-subagent.js` with `parent_session_id`), `UserPromptSubmit` (`mitosis-mode-tracker.js`), and `PostToolUse` (`checkAfterEdit.mjs`) running with `MITOSIS_HOST=dsh`.',
-      `- **Specialist Subagent Presets**: ${specialistSpecs.map((s) => `\`${s.presetId}\``).join(', ')}.`,
-      `- **Native \`mitosis_workflow\` PTC Tool**: Executes ${workflows.map((w) => `\`${w}\``).join(', ')} through \`ctx.workflowEngine\` while routing specialist roles directly to their tool-isolated \`mitosis-*\` presets.`,
-      '',
-    ].join('\n'),
-    'utf8'
-  );
-
-  let registration = null;
-  if (shouldRegisterProfile) {
-    registration = registerBundleInProfile(dshHome, profileName, bundleDir);
-  }
+  const registration = shouldRegisterProfile
+    ? registerBundleInProfile(dshHome, profileName, bundleDir)
+    : null;
 
   return {
     version,
@@ -1592,44 +339,28 @@ function parseCliArgs(argv) {
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--help' || arg === '-h') {
-      opts.help = true;
-    } else if (arg === '--register') {
-      opts.registerProfile = true;
-    } else if (arg === '--no-skills') {
-      opts.syncSkills = false;
-    } else if (arg === '--link-skills') {
-      opts.linkSkills = true;
-    } else if (arg === '--copy-skills') {
-      opts.copySkills = true;
-    } else if (arg === '--verify') {
-      opts.verify = true;
-    } else if (arg === '--no-dsh-cli') {
-      opts.dshCliRoot = false;
-    } else if (['--mitosis-root', '--dsh-home', '--dsh-cli-root', '--bundle-dir', '--profile'].includes(arg)) {
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--register') opts.registerProfile = true;
+    else if (arg === '--no-skills') opts.syncSkills = false;
+    else if (arg === '--link-skills') opts.linkSkills = true;
+    else if (arg === '--copy-skills') opts.copySkills = true;
+    else if (arg === '--verify') opts.verify = true;
+    else if (arg === '--no-dsh-cli') opts.dshCliRoot = false;
+    else if (['--mitosis-root', '--dsh-home', '--dsh-cli-root', '--bundle-dir', '--profile'].includes(arg)) {
       const val = argv[i + 1];
-      if (!val || val.startsWith('-')) {
-        throw new Error(`Missing value for ${arg}`);
-      }
+      if (!val || val.startsWith('-')) throw new Error(`Missing value for ${arg}`);
       i += 1;
       if (arg === '--mitosis-root') opts.mitosisRoot = val;
       else if (arg === '--dsh-home') opts.dshHome = val;
       else if (arg === '--dsh-cli-root') opts.dshCliRoot = val;
       else if (arg === '--bundle-dir') opts.bundleDir = val;
       else if (arg === '--profile') opts.profile = val;
-    } else if (arg.startsWith('--mitosis-root=')) {
-      opts.mitosisRoot = arg.slice('--mitosis-root='.length);
-    } else if (arg.startsWith('--dsh-home=')) {
-      opts.dshHome = arg.slice('--dsh-home='.length);
-    } else if (arg.startsWith('--dsh-cli-root=')) {
-      opts.dshCliRoot = arg.slice('--dsh-cli-root='.length);
-    } else if (arg.startsWith('--bundle-dir=')) {
-      opts.bundleDir = arg.slice('--bundle-dir='.length);
-    } else if (arg.startsWith('--profile=')) {
-      opts.profile = arg.slice('--profile='.length);
-    } else {
-      throw new Error(`Unknown option: ${arg}`);
-    }
+    } else if (arg.startsWith('--mitosis-root=')) opts.mitosisRoot = arg.slice('--mitosis-root='.length);
+    else if (arg.startsWith('--dsh-home=')) opts.dshHome = arg.slice('--dsh-home='.length);
+    else if (arg.startsWith('--dsh-cli-root=')) opts.dshCliRoot = arg.slice('--dsh-cli-root='.length);
+    else if (arg.startsWith('--bundle-dir=')) opts.bundleDir = arg.slice('--bundle-dir='.length);
+    else if (arg.startsWith('--profile=')) opts.profile = arg.slice('--profile='.length);
+    else throw new Error(`Unknown option: ${arg}`);
   }
   return opts;
 }
@@ -1655,7 +386,7 @@ function printHelp() {
       '  --verify               Run `dsh --profile <profile> --dump-config` after deployment',
       '  -h, --help             Show this help message',
       '',
-    ].join('\n')
+    ].join('\n'),
   );
 }
 
@@ -1673,7 +404,7 @@ if (require.main === module) {
         (result.prunedLegacySkillLinks > 0 ? `, pruned legacy skill symlinks: ${result.prunedLegacySkillLinks}` : '') +
         (result.patchedWebPresets ? ', web presets patched (standard, ptc)' : '') +
         (result.registration ? `, registered in profile "${result.profileName}"` : '') +
-        '\n'
+        '\n',
     );
     if (cliOpts.verify) {
       const verifyEnv = { ...process.env, DSH_HOME: result.dshHome };
@@ -1696,15 +427,19 @@ if (require.main === module) {
 
 module.exports = {
   BUNDLE_NAME,
+  detectDshCliRoot,
   parseCliArgs,
   validateDshProfileName,
   deployDsh,
+  dumpYaml,
   dumpYamlNode,
   extractExportedMeta,
   extractMarkdownDocument,
   buildSpecialistPresets,
   compileWorkflowsForDsh,
   discoverMitosisSkills,
+  materializeDshSkillTrees,
+  pruneRetiredBundleArtifacts,
   pruneMitosisSkillSymlinks,
   syncSkillsToDshHome,
   registerBundleInProfile,

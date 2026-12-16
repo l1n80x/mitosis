@@ -5,125 +5,48 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const HOOKS_DIR = path.join(ROOT, 'hooks');
+const frontmatterCodec = require('../scripts/lib/frontmatter');
+const { decodeStepEnvelope } = require('../hooks/workflowEnvelope');
+const { parseMechanicalOpHeader, executeMechanicalOp } = require('../hooks/workflowMechanicalIo');
 const {
   deployDsh,
   BUNDLE_NAME,
   parseCliArgs,
   registerBundleInProfile,
+  buildSpecialistPresets,
+  compileWorkflowsForDsh,
+  dumpYamlNode,
 } = require('../scripts/deployDsh');
 
-function runViaDshRunner(scriptName, payload, extraEnv = {}, rawTarget = null) {
-  const runnerPath = path.join(HOOKS_DIR, 'dshHookRunner.js');
-  const targetPath = rawTarget || path.join(HOOKS_DIR, scriptName);
-  return spawnSync(process.execPath, [runnerPath, targetPath], {
-    env: {
-      ...process.env,
-      MITOSIS_DEFAULT_MODE: '',
-      PONYTAIL_DEFAULT_MODE: '',
-      MITOSIS_SUBAGENT_MATCHER: '',
-      COPILOT_PLUGIN_DATA: '',
-      PLUGIN_DATA: '',
-      QODER_SESSION_ID: '',
-      CLAUDE_PLUGIN_ROOT: ROOT,
-      ...extraEnv,
-    },
-    input: JSON.stringify(payload),
-    encoding: 'utf8',
-    timeout: 8000,
-  });
-}
+test('deployDsh stays a lean (<550 lines) orchestrator without checkBundle imports, splits assets & compiler under scripts/dsh/, and retires dead DSH bridge shims', () => {
+  const deployPath = path.join(ROOT, 'scripts', 'deployDsh.js');
+  const deploySrc = fs.readFileSync(deployPath, 'utf8');
+  const lineCount = deploySrc.split('\n').length;
+  assert.ok(lineCount < 550, `expected scripts/deployDsh.js < 550 lines, got ${lineCount}`);
+  assert.doesNotMatch(deploySrc, /checkBundle/, 'scripts/deployDsh.js must not import scripts/checkBundle.js');
 
-test('dshHookRunner emits structured hookSpecificOutput JSON, suppresses statusline nudge, and confines targets to hooks/', (t) => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-hooks-'));
-  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+  assert.equal(fs.existsSync(path.join(ROOT, 'scripts', 'dsh', 'assets.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT, 'scripts', 'dsh', 'compileBundle.js')), true);
+  assert.equal(typeof buildSpecialistPresets, 'function');
+  assert.equal(typeof compileWorkflowsForDsh, 'function');
+  assert.equal(dumpYamlNode, frontmatterCodec.dumpYamlNode);
 
-  const dshHome = path.join(tmpDir, 'dsh-home');
-  const claudeDir = path.join(tmpDir, 'claude-dir');
-  const env = {
-    HOME: tmpDir,
-    USERPROFILE: tmpDir,
-    XDG_CONFIG_HOME: path.join(tmpDir, 'xdg'),
-    APPDATA: path.join(tmpDir, 'appdata'),
-    DSH_HOME: dshHome,
-    DSH_CONFIG_DIR: '',
-    CLAUDE_CONFIG_DIR: claudeDir,
-  };
-
-  // Confine target strictly inside hooks/
-  const outsideScript = path.join(tmpDir, 'outside.js');
-  fs.writeFileSync(outsideScript, 'console.log("ESCAPED");\n', 'utf8');
-  const confinedRes = runViaDshRunner('', {}, env, outsideScript);
-  assert.equal(confinedRes.status, 2);
-  assert.match(confinedRes.stderr, /BLOCKED: dshHookRunner target must reside inside Mitosis hooks/);
-  assert.doesNotMatch(confinedRes.stdout, /ESCAPED/);
-
-  // 1. SessionStart must return JSON with hookSpecificOutput.hookEventName === 'SessionStart',
-  //    never touch CLAUDE_CONFIG_DIR, and never emit STATUSLINE SETUP NEEDED.
-  const startRes = runViaDshRunner('mitosis-activate.js', {
-    session_id: 'dsh-session-1',
-    source: 'startup',
-    cwd: tmpDir,
-  }, env);
-  assert.equal(startRes.status, 0, startRes.stderr);
-  const startJson = JSON.parse(startRes.stdout);
-  assert.equal(startJson.hookSpecificOutput.hookEventName, 'SessionStart');
-  assert.match(startJson.hookSpecificOutput.additionalContext, /MITOSIS MODE ACTIVE — level: full/);
-  assert.doesNotMatch(startJson.hookSpecificOutput.additionalContext, /STATUSLINE SETUP NEEDED/);
-  assert.equal(fs.existsSync(claudeDir), false, 'DSH host must not write into ~/.claude');
-  assert.equal(fs.existsSync(path.join(dshHome, '.mitosis-sessions')), true);
-
-  // 2. UserPromptSubmit mode switch must return structured JSON including updated level ruleset.
-  const switchRes = runViaDshRunner('mitosis-mode-tracker.js', {
-    session_id: 'dsh-session-1',
-    prompt: '/mitosis ultra',
-  }, env);
-  assert.equal(switchRes.status, 0, switchRes.stderr);
-  const switchJson = JSON.parse(switchRes.stdout);
-  assert.equal(switchJson.hookSpecificOutput.hookEventName, 'UserPromptSubmit');
-  assert.match(switchJson.hookSpecificOutput.additionalContext, /MITOSIS MODE CHANGED — level: ultra/);
-  assert.match(switchJson.hookSpecificOutput.additionalContext, /MITOSIS MODE ACTIVE — level: ultra/);
-
-  // 3. SubagentStart inherits parent session selection via parent_session_id even when session_id is child's ID.
-  const subRes = runViaDshRunner('mitosis-subagent.js', {
-    session_id: 'dsh-child-session-99',
-    parent_session_id: 'dsh-session-1',
-    agent_id: 'dsh-child-session-99',
-    agent_type: 'general-purpose',
-  }, env);
-  assert.equal(subRes.status, 0, subRes.stderr);
-  const subJson = JSON.parse(subRes.stdout);
-  assert.equal(subJson.hookSpecificOutput.hookEventName, 'SubagentStart');
-  assert.match(subJson.hookSpecificOutput.additionalContext, /MITOSIS MODE ACTIVE — level: ultra/);
-
-  // 4. PreToolUse preBashGuard blocks git commit --no-verify on DSH lowercase `bash` tool payloads.
-  const guardBlocked = runViaDshRunner('preBashGuard.js', {
-    session_id: 'dsh-session-1',
-    hook_event_name: 'PreToolUse',
-    tool_name: 'bash',
-    tool_input: { command: 'git commit --no-verify -m "bypass"' },
-  }, env);
-  assert.equal(guardBlocked.status, 2);
-  assert.match(guardBlocked.stderr, /BLOCKED/);
-
-  // 5. PostToolUse checkAfterEdit runs cleanly through dshHookRunner on DSH lowercase `write` payloads.
-  const brokenJs = path.join(tmpDir, 'broken.mjs');
-  fs.writeFileSync(brokenJs, 'export const x = (\n', 'utf8');
-  const postRes = runViaDshRunner('checkAfterEdit.mjs', {
-    session_id: 'dsh-session-1',
-    hook_event_name: 'PostToolUse',
-    cwd: tmpDir,
-    tool_name: 'write',
-    tool_input: { file_path: brokenJs },
-  }, env);
-  assert.equal(postRes.status, 0, postRes.stderr);
-  const postJson = JSON.parse(postRes.stdout);
-  assert.equal(postJson.continue, true);
-  assert.equal(postJson.hookSpecificOutput.hookEventName, 'PostToolUse');
-  assert.match(postJson.hookSpecificOutput.additionalContext, /broken\.mjs/);
+  for (const retiredRel of [
+    'hooks/dsh-hooks.json',
+    'hooks/dshHookRunner.js',
+    'scripts/dsh-runtime/hooks-bridge.mjs',
+    'scripts/dsh-runtime/workflow-tool.mjs',
+    'scripts/dsh-runtime/tool-isolation.mjs',
+  ]) {
+    assert.equal(
+      fs.existsSync(path.join(ROOT, retiredRel)),
+      false,
+      `retired zero-caller shim must be deleted: ${retiredRel}`,
+    );
+  }
 });
 
 test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, native /mitosis command, and preset-routed mitosis_workflow tool', async (t) => {
@@ -140,48 +63,8 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     'dsh-web-app',
     'presets'
   );
-  const bridgeDir = path.join(
-    fakeCliRoot,
-    'node_modules',
-    '@deepseek-ai',
-    'dsh-hooks-claude-code',
-    'lib'
-  );
   fs.mkdirSync(presetsDir, { recursive: true });
-  fs.mkdirSync(bridgeDir, { recursive: true });
   fs.writeFileSync(path.join(fakeCliRoot, 'package.json'), '{"name":"fake-dsh-cli","version":"0.0.0"}\n');
-
-  fs.writeFileSync(
-    path.join(bridgeDir, 'index.js'),
-    [
-      'export const name = "hooks-claude-code";',
-      'export const inject = ["shell", "agents", "workingDirectory"];',
-      'export const Config = {};',
-      'export function apply(ctx, _config) {',
-      '  ctx.on("subagent/start", async (info) => {',
-      '    const child = ctx.get("agents")?.get(info.id);',
-      '    const workdir = await ctx.workingDirectory.ensure(child);',
-      '    const payload = {',
-      '      session_id: child?.session.header.id ?? "",',
-      '      transcript_path: "",',
-      '      hook_event_name: "SubagentStart",',
-      '      agent_id: info.id,',
-      '      agent_type: "general-purpose",',
-      '      cwd: workdir,',
-      '    };',
-      '    const spec = ctx.shell.resolve({ command: "hook", stdin: JSON.stringify(payload) + "\\n" });',
-      '    const exec = await ctx.shell.execute(spec);',
-      '    const res = await exec.result();',
-      '    const parsed = JSON.parse(res.stdout.text);',
-      '    if (parsed?.hookSpecificOutput?.additionalContext && child) {',
-      '      child.inject(parsed.hookSpecificOutput.additionalContext);',
-      '    }',
-      '  });',
-      '}',
-      '',
-    ].join('\n'),
-    'utf8'
-  );
 
   for (const preset of ['standard', 'ptc']) {
     const wfDisabledLine = preset === 'ptc' ? '                disabled: true\n' : '';
@@ -215,10 +98,29 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     );
   }
 
-  // Pre-seed legacy Mitosis skill symlinks + stale workflow files + user-owned custom skill
+  // Pre-seed legacy Mitosis skill symlinks + stale workflow files + retired bridge/subplugin artifacts + user-owned custom skill
   fs.mkdirSync(path.join(bundleDir, 'workflows-dsh'), { recursive: true });
   fs.writeFileSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.meta.json'), '{}\n');
   fs.writeFileSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.body.js'), '// old\n');
+  const staleBundleArtifacts = [
+    'hooks.js',
+    'hooks-bridge.mjs',
+    'workflow-tool.js',
+    'workflow-tool.mjs',
+    'tool-isolation.js',
+    'tool-isolation.mjs',
+    'dsh-hooks.json',
+    'hooks-icon.svg',
+    'workflow-icon.svg',
+    path.join('hooks', 'legacy-hook.js'),
+    path.join('hooks-locale', 'en.json'),
+    path.join('workflow-locale', 'en.json'),
+  ];
+  for (const staleRel of staleBundleArtifacts) {
+    const staleAbs = path.join(bundleDir, staleRel);
+    fs.mkdirSync(path.dirname(staleAbs), { recursive: true });
+    fs.writeFileSync(staleAbs, 'stale\n', 'utf8');
+  }
 
   const externalUserSkill = path.join(tmpDir, 'my-custom-skill');
   fs.mkdirSync(externalUserSkill, { recursive: true });
@@ -274,15 +176,50 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   );
   assert.doesNotMatch(patchText, /workflow-ptc[\s\S]{0,80}disabled: true/, 'workflow-ptc must be enabled in preset-ptc');
 
-  // Verify DSH display metadata contract: 36x36 transparent icons, subpath icons/locales, and 640x300 text-free detail preview
+  // Verify DSH display metadata contract: root-only exports, 36x36 transparent icon, 640x300 text-free detail preview, and zero stale bridge artifacts
   const pkgManifest = JSON.parse(fs.readFileSync(path.join(bundleDir, 'package.json'), 'utf8'));
+  assert.equal(pkgManifest.exports['.'], './index.js');
   assert.equal(pkgManifest.exports['./icon'], './icon.svg');
-  assert.equal(pkgManifest.exports['./hooks/icon'], './hooks-icon.svg');
-  assert.equal(pkgManifest.exports['./hooks/locale/*.json'], './hooks-locale/*.json');
-  assert.equal(pkgManifest.exports['./workflow-tool/icon'], './workflow-icon.svg');
-  assert.equal(pkgManifest.exports['./workflow-tool/locale/*.json'], './workflow-locale/*.json');
-  assert.equal(pkgManifest.exports['./tool-isolation'], './tool-isolation.js');
-  assert.equal(pkgManifest.exports['./tool-isolation/icon'], './icon.svg');
+  assert.equal(pkgManifest.exports['./locale/*.json'], './locale/*.json');
+  assert.equal(pkgManifest.exports['./cordis.patch.yml'], './cordis.patch.yml');
+  for (const retiredExport of [
+    './hooks',
+    './hooks/icon',
+    './hooks/locale/*.json',
+    './workflow-tool',
+    './workflow-tool/icon',
+    './workflow-tool/locale/*.json',
+    './tool-isolation',
+    './tool-isolation/icon',
+    './tool-isolation/locale/*.json',
+  ]) {
+    assert.equal(pkgManifest.exports[retiredExport], undefined, `retired subpath export must be omitted: ${retiredExport}`);
+  }
+  for (const prunedEntry of [
+    'hooks.js',
+    'hooks-bridge.mjs',
+    'workflow-tool.js',
+    'workflow-tool.mjs',
+    'tool-isolation.js',
+    'tool-isolation.mjs',
+    'dsh-hooks.json',
+    'hooks-icon.svg',
+    'workflow-icon.svg',
+    'hooks',
+    'hooks-locale',
+    'workflow-locale',
+  ]) {
+    assert.equal(
+      fs.existsSync(path.join(bundleDir, prunedEntry)),
+      false,
+      `incremental deployDsh must prune stale artifact from bundleDir: ${prunedEntry}`,
+    );
+    assert.equal(
+      pkgManifest.files.includes(prunedEntry),
+      false,
+      `bundle package.json files must omit retired artifact: ${prunedEntry}`,
+    );
+  }
 
   // Each named specialist mounts role-matched agent-skills/<role> + dsh-tool-skill using 100% native @deepseek-ai/* rows
   const architectSection = patchText.slice(patchText.indexOf('preset-mitosis-architect'), patchText.indexOf('preset-mitosis-code-reviewer'));
@@ -329,11 +266,9 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
     assert.doesNotMatch(patchText, new RegExp('- "' + wfPreset + '"'), wfPreset + ' must not pollute interactive subagent allowedAgentPresets');
   }
 
-  for (const iconFile of ['icon.svg', 'hooks-icon.svg', 'workflow-icon.svg']) {
-    const svg = fs.readFileSync(path.join(bundleDir, iconFile), 'utf8');
-    assert.match(svg, /viewBox="0 0 36 36"/, `${iconFile} must use 36x36 DSH icon canvas`);
-    assert.doesNotMatch(svg, /<text|<style|<script|foreignObject/i, `${iconFile} must be self-contained geometry`);
-  }
+  const svg = fs.readFileSync(path.join(bundleDir, 'icon.svg'), 'utf8');
+  assert.match(svg, /viewBox="0 0 36 36"/, 'icon.svg must use 36x36 DSH icon canvas');
+  assert.doesNotMatch(svg, /<text|<style|<script|foreignObject/i, 'icon.svg must be self-contained geometry');
   const previewSvg = fs.readFileSync(path.join(bundleDir, 'docs', 'preview.svg'), 'utf8');
   assert.match(previewSvg, /viewBox="0 0 640 300"/);
   assert.doesNotMatch(previewSvg, /<text|<style|<script|foreignObject/i);
@@ -343,16 +278,6 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.equal(zhMeta.detail, 'docs/DETAIL.zh.md');
   assert.equal(fs.existsSync(path.join(bundleDir, enMeta.detail)), true);
   assert.equal(fs.existsSync(path.join(bundleDir, zhMeta.detail)), true);
-  assert.ok(JSON.parse(fs.readFileSync(path.join(bundleDir, 'hooks-locale', 'zh.json'), 'utf8')).meta.title);
-  assert.ok(JSON.parse(fs.readFileSync(path.join(bundleDir, 'workflow-locale', 'zh.json'), 'utf8')).meta.title);
-
-  // Bundle runtime dsh-hooks.json omits PreToolUse (handled in-process by ctx.tools.guard)
-  const runtimeHooks = JSON.parse(fs.readFileSync(path.join(bundleDir, 'dsh-hooks.json'), 'utf8'));
-  assert.equal(runtimeHooks.hooks.PreToolUse, undefined);
-  assert.ok(runtimeHooks.hooks.PostToolUse);
-  assert.ok(runtimeHooks.hooks.SessionStart);
-  assert.ok(runtimeHooks.hooks.SubagentStart);
-  assert.ok(runtimeHooks.hooks.UserPromptSubmit);
 
   // Execute generated sync-from-mitosis.mjs inside a spaced path
   const syncRun = spawnSync(process.execPath, [path.join(bundleDir, 'sync-from-mitosis.mjs')], {
@@ -607,88 +532,25 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   assert.equal(defaultOut.kind, 'success');
   assert.match(defaultOut.text, /default mode updated to: lite/);
 
-  // Verify SubagentStart hook inherits `ultra` stored by native `/mitosis ultra`!
-  const hookEnv = {
-    HOME: tmpDir,
-    USERPROFILE: tmpDir,
-    XDG_CONFIG_HOME: path.join(tmpDir, 'xdg'),
-    APPDATA: path.join(tmpDir, 'appdata'),
-    DSH_HOME: dshHome,
-    DSH_CONFIG_DIR: '',
-  };
-  const hooksMod = await import(pathToFileURL(path.join(bundleDir, 'hooks.js')).href);
-  const sessionCells = new WeakMap();
-  const agentSet = new WeakSet();
-  const realSession = {
-    header: { id: 'child-sess-777', cwd: tmpDir, parentSession: 'parent-sess-42' },
-  };
-  sessionCells.set(realSession, tmpDir);
-  let childInjected = null;
-  const realChild = {
-    id: 'child-sess-777',
-    session: realSession,
-    inject(ctxText) {
-      assert.equal(this, realChild);
-      childInjected = ctxText;
-    },
-  };
-  agentSet.add(realChild);
-  const hookListeners = new Map();
-  const eventsMixin = {
-    on(ev, fn, opts) {
-      const list = hookListeners.get(ev) || [];
-      if (opts?.prepend) list.unshift(fn);
-      else list.push(fn);
-      hookListeners.set(ev, list);
-      return () => {};
-    },
-  };
-  const rawHooksCtx = {
-    get: (k) => (k === 'agents' ? { get: (id) => (id === 'child-sess-777' ? realChild : undefined) } : undefined),
-    workingDirectory: {
-      async ensure(agent) {
-        assert.equal(agentSet.has(agent), true);
-        assert.equal(sessionCells.has(agent.session), true);
-        return sessionCells.get(agent.session);
-      },
-    },
-    shell: {
-      resolve: (req) => req,
-      execute: async (spec) => ({
-        result: async () => {
-          const proc = runViaDshRunner('mitosis-subagent.js', JSON.parse(spec.stdin), hookEnv);
-          return { exitCode: proc.status, stdout: { text: proc.stdout }, stderr: { text: proc.stderr } };
-        },
-      }),
-    },
-  };
-  // Mirror Cordis ReflectService mixin Proxy: setting `on` on any prototype-inheriting
-  // wrapper (`Object.create(ctx)`) invokes the Proxy `set` trap and mutates `eventsMixin.on`.
-  const cordisProxyHooksCtx = new Proxy(rawHooksCtx, {
-    get(target, prop, receiver) {
-      if (prop === 'on') return eventsMixin.on.bind(eventsMixin);
-      return Reflect.get(target, prop, receiver);
-    },
-    set(target, prop, value, receiver) {
-      if (prop === 'on') {
-        eventsMixin.on = value;
-        return true;
-      }
-      return Reflect.set(target, prop, value, receiver);
-    },
-  });
-  hooksMod.apply(cordisProxyHooksCtx, {});
-  // Regression guard: registering another listener on `cordisProxyHooksCtx.on` after
-  // `hooksMod.apply` must never recurse or mutate `eventsMixin.on`.
-  cordisProxyHooksCtx.on('session/event', () => {});
-  for (const fn of hookListeners.get('subagent/start') || []) {
-    await fn({
-      runId: 'run-777',
-      id: 'child-sess-777',
-      parentSessionId: 'parent-sess-42',
-    });
-  }
-  assert.match(childInjected, /MITOSIS MODE ACTIVE — level: ultra/);
+  const offOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'off' });
+  assert.equal(offOut.kind, 'success');
+  assert.match(offOut.text, /switched to: off/);
+  assert.match(mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'status' }).text, /Mitosis active mode: off/);
+  const offNoticeStep = await preStepHandler(
+    { agent: fakeParentAgent, messages: [], turn: 2, step: 2 },
+    async () => ({ kind: 'enter', messages: [] }),
+  );
+  assert.equal(
+    offNoticeStep.messages.some((m) => m.source?.kind === 'mitosis-mode' && m.content?.[0]?.text === 'MITOSIS MODE OFF'),
+    true,
+    '/mitosis off must emit canonical switchSessionMode notice via hooks/lifecycleEngine.js',
+  );
+  // Restore ultra for downstream subagent inheritance checks
+  mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'ultra' });
+  await preStepHandler(
+    { agent: fakeParentAgent, messages: [], turn: 2, step: 3 },
+    async () => ({ kind: 'enter', messages: [] }),
+  );
 
   // 3) `mitosis_workflow` tool execution + physical `agentPreset: "mitosis-spec-checker"` routing
   const wfTool = registeredTools.get('mitosis_workflow');
@@ -877,7 +739,15 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   const wfRunnerInjected = await runFirstPreStep(wfRunnerAgent);
   assert.equal(wfRunnerInjected.length, 0, 'internal deterministic workflow presets must omit intensity prose');
 
-  // Held skills arrive via agent/pre-step as a skill-invocation injection in the canonical <skill_content> shape (without agent.inject)
+  // Held skills arrive via agent/pre-step as a skill-invocation injection in the canonical <skill_content> shape (without agent.inject),
+  // using stripFrontmatter from scripts/lib/frontmatter.js (handling trailing horizontal whitespace on --- fences)
+  const deployedCodeReviewSkillPath = path.join(runtimeCfg.heldSkillsDir, 'code-review', 'SKILL.md');
+  const rawDeployedSkill = fs.readFileSync(deployedCodeReviewSkillPath, 'utf8');
+  fs.writeFileSync(
+    deployedCodeReviewSkillPath,
+    rawDeployedSkill.replace(/^---\n/, '---   \n'),
+    'utf8',
+  );
   const reviewerAgent = {
     id: 'reviewer-4',
     ctx: { preset: 'mitosis-code-reviewer', tools: { restrict() {} } },
@@ -938,7 +808,28 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   for (const cleanup of effectCleanups) cleanup();
   assert.equal(subagentsSvc.__mitosisPresetRouterInstalled, undefined);
 
-  // 4) Profile name traversal & CLI flag error guards
+  // 5) Compiled workflow preamble hoists multi-header inner envelopes (thread + io) above role/boundary lines
+  const wfSampleBody = fs.readFileSync(path.join(bundleDir, 'workflows-dsh', 'repowiki-sync.body.js'), 'utf8');
+  const samplePreamble = wfSampleBody.slice(0, wfSampleBody.indexOf('const meta = {'));
+  let capturedEncodedPrompt = null;
+  const hoistCtx = vm.createContext({
+    args: { workdir: tmpDir },
+    agent: (p) => {
+      capturedEncodedPrompt = p;
+      return Promise.resolve({ ok: true });
+    },
+  });
+  await new vm.Script(
+    `(async () => {\n${samplePreamble}\nconst inner = "<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->\\n<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", outDir: "/tmp/x", ledgerPath: "/tmp/x/l.json", content: "{}" }) + "-->\\nFallback body";\nawait agent(inner, { label: "w1", phase: "Author", agentType: "mitosis:wiki-writer", disallowedTools: ["Bash"] });\n})()`,
+  ).runInContext(hoistCtx);
+  const decodedCompiled = decodeStepEnvelope(capturedEncodedPrompt);
+  assert.equal(decodedCompiled.preset, 'mitosis-wiki-writer');
+  assert.ok(decodedCompiled.disallow.includes('bash'));
+  assert.equal(decodedCompiled.threadKey, 'repowiki:/repowiki/quickstart.md');
+  assert.equal(decodedCompiled.ioPayload?.op, 'write_ledger');
+  assert.match(decodedCompiled.body, /^\[Specialist role: mitosis:wiki-writer\]/);
+
+  // 6) Profile name traversal & CLI flag error guards
   for (const badProfile of ['', '.', '..', 'node_modules', '../escaped', 'a/b', 'a\\b']) {
     assert.throws(
       () => registerBundleInProfile(dshHome, badProfile, bundleDir),
@@ -948,3 +839,210 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   assert.throws(() => parseCliArgs(['--profile']), /Missing value for --profile/);
   assert.throws(() => parseCliArgs(['--profile', '--verify']), /Missing value for --profile/);
 });
+
+test('compiled DSH workflow agent() preamble freezes null-prototype role maps, fails closed on unregistered or prototype agentType, and enforces own-__proto__ io parity', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-sec-preamble-'));
+  t.after(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+
+  const bundleDir = path.join(tmpDir, 'bundle');
+  const workflowsDestDir = path.join(bundleDir, 'workflows-dsh');
+  const { roleBriefMap, rolePresetMap } = buildSpecialistPresets(ROOT, bundleDir, true);
+  compileWorkflowsForDsh(ROOT, workflowsDestDir, roleBriefMap, rolePresetMap);
+
+  const improveBody = fs.readFileSync(path.join(workflowsDestDir, 'improve.body.js'), 'utf8');
+  const preamble = improveBody.slice(0, improveBody.indexOf('const meta = {'));
+
+  const rawCalls = [];
+  const vmCtx = vm.createContext({
+    args: { workdir: tmpDir },
+    agent: (fullPrompt, cleanOpts) => {
+      rawCalls.push({ fullPrompt, cleanOpts });
+      return Promise.resolve({ ok: true });
+    },
+  });
+  const callCompiledAgent = new vm.Script(
+    `(() => {\n${preamble}\nreturn { agent, roleBriefsProto: Object.getPrototypeOf(__MITOSIS_ROLE_BRIEFS), rolePresetsProto: Object.getPrototypeOf(__MITOSIS_ROLE_PRESETS), roleBriefsFrozen: Object.isFrozen(__MITOSIS_ROLE_BRIEFS), rolePresetsFrozen: Object.isFrozen(__MITOSIS_ROLE_PRESETS) };\n})()`,
+  ).runInContext(vmCtx);
+
+  assert.equal(callCompiledAgent.roleBriefsProto, null, '__MITOSIS_ROLE_BRIEFS must use null prototype');
+  assert.equal(callCompiledAgent.rolePresetsProto, null, '__MITOSIS_ROLE_PRESETS must use null prototype');
+  assert.equal(callCompiledAgent.roleBriefsFrozen, true, '__MITOSIS_ROLE_BRIEFS must be frozen');
+  assert.equal(callCompiledAgent.rolePresetsFrozen, true, '__MITOSIS_ROLE_PRESETS must be frozen');
+
+  // 1) Unregistered namespaced agentType, Object.prototype keys, and non-string/malformed role keys fail closed without calling __dshRawAgent
+  const invalidRoleSpecs = [
+    { opts: { agentType: 'external:unregistered-reviewer', disallowedTools: ['Edit', 'Write'] }, expectedRe: /Agent type 'external:unregistered-reviewer' not found/ },
+    { opts: { agentType: 'toString', disallowedTools: ['Bash', 'Edit', 'Write'] }, expectedRe: /Agent type 'toString' not found/ },
+    { opts: { agentType: 'constructor', disallowedTools: ['Edit'] }, expectedRe: /Agent type 'constructor' not found/ },
+    { opts: { agentType: '__proto__' }, expectedRe: /Agent type '__proto__' not found/ },
+    { opts: { subagent_type: 'external:unregistered-reviewer' }, expectedRe: /Agent type 'external:unregistered-reviewer' not found/ },
+    { opts: { subagent_type: 'valueOf' }, expectedRe: /Agent type 'valueOf' not found/ },
+    { opts: { agentType: '   ' }, expectedRe: /Agent type '   ' not found/ },
+    { opts: { agentType: 123 }, expectedRe: /Agent type '123' not found/ },
+    { opts: { agentType: true }, expectedRe: /Agent type 'true' not found/ },
+    { opts: { agentType: ['mitosis:code-reviewer'] }, expectedRe: /Agent type '.*' not found/ },
+    { opts: { agentType: Object.create(null) }, expectedRe: /Agent type '.*' not found/ },
+    { opts: { agentType: 'mitosis:code-reviewer', subagent_type: 'external:unregistered-reviewer' }, expectedRe: /Agent type 'external:unregistered-reviewer' not found/ },
+  ];
+
+  for (const { opts, expectedRe } of invalidRoleSpecs) {
+    let returnedPromise;
+    assert.doesNotThrow(() => {
+      returnedPromise = callCompiledAgent.agent('Inspect target repository', opts);
+    }, 'compiled agent() must return a rejected Promise rather than throwing synchronously');
+    await assert.rejects(returnedPromise, expectedRe);
+  }
+  assert.equal(rawCalls.length, 0, '__dshRawAgent must never be invoked when agentType/subagent_type fails validation');
+
+  // 2) Registered Mitosis specialist agentTypes (namespaced, short, preset-id, and subagent_type) continue to route cleanly
+  await callCompiledAgent.agent('Audit diff', {
+    label: 'rev-1',
+    phase: 'Review',
+    agentType: 'mitosis:code-reviewer',
+    disallowedTools: ['Edit', 'Write'],
+  });
+  await callCompiledAgent.agent('Check spec via subagent_type', {
+    label: 'spec-1',
+    subagent_type: 'spec-checker',
+    disallowedTools: ['Bash'],
+  });
+  // 3) No-agentType confined disallowedTools calls continue to select confined mitosis-wf-* presets
+  await callCompiledAgent.agent('Read-only discovery', {
+    label: 'discover',
+    disallowedTools: ['Bash', 'Edit', 'Write'],
+  });
+  await callCompiledAgent.agent('Empty-string agentType falls back to confined preset', {
+    label: 'fallback',
+    agentType: '',
+    disallowedTools: ['Bash', 'Edit'],
+  });
+
+  assert.equal(rawCalls.length, 4);
+  const revEnv = decodeStepEnvelope(rawCalls[0].fullPrompt);
+  assert.equal(revEnv.preset, 'mitosis-code-reviewer');
+  assert.deepEqual(revEnv.disallow, ['apply_patch', 'edit', 'write']);
+  assert.match(revEnv.body, /^\[Specialist role: mitosis:code-reviewer\] /);
+  assert.deepEqual({ ...rawCalls[0].cleanOpts }, { label: 'rev-1', phase: 'Review' });
+
+  const specEnv = decodeStepEnvelope(rawCalls[1].fullPrompt);
+  assert.equal(specEnv.preset, 'mitosis-spec-checker');
+  assert.ok(specEnv.disallow.includes('bash'));
+  assert.match(specEnv.body, /^\[Specialist role: spec-checker\] /);
+
+  const roEnv = decodeStepEnvelope(rawCalls[2].fullPrompt);
+  assert.equal(roEnv.preset, 'mitosis-wf-ro');
+  assert.ok(roEnv.disallow.includes('bash') && roEnv.disallow.includes('edit') && roEnv.disallow.includes('write'));
+
+  const writeEnv = decodeStepEnvelope(rawCalls[3].fullPrompt);
+  assert.equal(writeEnv.preset, 'mitosis-wf-write');
+  assert.ok(writeEnv.disallow.includes('bash') && writeEnv.disallow.includes('edit') && !writeEnv.disallow.includes('write'));
+
+  // 4) __peelInnerEnvelope rejects own "__proto__" keys anywhere in <!--mitosis-io:...--> JSON payloads (root or nested),
+  //    halting inner header peeling before subsequent headers so threadKey cannot hoist past a malformed io line
+  rawCalls.length = 0;
+  const rootProtoPrompt =
+    '<!--mitosis-io:{"__proto__":{"polluted":true}}-->\n<!--mitosis-thread:repowiki:/repowiki/a.md-->\nBody A';
+  const nestedProtoPrompt =
+    '<!--mitosis-io:{"items":[{"__proto__":1}]}-->\n<!--mitosis-thread:repowiki:/repowiki/b.md-->\nBody B';
+
+  await callCompiledAgent.agent(rootProtoPrompt, {
+    label: 'proto-root',
+    disallowedTools: ['Bash', 'Edit', 'Write'],
+  });
+  await callCompiledAgent.agent(nestedProtoPrompt, {
+    label: 'proto-nested',
+    agentType: 'mitosis:wiki-writer',
+    disallowedTools: ['Bash'],
+  });
+
+  assert.equal(rawCalls.length, 2);
+  const decodedRootProto = decodeStepEnvelope(rawCalls[0].fullPrompt);
+  assert.equal(decodedRootProto.preset, 'mitosis-wf-ro');
+  assert.equal(decodedRootProto.ioPayload, null);
+  assert.equal(decodedRootProto.threadKey, null, 'thread header behind own-__proto__ io line must not be hoisted');
+  assert.match(decodedRootProto.body, /<!--mitosis-io:\{"__proto__":\{"polluted":true\}\}-->/);
+
+  const decodedNestedProto = decodeStepEnvelope(rawCalls[1].fullPrompt);
+  assert.equal(decodedNestedProto.preset, 'mitosis-wiki-writer');
+  assert.equal(decodedNestedProto.ioPayload, null);
+  assert.equal(decodedNestedProto.threadKey, null, 'thread header behind nested own-__proto__ io line must not be hoisted');
+  assert.match(decodedNestedProto.body, /<!--mitosis-io:\{"items":\[\{"__proto__":1\}\]}-->/);
+
+  const validNestedIoPrompt =
+    '<!--mitosis-io:{"op":"write_ledger","meta":{"items":[{"ok":true}]}}-->\n<!--mitosis-thread:repowiki:/repowiki/c.md-->\nBody C';
+  await callCompiledAgent.agent(validNestedIoPrompt, {
+    label: 'valid-nested-io',
+    agentType: 'mitosis:wiki-writer',
+    disallowedTools: ['Bash'],
+  });
+  const decodedValidNestedIo = decodeStepEnvelope(rawCalls[2].fullPrompt);
+  assert.equal(decodedValidNestedIo.preset, 'mitosis-wiki-writer');
+  assert.equal(decodedValidNestedIo.threadKey, 'repowiki:/repowiki/c.md');
+  assert.deepEqual(decodedValidNestedIo.ioPayload, { op: 'write_ledger', meta: { items: [{ ok: true }] } });
+
+  // 5) End-to-end compiled improve.body.js specialist trampoline halts with reviewer-unavailable
+  //    on unregistered external:unregistered-reviewer without spawning any specialist subagent
+  const repoDir = path.join(fs.realpathSync(tmpDir), 'target-repo');
+  fs.mkdirSync(path.join(repoDir, 'skills', 'demo'), { recursive: true });
+  fs.writeFileSync(path.join(repoDir, 'skills', 'demo', 'SKILL.md'), '# Demo\n', 'utf8');
+  execFileSync('git', ['init', '-q'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: repoDir });
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir });
+  execFileSync('git', ['add', '-A'], { cwd: repoDir });
+  execFileSync('git', ['commit', '-q', '-m', 'init'], { cwd: repoDir });
+
+  const spawnedLlmLabels = [];
+  const improveVmCtx = vm.createContext({
+    args: {
+      target: path.join(repoDir, 'skills', 'demo'),
+      reviewer: { kind: 'skill', name: 'mitosis:code-review' },
+      maxRounds: 1,
+    },
+    phase: () => {},
+    log: () => {},
+    parallel: (fns) => Promise.all(fns.map((fn) => fn())),
+    agent: async (encodedPrompt, cleanOpts = {}) => {
+      const mech = parseMechanicalOpHeader(encodedPrompt);
+      if (mech) {
+        const res = await executeMechanicalOp(mech.spec, {
+          cwd: repoDir,
+          mitosisRoot: ROOT,
+          availableSkills: new Set(['mitosis:code-review']),
+        });
+        return cleanOpts.schema ? res.structured : res.output;
+      }
+      spawnedLlmLabels.push({ label: cleanOpts.label, env: decodeStepEnvelope(encodedPrompt) });
+      if (cleanOpts.label === 'review:1') {
+        return {
+          mode: 'dispatch',
+          findings: [],
+          verified_fixed: [],
+          summary: 'dispatching specialist',
+          agents: [
+            {
+              agentType: 'external:unregistered-reviewer',
+              label: 'sec',
+              prompt: 'Inspect target repo',
+            },
+          ],
+        };
+      }
+      throw new Error(`Unexpected LLM subagent dispatch: ${cleanOpts.label}`);
+    },
+  });
+
+  const improveOut = await new vm.Script(`(async () => {\n${improveBody}\n})()`, {
+    filename: 'workflow:improve',
+  }).runInContext(improveVmCtx);
+
+  assert.equal(improveOut.halted, 'reviewer-unavailable');
+  assert.deepEqual(
+    spawnedLlmLabels.map((x) => x.label),
+    ['review:1'],
+    'unregistered trampoline specialist must reject in compiled agent() before reaching __dshRawAgent',
+  );
+  assert.equal(spawnedLlmLabels[0].env.preset, 'mitosis-wf-exec');
+  assert.deepEqual(spawnedLlmLabels[0].env.disallow, ['apply_patch', 'edit', 'write']);
+});
+
+

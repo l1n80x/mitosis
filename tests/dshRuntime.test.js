@@ -14,8 +14,19 @@ test('dsh-runtime modules load directly without CLI scaffolding, expose accurate
   assert.doesNotMatch(deploySrc, /function buildBundleIndexSource\b/);
   assert.doesNotMatch(deploySrc, /function buildHooksModuleSource\b/);
 
-  const runtimeUrl = pathToFileURL(path.join(ROOT, 'scripts', 'dsh-runtime', 'index.mjs')).href;
+  const runtimePath = path.join(ROOT, 'scripts', 'dsh-runtime', 'index.mjs');
+  const runtimeSrc = fs.readFileSync(runtimePath, 'utf8');
+  assert.doesNotMatch(runtimeSrc, /PRESET_MARKER_RE|DISALLOW_MARKER_RE|THREAD_MARKER_RE/);
+  assert.doesNotMatch(
+    runtimeSrc,
+    /require\(['"]\.\.\/|import\(['"]\.\.\//,
+    'dsh-runtime/index.mjs must resolve Mitosis modules via MITOSIS_ROOT, never relative repo paths',
+  );
+
+  const runtimeUrl = pathToFileURL(runtimePath).href;
   const rt = await import(runtimeUrl);
+  assert.equal(rt.workflowToolPlugin, undefined, 'retired workflowToolPlugin export must be removed');
+  assert.equal(rt.toolIsolationPlugin, undefined, 'retired toolIsolationPlugin export must be removed');
 
   // 1. Direct workflow tool schema inspection (guards against undefined workflow names!)
   const wfTool = rt.createMitosisWorkflowTool({
@@ -93,43 +104,111 @@ test('dsh-runtime modules load directly without CLI scaffolding, expose accurate
   assert.equal(guards[0]({ name: 'bash', arguments: { command: 'git status' } }), undefined);
 });
 
-test('dsh-runtime hooks-bridge createHooksBridgePlugin enriches SubagentStart stdin with parent_session_id via read-only Proxy', async () => {
-  const hooksUrl = pathToFileURL(path.join(ROOT, 'scripts', 'dsh-runtime', 'hooks-bridge.mjs')).href;
-  const { createHooksBridgePlugin } = await import(hooksUrl);
+test('dsh-runtime decodes workflow step envelopes in arbitrary header orders, handles unknown presets safely, and preserves static context when dynamic delta is empty', async (t) => {
+  const runtimeUrl = pathToFileURL(path.join(ROOT, 'scripts', 'dsh-runtime', 'index.mjs')).href;
+  const rt = await import(runtimeUrl);
 
-  let capturedRequest = null;
-  const fakeBridge = {
-    name: 'fake-hooks-bridge',
-    inject: ['shell'],
-    Config: {},
-    apply(proxiedCtx) {
-      proxiedCtx.shell.resolve({
-        stdin: JSON.stringify({ hook_event_name: 'SubagentStart', agent_id: 'child-100' }) + '\n',
-      });
+  const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mitosis-dsh-env-')));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(tmp, '.scratch'), { recursive: true });
+
+  const activationSpecs = [];
+  const subagents = {
+    registerProvider() {
+      return () => {};
+    },
+    async startActivation(spec) {
+      activationSpecs.push(spec);
+      return {
+        childId: 'child-order-1',
+        result: Promise.resolve({ stopReason: 'completed', output: 'ok' }),
+        async dispose() {},
+      };
     },
   };
-
-  const plugin = createHooksBridgePlugin(fakeBridge);
-  plugin.apply(
-    {
-      on(ev, fn) {
-        if (ev === 'subagent/start') fn({ id: 'child-100', parentSessionId: 'parent-42' });
-      },
-      get() {
-        return null;
-      },
-      shell: {
-        resolve(req) {
-          capturedRequest = req;
-          return { exitCode: 0 };
-        },
+  const guards = [];
+  rt.apply({
+    tools: {
+      guard(fn) {
+        guards.push(fn);
       },
     },
-    {},
+  });
+  const restore = rt.installSubagentPresetRouter({}, subagents);
+  t.after(() => restore());
+
+  // (a) Arbitrary header order with Direct-IO: thread -> disallow -> unknown-preset -> io still short-circuits cleanly
+  const orderedLedger = path.join(tmp, '.scratch', 'ordered-direct.json');
+  const ioHeader = `<!--mitosis-io:${JSON.stringify({
+    op: 'write_ledger',
+    outDir: path.join(tmp, '.scratch'),
+    ledgerPath: orderedLedger,
+    content: '{"ordered":true}\n',
+  })}-->`;
+  const directReceipt = await subagents.startActivation({
+    cwd: tmp,
+    prompt: [
+      {
+        type: 'text',
+        text: [
+          '<!--mitosis-thread:repowiki:/repowiki/ordered.md-->',
+          '<!--mitosis-disallow:bash,edit-->',
+          '<!--mitosis-preset:mitosis-nonexistent-role-->',
+          ioHeader,
+          'Fallback prompt',
+        ].join('\n'),
+      },
+    ],
+  });
+  const directRes = await directReceipt.result;
+  assert.equal(directRes.stopReason, 'completed');
+  assert.equal(fs.readFileSync(orderedLedger, 'utf8'), '{"ordered":true}\n');
+  assert.equal(activationSpecs.length, 0, 'Direct-IO must short-circuit regardless of leading header order');
+
+  // (b) Unknown preset before disallow: unknown preset is NOT routed, disallow is still enforced, headers are stripped
+  let resolveHeldChild;
+  const heldPromise = new Promise((r) => {
+    resolveHeldChild = r;
+  });
+  subagents.startActivation;
+  let nextSeq = 0;
+  const origSpecsLen = activationSpecs.length;
+  const subagents2 = {
+    async startActivation(spec) {
+      activationSpecs.push(spec);
+      const id = `unknown-preset-child-${++nextSeq}`;
+      return {
+        childId: id,
+        result: heldPromise,
+        async dispose() {},
+      };
+    },
+  };
+  const restore2 = rt.installSubagentPresetRouter({}, subagents2);
+  t.after(() => restore2());
+
+  const unknownPresetReceipt = await subagents2.startActivation({
+    provider: 'spawn',
+    prompt: [
+      {
+        type: 'text',
+        text: [
+          '<!--mitosis-preset:mitosis-unregistered-specialist-->',
+          '<!--mitosis-disallow:edit-->',
+          'Inspect repository state only.',
+        ].join('\n'),
+      },
+    ],
+  });
+  assert.equal(activationSpecs.length, origSpecsLen + 1);
+  assert.equal(activationSpecs[origSpecsLen].agentPreset, undefined, 'unregistered preset token must never route to unknown preset');
+  assert.equal(activationSpecs[origSpecsLen].prompt[0].text, 'Inspect repository state only.');
+  assert.match(
+    guards[0]({ name: 'edit', agent: { id: unknownPresetReceipt.childId } }) || '',
+    /BLOCKED: tool "edit" is disallowed/,
   );
-  const enriched = JSON.parse(capturedRequest.stdin);
-  assert.equal(enriched.parent_session_id, 'parent-42');
-  assert.equal(capturedRequest.stdin.endsWith('\n'), true);
+  resolveHeldChild({ stopReason: 'completed', output: 'ok' });
+  await unknownPresetReceipt.result;
 });
 
 test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:...--> repair turns and strips repeated static context', async (t) => {
@@ -204,11 +283,13 @@ test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:.
   assert.equal(registeredProvider.capabilities.agentPreset, true);
   assert.equal(registeredProvider.capabilities.outputSchema, true);
 
-  // Turn 1: initial writer run, followed immediately by workflow-ptc dispose()
+  // Turn 1: initial writer run with thread BEFORE disallow BEFORE preset, followed immediately by workflow-ptc dispose()
   const turn1Prompt = [
-    '<!--mitosis-preset:mitosis-wiki-writer-->',
     '<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->',
+    '<!--mitosis-disallow:bash-->',
+    '<!--mitosis-preset:mitosis-wiki-writer-->',
     '[Specialist role: mitosis:wiki-writer] Writer brief',
+    '[Tool boundary] Do NOT invoke or simulate disallowed tools: Bash.',
     '',
     'Author ONLY the single repository wiki page /repowiki/quickstart.md',
   ].join('\n');
@@ -221,11 +302,13 @@ test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:.
   await r1.result;
   await r1.dispose();
 
-  // Turn 2: repair turn for the same page thread
+  // Turn 2: repair turn for the same page thread (headers in reverse order + [Tool boundary] line without colon)
   const turn2Prompt = [
-    '<!--mitosis-preset:mitosis-wiki-writer-->',
     '<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->',
+    '<!--mitosis-disallow:bash-->',
+    '<!--mitosis-preset:mitosis-wiki-writer-->',
     '[Specialist role: mitosis:wiki-writer] Writer brief',
+    '[Tool boundary] Do NOT invoke or simulate disallowed tools: Bash.',
     '',
     'VALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:',
     '1. Evidence range #L999-L1005 exceeds file length in scripts/deployDsh.js',
@@ -246,10 +329,31 @@ test('dsh-runtime resumes original subagent session seed on <!--mitosis-thread:.
   assert.equal(spec2.agentPreset, 'mitosis-wiki-writer');
   assert.ok(typeof spec2.childId === 'string' && spec2.childId.length > 0);
   assert.match(spec2.prompt[0].text, /^VALIDATION REPAIR REQUIRED/);
+  assert.doesNotMatch(spec2.prompt[0].text, /\[Tool boundary\]/);
   assert.doesNotMatch(spec2.prompt[0].text, /repeated static brief/);
 
   assert.deepEqual(spec2.prepared?.seed, turn1Events.slice(0, 3));
-
   await r2.result;
+
+  // Turn 3: empty dynamicPromptBeforeCut preserves static context and strips only the cut marker without resuming
+  const turn3Prompt = [
+    '<!--mitosis-thread:repowiki:/repowiki/quickstart.md-->',
+    '<!--mitosis-preset:mitosis-wiki-writer-->',
+    '[Specialist role: mitosis:wiki-writer] Writer brief',
+    '[Tool boundary] Do NOT invoke or simulate disallowed tools: Bash.',
+    '<!--mitosis-thread-context-->',
+    'Full static specification preserved when dynamic delta is empty.',
+  ].join('\n');
+  const r3 = await subagents.startActivation({
+    provider: 'spawn',
+    parent: parentAgent,
+    prompt: [{ type: 'text', text: turn3Prompt }],
+  });
+  await r3.result;
+  const spec3 = activationSpecs[2];
+  assert.equal(spec3.provider, 'spawn');
+  assert.doesNotMatch(spec3.prompt[0].text, /<!--mitosis-thread-context-->/);
+  assert.match(spec3.prompt[0].text, /Full static specification preserved when dynamic delta is empty\./);
+
   rt.clearThreadSeedsForParent(parentAgent.id);
 });

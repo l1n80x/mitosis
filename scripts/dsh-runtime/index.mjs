@@ -7,11 +7,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
+const WORKFLOW_INTERNAL_PRESETS = new Set([
+  'mitosis-wf-ro',
+  'mitosis-wf-write',
+  'mitosis-wf-exec',
+  'mitosis-wf-worker',
+]);
+
 function loadBundleConfig() {
   const cfgPath = path.join(HERE, 'bundle-config.json');
   if (fs.existsSync(cfgPath)) {
     return JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   }
+  // Repo-local fallback used only when unit tests import scripts/dsh-runtime/index.mjs directly;
+  // deployed bundles always carry bundle-config.json with an explicit mitosisRoot path.
   const repoRoot = path.resolve(HERE, '..', '..');
   const catalog = require(path.join(repoRoot, 'scripts', 'surfaceCatalog.js'));
   const workflowNames = [...catalog.EXPECTED_WORKFLOWS].sort();
@@ -19,7 +28,7 @@ function loadBundleConfig() {
   return {
     mitosisRoot: repoRoot,
     specialistPresetIds,
-    allMitosisPresetIds: specialistPresetIds,
+    allMitosisPresetIds: [...specialistPresetIds, ...WORKFLOW_INTERNAL_PRESETS],
     presetAllowedToolsMap: {},
     workflowNames,
     workflowToolSummary: catalog.buildWorkflowToolSummary(workflowNames),
@@ -36,7 +45,6 @@ function toImportTarget(specifier) {
 
 const BUNDLE_CFG = loadBundleConfig();
 const MITOSIS_ROOT = BUNDLE_CFG.mitosisRoot;
-const SPECIALIST_PRESETS = new Set(BUNDLE_CFG.specialistPresetIds || []);
 const ALL_MITOSIS_PRESETS = new Set(BUNDLE_CFG.allMitosisPresetIds || BUNDLE_CFG.specialistPresetIds || []);
 const PRESET_ALLOWED_TOOLS = BUNDLE_CFG.presetAllowedToolsMap || {};
 const PRESET_HELD_SKILLS = BUNDLE_CFG.presetHeldSkills || {};
@@ -56,10 +64,6 @@ const SHELL_TOOLS = new Set([
   'persistent_bash',
   'persistent_pwsh',
 ]);
-const PRESET_MARKER_RE = /^<!--mitosis-preset:(mitosis-[a-z0-9-]+)-->\n/;
-const DISALLOW_MARKER_RE = /^<!--mitosis-disallow:([a-z0-9_,.-]+)-->\n/;
-const THREAD_MARKER_RE = /^<!--mitosis-thread:([^\r\n>]{1,200})-->\n/;
-const THREAD_CONTEXT_CUT = '\n<!--mitosis-thread-context-->\n';
 const RESUME_PROVIDER_NAME = 'mitosis-resume';
 const THREAD_SEED_TTL_MS = 15 * 60 * 1000;
 const MAX_THREAD_PARENTS = 16;
@@ -114,13 +118,10 @@ export function clearThreadSeedsForParent(parentId) {
     THREAD_SEEDS_BY_PARENT.delete(String(parentId));
   }
 }
-const WORKFLOW_INTERNAL_PRESETS = new Set([
-  'mitosis-wf-ro',
-  'mitosis-wf-write',
-  'mitosis-wf-exec',
-  'mitosis-wf-worker',
-]);
 
+// Always resolve Mitosis modules from MITOSIS_ROOT: deployed bundles live outside
+// the Mitosis checkout (`<bundleDir>/index.mjs`), so repo-relative imports fail.
+const { stripFrontmatter } = require(path.join(MITOSIS_ROOT, 'scripts', 'lib', 'frontmatter.js'));
 const { checkCommand } = require(path.join(MITOSIS_ROOT, 'hooks', 'preBashGuard.js'));
 const {
   DEFAULT_MODE,
@@ -130,20 +131,30 @@ const {
   normalizeMode,
   writeDefaultMode,
 } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-config.js'));
-const { createModeStore } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-runtime.js'));
-const { evaluateSessionStart } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-activate.js'));
-const { evaluateUserPrompt } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-mode-tracker.js'));
-const { evaluateSubagentStart } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-subagent.js'));
-const { getMitosisInstructions } = require(path.join(MITOSIS_ROOT, 'hooks', 'mitosis-instructions.js'));
-const { parseMechanicalOpHeader, executeMechanicalOp } = require(path.join(MITOSIS_ROOT, 'hooks', 'workflowMechanicalIo.js'));
-const { checkAfterEditAsync } = await import(pathToFileURL(path.join(MITOSIS_ROOT, 'hooks', 'checkAfterEdit.mjs')).href);
+const {
+  createModeStore,
+  evaluateSessionStart,
+  evaluateSubagentStart,
+  evaluateUserPrompt,
+  switchSessionMode,
+} = require(path.join(MITOSIS_ROOT, 'hooks', 'lifecycleEngine.js'));
+const {
+  decodeStepEnvelope,
+  stripThreadContextSection,
+} = require(path.join(MITOSIS_ROOT, 'hooks', 'workflowEnvelope.js'));
+const {
+  parseMechanicalOpHeader,
+  executeMechanicalOp,
+} = require(path.join(MITOSIS_ROOT, 'hooks', 'workflowMechanicalIo.js'));
+const { checkAfterEditAsync } = await import(
+  pathToFileURL(path.join(MITOSIS_ROOT, 'hooks', 'checkAfterEdit.mjs')).href
+);
 
 // Optional DSH host imports resolved dynamically so standalone unit harnesses
 // without a full dsh-cli install can still load and test this module cleanly.
 let dshDefineTool = null;
 let dshCreateUserMessage = null;
 let dshScopeOf = null;
-let dshSearchTools = null;
 let dshRenderSkillContent = null;
 const dshImports = BUNDLE_CFG.dshImports || {};
 try {
@@ -157,9 +168,6 @@ try {
 } catch {}
 try {
   ({ scopeOf: dshScopeOf } = await import(toImportTarget(dshImports.scope || '@deepseek-ai/dsh-scope')));
-} catch {}
-try {
-  dshSearchTools = await import(toImportTarget(dshImports.searchTools || '@deepseek-ai/dsh-tool-fs-search'));
 } catch {}
 
 function buildUserMessage(text, sourceKind = 'mitosis') {
@@ -183,7 +191,7 @@ function buildUserMessage(text, sourceKind = 'mitosis') {
 function renderHeldSkill(name) {
   const dir = path.join(HELD_SKILLS_DIR, name);
   const raw = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
-  const content = raw.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+  const content = stripFrontmatter(raw);
   const skill = { name, provider: 'mitosis', resourceBase: { kind: 'directory', path: dir }, content };
   if (typeof dshRenderSkillContent === 'function') return dshRenderSkillContent(skill);
   return [
@@ -276,12 +284,6 @@ function dshModeStore(sessionId) {
 
 function readSessionMode(sessionId) {
   return dshModeStore(sessionId).readMode();
-}
-
-function writeSessionMode(sessionId, mode) {
-  const store = dshModeStore(sessionId);
-  if (mode === 'off') store.clearMode();
-  else store.setMode(mode);
 }
 
 function collectAncestorSessionIds(ctx, startParentId) {
@@ -406,34 +408,17 @@ export function installSubagentPresetRouter(ctx, subagents) {
     if (spec && typeof spec === 'object' && Array.isArray(spec.prompt) && spec.prompt.length > 0) {
       const first = spec.prompt[0];
       if (first && first.type === 'text' && typeof first.text === 'string') {
-        let text = first.text;
+        const env = decodeStepEnvelope(first.text);
         let routedPreset = spec.agentPreset;
-        for (let pass = 0; pass < 4; pass++) {
-          const presetMatch = PRESET_MARKER_RE.exec(text);
-          if (presetMatch && ALL_MITOSIS_PRESETS.has(presetMatch[1])) {
-            if (!routedPreset) routedPreset = presetMatch[1];
-            text = text.slice(presetMatch[0].length);
-            continue;
-          }
-          const disallowMatch = DISALLOW_MARKER_RE.exec(text);
-          if (disallowMatch) {
-            const items = disallowMatch[1]
-              .split(',')
-              .map((s) => s.trim().toLowerCase())
-              .filter(Boolean);
-            if (items.length > 0) disallowedSet = new Set(items);
-            text = text.slice(disallowMatch[0].length);
-            continue;
-          }
-          const threadMatch = THREAD_MARKER_RE.exec(text);
-          if (threadMatch) {
-            threadKey = threadMatch[1].trim();
-            text = text.slice(threadMatch[0].length);
-            continue;
-          }
-          break;
+        if (!routedPreset && env.preset && ALL_MITOSIS_PRESETS.has(env.preset)) {
+          routedPreset = env.preset;
         }
-        const mechanical = parseMechanicalOpHeader(text);
+        if (env.disallow.length > 0) {
+          disallowedSet = new Set(env.disallow);
+        }
+        threadKey = env.threadKey;
+
+        const mechanical = env.ioPayload ? parseMechanicalOpHeader(first.text) : null;
         if (mechanical) {
           const childId = 'mitosis-direct-io-' + ++mechanicalChildSeq;
           const cwd = spec.cwd || spec.parent?.session?.header?.cwd || process.cwd();
@@ -455,21 +440,25 @@ export function installSubagentPresetRouter(ctx, subagents) {
           );
           return { childId, result, async dispose() {} };
         }
+
         let routedProvider = spec.provider;
-        if (threadKey && disposeResumeProvider) {
-          const cachedSeed = getThreadSeed(parentKey, threadKey);
-          if (cachedSeed && text.includes(THREAD_CONTEXT_CUT)) {
-            const cutIdx = text.indexOf(THREAD_CONTEXT_CUT);
-            let deltaOnly = text.slice(0, cutIdx);
-            deltaOnly = deltaOnly.replace(/^(?:\[(?:Specialist role|Tool boundary):[^\]]*\][^\n]*\n)+\n*/, '');
-            if (deltaOnly.trim().length > 0) {
-              text = deltaOnly.trim();
-              reservedResumeChildId = randomUUID();
-              PENDING_RESUME_SEEDS.set(reservedResumeChildId, cachedSeed);
-              routedProvider = RESUME_PROVIDER_NAME;
-            }
-          }
+        const cachedSeed =
+          threadKey && disposeResumeProvider ? getThreadSeed(parentKey, threadKey) : null;
+        const shouldResume = Boolean(
+          cachedSeed &&
+            env.hasContextCut &&
+            typeof env.dynamicPromptBeforeCut === 'string' &&
+            env.dynamicPromptBeforeCut.length > 0,
+        );
+        if (shouldResume) {
+          reservedResumeChildId = randomUUID();
+          PENDING_RESUME_SEEDS.set(reservedResumeChildId, cachedSeed);
+          routedProvider = RESUME_PROVIDER_NAME;
         }
+        const text = env.hasContextCut
+          ? stripThreadContextSection(env.body, { resumed: shouldResume })
+          : env.body;
+
         if (
           text !== first.text ||
           routedPreset !== spec.agentPreset ||
@@ -862,17 +851,17 @@ export function apply(ctx) {
             };
           }
 
-          writeSessionMode(sessionId, nextMode);
-          if (agent && typeof agent === 'object') {
-            const notice =
-              nextMode === 'off'
-                ? 'MITOSIS MODE OFF — session intensity guidance disabled; follow ordinary project instructions.'
-                : `MITOSIS MODE CHANGED — level: ${nextMode}\n\n${getMitosisInstructions(nextMode)}`;
-            queuePreStepMessages(agent, [buildUserMessage(notice, 'mitosis-mode')]);
+          const switched = switchSessionMode(
+            sessionId !== null && sessionId !== undefined ? String(sessionId) : null,
+            nextMode,
+            DSH_HOST_OPTS,
+          );
+          if (agent && typeof agent === 'object' && switched?.notice) {
+            queuePreStepMessages(agent, [buildUserMessage(switched.notice, 'mitosis-mode')]);
           }
           return {
             kind: 'success',
-            text: `Mitosis session mode switched to: ${nextMode}`,
+            text: `Mitosis session mode switched to: ${switched.mode}`,
           };
         },
       });
@@ -942,46 +931,3 @@ export function apply(ctx) {
     });
   }
 }
-
-export const workflowToolPlugin = {
-  name: 'dsh-mitosis-workflow-tool',
-  inject: ['workflowEngine', 'tools'],
-  apply(wfCtx) {
-    wfCtx.tools.register(createMitosisWorkflowTool(wfCtx));
-  },
-};
-
-export const toolIsolationPlugin = {
-  name: 'dsh-mitosis-tool-isolation',
-  inject: ['tools'],
-  apply(presetCtx, config = {}) {
-    if (config?.singleSearchTool === 'grep' && typeof dshSearchTools?.applyGrepTool === 'function') {
-      dshSearchTools.applyGrepTool(presetCtx, {
-        maxMatches: dshSearchTools.GREP_MAX_MATCHES ?? 250,
-        maxLineBytes: dshSearchTools.GREP_MAX_LINE_BYTES ?? 2000,
-        maxMetaBytes: dshSearchTools.SEARCH_META_MAX_BYTES ?? 65536,
-        rawOutputMaxBytes: dshSearchTools.RAW_OUTPUT_MAX_BYTES ?? 20000000,
-        graceMs: dshSearchTools.SEARCH_GRACE_MS ?? 3000,
-        stderrMaxBytes: dshSearchTools.SEARCH_STDERR_MAX_BYTES ?? 65536,
-        timeoutMs: dshSearchTools.SEARCH_TIMEOUT_MS ?? 30000,
-      });
-    } else if (config?.singleSearchTool === 'glob' && typeof dshSearchTools?.applyGlobTool === 'function') {
-      dshSearchTools.applyGlobTool(presetCtx, {
-        sampleOverCapGlobResults: false,
-        maxResults: dshSearchTools.GLOB_MAX_RESULTS ?? 100,
-        maxMetaBytes: dshSearchTools.SEARCH_META_MAX_BYTES ?? 65536,
-        rawOutputMaxBytes: dshSearchTools.RAW_OUTPUT_MAX_BYTES ?? 20000000,
-        graceMs: dshSearchTools.SEARCH_GRACE_MS ?? 3000,
-        stderrMaxBytes: dshSearchTools.SEARCH_STDERR_MAX_BYTES ?? 65536,
-        timeoutMs: dshSearchTools.SEARCH_TIMEOUT_MS ?? 30000,
-      });
-    }
-    if (Array.isArray(config?.denyScopedTools) && config.denyScopedTools.length > 0 && typeof presetCtx.tools?.guard === 'function') {
-      const denied = new Set(config.denyScopedTools.map((t) => String(t).toLowerCase()));
-      presetCtx.tools.guard((exec) => {
-        const toolName = typeof exec?.name === 'string' ? exec.name.toLowerCase() : '';
-        return denied.has(toolName) ? `BLOCKED: tool "${toolName}" is not permitted for this specialist.` : undefined;
-      });
-    }
-  },
-};
