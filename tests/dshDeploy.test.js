@@ -543,20 +543,61 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   // 2) Native /mitosis slash command check + subagent inheritance via hooks.js
   const mitosisCmd = registeredCommands.get('mitosis');
   assert.ok(mitosisCmd, '/mitosis command must be registered');
-  const injectedMessages = [];
+  const preStepHandler = eventListeners.get('agent/pre-step');
+  assert.equal(typeof preStepHandler, 'function', 'agent/pre-step waterfall must be registered');
+  // Real DSH 0.2.2+ Agent objects do NOT expose `agent.inject`; all startup, held-skill, and mode notices enter via `agent/pre-step`.
   const fakeParentAgent = {
     id: 'parent-sess-42',
     session: { header: { id: 'parent-sess-42', cwd: tmpDir } },
-    inject(msg) {
-      injectedMessages.push(msg);
-    },
   };
 
   const switchOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'ultra' });
   assert.equal(switchOut.kind, 'success');
   assert.match(switchOut.text, /switched to: ultra/);
-  assert.equal(injectedMessages.length, 1);
-  assert.match(injectedMessages[0].content[0].text, /MITOSIS MODE CHANGED — level: ultra/);
+  const goalPromptMsg = {
+    id: 'goal-msg-1',
+    role: 'user',
+    source: { kind: 'goal', goalId: 'g-1', revision: 1, round: 1 },
+    content: [{ type: 'text', text: '<goal_round>\nObjective: "/mitosis"\n</goal_round>' }],
+  };
+  const enteredStep1 = await preStepHandler(
+    { agent: fakeParentAgent, messages: [goalPromptMsg], turn: 1, step: 1 },
+    async () => ({ kind: 'enter', messages: [goalPromptMsg] })
+  );
+  assert.equal(enteredStep1.kind, 'enter');
+  assert.equal(
+    enteredStep1.messages.some((m) => m.source?.kind === 'mitosis-session-start'),
+    true,
+    'lazy startup context must enter via agent/pre-step without agent.inject'
+  );
+  assert.equal(
+    enteredStep1.messages.some(
+      (m) => m.source?.kind === 'mitosis-mode' && /MITOSIS MODE CHANGED — level: ultra/.test(m.content?.[0]?.text || '')
+    ),
+    true,
+    '/mitosis mode switch notice must enter via agent/pre-step without agent.inject'
+  );
+  const goalModeSwitchStep = await preStepHandler(
+    {
+      agent: fakeParentAgent,
+      messages: [
+        {
+          id: 'goal-msg-2',
+          role: 'user',
+          source: { kind: 'goal', goalId: 'g-1', revision: 2, round: 1 },
+          content: [{ type: 'text', text: '/mitosis ultra' }],
+        },
+      ],
+      turn: 2,
+      step: 1,
+    },
+    async () => ({ kind: 'enter', messages: [] })
+  );
+  assert.equal(
+    goalModeSwitchStep.messages.some((m) => m.source?.kind === 'mitosis-mode' && /level: ultra/.test(m.content?.[0]?.text || '')),
+    true,
+    'agent/pre-step must evaluate source.kind === "goal" prompts alongside "user" prompts'
+  );
 
   const statusOut = mitosisCmd.handler({ agent: fakeParentAgent, rawInput: 'status' });
   assert.equal(statusOut.kind, 'success');
@@ -809,36 +850,41 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
     if (svc === 'agentPresets') return { composedPreset: (c) => c?.preset };
     return prevGet ? prevGet(svc) : undefined;
   };
-  const grandChildInjected = [];
+  const runFirstPreStep = async (ag) => {
+    const out = await preStepHandler(
+      { agent: ag, messages: [{ id: 'p', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'go' }] }], turn: 1, step: 1 },
+      async () => ({ kind: 'enter', messages: [] })
+    );
+    return out.messages;
+  };
+
   const grandChildAgent = {
     id: 'grand-child-2',
     ctx: { preset: 'mitosis-architect', tools: { restrict() {} } },
     session: { header: { id: 'grand-child-2', cwd: tmpDir, parentSession: 'mid-child-1' } },
-    inject(m) { grandChildInjected.push(m); },
   };
   createdListener({ agent: grandChildAgent, source: 'startup' });
-  assert.equal(grandChildInjected.length, 1, 'specialist subagent must inherit Mitosis mode prose across parentSession chain');
+  const grandChildInjected = await runFirstPreStep(grandChildAgent);
+  assert.equal(grandChildInjected.length, 1, 'specialist subagent must inherit Mitosis mode prose across parentSession chain via agent/pre-step');
   assert.match(grandChildInjected[0].content[0].text, /level: ultra/);
 
-  const wfRunnerInjected = [];
   const wfRunnerAgent = {
     id: 'wf-runner-3',
     ctx: { preset: 'mitosis-wf-ro', tools: { restrict() {} } },
     session: { header: { id: 'wf-runner-3', cwd: tmpDir, parentSession: 'parent-sess-42' } },
-    inject(m) { wfRunnerInjected.push(m); },
   };
   createdListener({ agent: wfRunnerAgent, source: 'startup' });
+  const wfRunnerInjected = await runFirstPreStep(wfRunnerAgent);
   assert.equal(wfRunnerInjected.length, 0, 'internal deterministic workflow presets must omit intensity prose');
 
-  // Held skills arrive as a skill-invocation injection in the canonical <skill_content> shape
-  const reviewerInjected = [];
+  // Held skills arrive via agent/pre-step as a skill-invocation injection in the canonical <skill_content> shape (without agent.inject)
   const reviewerAgent = {
     id: 'reviewer-4',
     ctx: { preset: 'mitosis-code-reviewer', tools: { restrict() {} } },
     session: { header: { id: 'reviewer-4', cwd: tmpDir, parentSession: 'parent-sess-42' } },
-    inject(m) { reviewerInjected.push(m); },
   };
   createdListener({ agent: reviewerAgent, source: 'startup' });
+  const reviewerInjected = await runFirstPreStep(reviewerAgent);
   const heldSkillMsg = reviewerInjected.find((m) => m.source?.kind === 'skill-invocation');
   assert.ok(heldSkillMsg, 'code-reviewer must receive its held code-review skill at start');
   assert.deepEqual({ ...heldSkillMsg.source }, { kind: 'skill-invocation', name: 'code-review', form: 'instructions' });
@@ -867,6 +913,25 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   assert.match(postOut.additionalContexts[0].content[0].text, /node --check/);
   assert.equal(fs.existsSync(path.join(dshHome, 'state', 'checkAfterEdit-parent-sess-42.json')), true, 'post-edit throttle state must live under $DSH_HOME/state');
   assert.equal(fs.existsSync(path.join(tmpDir, '.claude', 'state', 'checkAfterEdit-parent-sess-42.json')), false, 'must not leak DSH state into ~/.claude/state');
+
+  // (c) Post-compaction re-injection: `compact_context` queues refreshed SessionStart(source="compact") onto the next step even when claimed messages is []
+  await postExecHandler(
+    { name: 'compact_context', arguments: {}, agent: fakeParentAgent, signal: new AbortController().signal },
+    { isError: false },
+    async () => ({ kind: 'continue' })
+  );
+  const postCompactStep = await preStepHandler(
+    {
+      agent: fakeParentAgent,
+      messages: [{ id: 'cp-1', role: 'user', content: [{ type: 'text', text: '<compacted-summary>\n...</compacted-summary>' }] }],
+      turn: 3,
+      step: 2,
+    },
+    async () => ({ kind: 'enter', messages: [] })
+  );
+  const compactReinjections = postCompactStep.messages.filter((m) => m.source?.kind === 'mitosis-session-start');
+  assert.equal(compactReinjections.length, 1, 'post-compaction step must re-inject SessionStart once without duplication');
+  assert.match(compactReinjections[0].content[0].text, /MITOSIS MODE ACTIVE — level: ultra/);
   }
 
   // Cleanup restores original startActivation cleanly (HMR idempotency)

@@ -138,8 +138,10 @@ fundamental scope or root-cause problem, split an oversized/multi-concern
 ticket ([changeSplitting.md](../chart/references/changeSplitting.md)),
 dispatch `mitosis:debug-analyst` under an explicit read-only brief for clean-room
 root-cause isolation, or invoke `/mitosis:diagnosing-bugs` immediately rather than
-waiting for round exhaustion. Otherwise, on Round 1 failure, dispatch the blocking findings
-to `mitosis:implementer` with the review attached, appending round notes to
+waiting for round exhaustion. Otherwise, dispatch a fresh `mitosis:implementer` subagent (never push new fix
+rounds into a prior implementer via `send_message`) with the review, reproducer
+probes, failing invariants, and representation boundaries — never
+controller-authored line-level patch pseudocode — appending round notes to
 `briefs/NN-<slug>.md` and `reports/NN-<slug>.md` rather than overwriting prior
 rounds so the round count survives compaction. When `implementer` contests findings under `Rulings`, adjudicate them per
 [reviewPushback.md](../code-review/references/reviewPushback.md) before
@@ -166,9 +168,11 @@ requires for re-review rounds. Hard bounds (never reset by compaction, continuat
 - **Hard 5-round circuit breaker**: after three rounds on one ticket, escalate
   the implementer's model (or dispatch read-only `mitosis:debug-analyst` to
   isolate the underlying cause when repeated fixes stall); after five total
-  rounds, **halt implementation dispatches unconditionally** and rule — split
-  the ticket, return it to the frontier with what was learned, or escalate the
-  architectural/scope trade-off to the user. Unmet acceptance criteria never
+  rounds (counting every sub-round; never relabeling rounds like `5b`/`6b` or
+  writing production fix commits as the controller), **halt implementation
+  dispatches unconditionally** and rule — split the ticket, return it to the
+  frontier with what was learned, or escalate the architectural/scope trade-off
+  to the user. Unmet acceptance criteria never
   pass by budget exhaustion. Write the ruling on the ticket.
 
 **Landing**: each ticket lands as one coherent commit on the effort's branch

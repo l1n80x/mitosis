@@ -163,17 +163,18 @@ try {
 } catch {}
 
 function buildUserMessage(text, sourceKind = 'mitosis') {
+  const source = { kind: sourceKind, form: 'instructions' };
   if (typeof dshCreateUserMessage === 'function') {
     return dshCreateUserMessage({
       content: [{ type: 'text', text }],
-      source: { kind: sourceKind },
+      source,
     });
   }
   return Object.freeze({
     id: randomUUID(),
     role: 'user',
     content: Object.freeze([Object.freeze({ type: 'text', text })]),
-    source: Object.freeze({ kind: sourceKind }),
+    source: Object.freeze(source),
   });
 }
 
@@ -219,6 +220,55 @@ function makeToolDefinition(spec) {
 }
 
 const DSH_HOST_OPTS = Object.freeze({ host: 'dsh' });
+const INITIALIZED_AGENTS = new WeakSet();
+const PENDING_PRE_STEP_MESSAGES = new WeakMap();
+
+function queuePreStepMessages(agent, msgs) {
+  if (!agent || typeof agent !== 'object' || !Array.isArray(msgs) || msgs.length === 0) return;
+  const existing = PENDING_PRE_STEP_MESSAGES.get(agent);
+  if (existing) existing.push(...msgs);
+  else PENDING_PRE_STEP_MESSAGES.set(agent, [...msgs]);
+}
+
+function consumePreStepMessages(agent) {
+  if (!agent || typeof agent !== 'object') return [];
+  const queued = PENDING_PRE_STEP_MESSAGES.get(agent);
+  if (!queued || queued.length === 0) return [];
+  PENDING_PRE_STEP_MESSAGES.delete(agent);
+  return queued;
+}
+
+function prepareAgentStartupContext(ctx, agent, source = 'startup') {
+  if (!agent || typeof agent !== 'object') return;
+  enforceAgentToolIsolation(ctx, agent, undefined, CHILD_DISALLOWED_TOOLS.get(agent?.id) || null);
+  if (INITIALIZED_AGENTS.has(agent)) return;
+  INITIALIZED_AGENTS.add(agent);
+  try {
+    const header = agent?.session?.header;
+    const sessionId = header?.id ?? agent?.id ?? null;
+    const parentId = header?.parentSession ?? null;
+    const cwd = header?.cwd || process.cwd();
+    const presetId = typeof ctx?.get === 'function' ? ctx.get('agentPresets')?.composedPreset?.(agent?.ctx) : undefined;
+    const startupMsgs = [];
+    if (!parentId) {
+      const { additionalContext } = evaluateSessionStart({ session_id: sessionId, cwd, source }, DSH_HOST_OPTS);
+      if (additionalContext) startupMsgs.push(buildUserMessage(additionalContext, 'mitosis-session-start'));
+    } else if (!WORKFLOW_INTERNAL_PRESETS.has(presetId)) {
+      const ancestorSessionIds = collectAncestorSessionIds(ctx, parentId);
+      const { additionalContext } = evaluateSubagentStart(
+        { session_id: sessionId, parent_session_id: parentId, agent_type: presetId || '' },
+        { ...DSH_HOST_OPTS, ancestorSessionIds },
+      );
+      if (additionalContext) startupMsgs.push(buildUserMessage(additionalContext, 'mitosis-subagent-start'));
+      for (const skillName of PRESET_HELD_SKILLS[presetId] || []) {
+        try {
+          startupMsgs.push(buildHeldSkillMessage(skillName));
+        } catch {}
+      }
+    }
+    queuePreStepMessages(agent, startupMsgs);
+  } catch {}
+}
 
 function dshModeStore(sessionId) {
   return createModeStore(sessionId ? { session_id: String(sessionId) } : {}, DSH_HOST_OPTS);
@@ -664,53 +714,62 @@ export function apply(ctx) {
     });
 
     ctx.on('agent/created', ({ agent, source }) => {
-      enforceAgentToolIsolation(ctx, agent, undefined, CHILD_DISALLOWED_TOOLS.get(agent?.id) || null);
-      if (typeof agent?.inject !== 'function') return;
-      try {
-        const header = agent?.session?.header;
-        const sessionId = header?.id ?? agent?.id ?? null;
-        const parentId = header?.parentSession ?? null;
-        const cwd = header?.cwd || process.cwd();
-        const presetId = typeof ctx?.get === 'function' ? ctx.get('agentPresets')?.composedPreset?.(agent?.ctx) : undefined;
-        if (!parentId) {
-          const { additionalContext } = evaluateSessionStart({ session_id: sessionId, cwd, source }, DSH_HOST_OPTS);
-          if (additionalContext) agent.inject(buildUserMessage(additionalContext, 'mitosis-session-start'));
-        } else if (!WORKFLOW_INTERNAL_PRESETS.has(presetId)) {
-          const ancestorSessionIds = collectAncestorSessionIds(ctx, parentId);
-          const { additionalContext } = evaluateSubagentStart(
-            { session_id: sessionId, parent_session_id: parentId, agent_type: presetId || '' },
-            { ...DSH_HOST_OPTS, ancestorSessionIds },
-          );
-          if (additionalContext) agent.inject(buildUserMessage(additionalContext, 'mitosis-subagent-start'));
-          for (const skillName of PRESET_HELD_SKILLS[presetId] || []) {
-            try {
-              agent.inject(buildHeldSkillMessage(skillName));
-            } catch {}
-          }
-        }
-      } catch {}
+      prepareAgentStartupContext(ctx, agent, source || 'startup');
     });
 
-    ctx.on('agent/pre-step', async ({ agent, messages }, next) => {
-      if (!Array.isArray(messages) || messages.length === 0) return next();
+    ctx.on('agent/pre-step', async ({ agent, messages, turn, step }, next) => {
+      if (agent && !INITIALIZED_AGENTS.has(agent)) {
+        prepareAgentStartupContext(ctx, agent, turn > 1 || step > 1 ? 'resume' : 'startup');
+      }
       let promptText = '';
-      for (const m of messages) {
-        if (m?.role !== 'user') continue;
-        if (m?.source && m.source.kind && m.source.kind !== 'user') continue;
-        if (Array.isArray(m.content)) {
-          for (const b of m.content) {
-            if (b?.type === 'text' && typeof b.text === 'string') promptText += (promptText ? '\n' : '') + b.text;
+      let hasCompactionCheckpoint = false;
+      if (Array.isArray(messages)) {
+        for (const m of messages) {
+          if (m?.role !== 'user') continue;
+          const kind = m?.source?.kind;
+          if (kind === 'compaction-checkpoint') hasCompactionCheckpoint = true;
+          const isPromptSource = !kind || kind === 'user' || kind === 'goal';
+          if (Array.isArray(m.content)) {
+            for (const b of m.content) {
+              if (b?.type === 'text' && typeof b.text === 'string') {
+                if (b.text.includes('<compacted-summary>')) hasCompactionCheckpoint = true;
+                if (isPromptSource) promptText += (promptText ? '\n' : '') + b.text;
+              }
+            }
           }
         }
       }
-      if (!promptText.trim()) return next();
-      const sessionId = agent?.session?.header?.id ?? agent?.id ?? null;
-      const verdict = evaluateUserPrompt({ session_id: sessionId, prompt: promptText }, DSH_HOST_OPTS);
+      const hasQueued = Boolean(agent && PENDING_PRE_STEP_MESSAGES.get(agent)?.length > 0);
+      if (!hasQueued && !hasCompactionCheckpoint && !promptText.trim()) return next();
+      const header = agent?.session?.header;
+      const sessionId = header?.id ?? agent?.id ?? null;
+      const verdict = promptText.trim()
+        ? evaluateUserPrompt({ session_id: sessionId, prompt: promptText }, DSH_HOST_OPTS)
+        : null;
       const downstream = await next();
-      if (!verdict?.additionalContext || downstream?.kind !== 'enter') return downstream;
+      if (downstream?.kind !== 'enter') return downstream;
+      const extra = [...consumePreStepMessages(agent)];
+      if (
+        hasCompactionCheckpoint &&
+        !header?.parentSession &&
+        !extra.some((m) => m?.source?.kind === 'mitosis-session-start')
+      ) {
+        try {
+          const cwd = header?.cwd || process.cwd();
+          const { additionalContext } = evaluateSessionStart(
+            { session_id: sessionId, cwd, source: 'compact' },
+            DSH_HOST_OPTS,
+          );
+          if (additionalContext) extra.push(buildUserMessage(additionalContext, 'mitosis-session-start'));
+        } catch {}
+      }
+      if (verdict?.additionalContext) {
+        extra.push(buildUserMessage(verdict.additionalContext, 'mitosis-mode'));
+      }
+      if (extra.length === 0) return downstream;
       return {
         ...downstream,
-        messages: [...downstream.messages, buildUserMessage(verdict.additionalContext, 'mitosis-mode')],
+        messages: [...(downstream.messages || []), ...extra],
       };
     });
 
@@ -729,6 +788,21 @@ export function apply(ctx) {
           },
           exec?.signal,
         );
+      } else if (toolName === 'compact_context' && !result?.isError && exec?.agent) {
+        const header = exec.agent?.session?.header;
+        if (!header?.parentSession) {
+          try {
+            const sessionId = header?.id ?? exec.agent?.id ?? null;
+            const cwd = header?.cwd || process.cwd();
+            const { additionalContext } = evaluateSessionStart(
+              { session_id: sessionId, cwd, source: 'compact' },
+              DSH_HOST_OPTS,
+            );
+            if (additionalContext) {
+              queuePreStepMessages(exec.agent, [buildUserMessage(additionalContext, 'mitosis-session-start')]);
+            }
+          } catch {}
+        }
       }
       const downstream = await next();
       if (!diag) return downstream;
@@ -789,14 +863,12 @@ export function apply(ctx) {
           }
 
           writeSessionMode(sessionId, nextMode);
-          if (typeof agent?.inject === 'function') {
+          if (agent && typeof agent === 'object') {
             const notice =
               nextMode === 'off'
                 ? 'MITOSIS MODE OFF — session intensity guidance disabled; follow ordinary project instructions.'
                 : `MITOSIS MODE CHANGED — level: ${nextMode}\n\n${getMitosisInstructions(nextMode)}`;
-            try {
-              agent.inject(buildUserMessage(notice, 'mitosis-mode'));
-            } catch {}
+            queuePreStepMessages(agent, [buildUserMessage(notice, 'mitosis-mode')]);
           }
           return {
             kind: 'success',

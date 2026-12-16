@@ -287,8 +287,10 @@ function renderEfforts(efforts, cwd) {
     return `- ${effort.slug} (${state}); frontier empty while tickets have unresolved or malformed state. ` +
       `Inspect with /mitosis:work ${map}`;
   });
-  return 'MITOSIS EFFORTS in this project (map is the state; do not rebuild it from memory):\n' +
-    lines.join('\n');
+  return (
+    'MITOSIS EFFORTS in this project (map is the state; do not rebuild it from memory; load the `mitosis:work` skill — `work` on DSH — before advancing any open or claimed ticket, including under `/goal` or after context compaction, and route subagents to `mitosis:*` / `mitosis-*` presets rather than generic default subagents):\n' +
+    lines.join('\n')
+  );
 }
 
 function getEffortContext(cwd = process.cwd()) {
