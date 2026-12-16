@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { getMitosisInstructions } = require('../hooks/mitosis-instructions');
+const { getMitosisInstructions, getSessionInstructions } = require('../hooks/lifecycleEngine');
+const legacyInstructions = require('../hooks/mitosis-instructions');
 
 const root = path.join(__dirname, '..');
 
@@ -48,6 +49,9 @@ test('mode builder normalizes input, defaults invalid input, and omits off guida
   assert.equal(getMitosisInstructions('unknown'), getMitosisInstructions('full'));
   assert.equal(getMitosisInstructions(), getMitosisInstructions('full'));
   assert.equal(getMitosisInstructions('off'), '');
+  assert.equal(getSessionInstructions('off'), '');
+  assert.equal(getSessionInstructions('ultra'), getMitosisInstructions('ultra'));
+  assert.equal(legacyInstructions.getMitosisInstructions, getMitosisInstructions);
 });
 
 for (const skillState of ['missing', 'reformatted']) {

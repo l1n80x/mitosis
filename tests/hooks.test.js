@@ -807,4 +807,303 @@ for (const host of ['claude', 'codex', 'copilot', 'qoder']) {
   assert.equal(JSON.parse(r.stdout).systemMessage, 'MITOSIS:FULL');
 }
 
+// Unified lifecycleEngine contract: declarative HOST_PROFILES + switchSessionMode
+// across all 5 supported hosts (claude, codex, copilot, qoder, dsh).
+{
+  const engine = require('../hooks/lifecycleEngine');
+  const {
+    HOST_PROFILES,
+    createModeStore,
+    evaluateSessionStart,
+    evaluateSubagentStart,
+    evaluateUserPrompt,
+    formatHookOutput,
+    getMitosisInstructions,
+    getSessionInstructions,
+    resolveHost,
+    switchSessionMode,
+  } = engine;
+
+  const expectedProfiles = [
+    {
+      host: 'claude',
+      inlineModeSwitchGuidance: false,
+      reinjectActiveModePerPrompt: false,
+      statusLineNudge: true,
+      envSessionIdVar: null,
+      hookOutputProtocol: 'claude-hybrid',
+    },
+    {
+      host: 'codex',
+      inlineModeSwitchGuidance: true,
+      reinjectActiveModePerPrompt: false,
+      statusLineNudge: false,
+      envSessionIdVar: null,
+      hookOutputProtocol: 'codex-system-badge',
+    },
+    {
+      host: 'copilot',
+      inlineModeSwitchGuidance: false,
+      reinjectActiveModePerPrompt: false,
+      statusLineNudge: false,
+      envSessionIdVar: null,
+      hookOutputProtocol: 'copilot-session-only',
+    },
+    {
+      host: 'qoder',
+      inlineModeSwitchGuidance: true,
+      reinjectActiveModePerPrompt: true,
+      statusLineNudge: false,
+      envSessionIdVar: 'QODER_SESSION_ID',
+      hookOutputProtocol: 'hook-specific-json',
+    },
+    {
+      host: 'dsh',
+      inlineModeSwitchGuidance: true,
+      reinjectActiveModePerPrompt: false,
+      statusLineNudge: false,
+      envSessionIdVar: null,
+      hookOutputProtocol: 'hook-specific-json',
+    },
+  ];
+
+  assert.equal(Object.isFrozen(HOST_PROFILES), true, 'HOST_PROFILES must be frozen');
+  assert.deepEqual(
+    Object.keys(HOST_PROFILES).sort(),
+    expectedProfiles.map((row) => row.host).sort(),
+  );
+
+  for (const row of expectedProfiles) {
+    const profile = HOST_PROFILES[row.host];
+    assert.ok(profile, `missing HOST_PROFILES.${row.host}`);
+    assert.equal(Object.isFrozen(profile), true, `HOST_PROFILES.${row.host} must be frozen`);
+    assert.equal(profile.id, row.host);
+    assert.equal(profile.inlineModeSwitchGuidance, row.inlineModeSwitchGuidance, `${row.host}.inlineModeSwitchGuidance`);
+    assert.equal(profile.reinjectActiveModePerPrompt, row.reinjectActiveModePerPrompt, `${row.host}.reinjectActiveModePerPrompt`);
+    assert.equal(profile.statusLineNudge, row.statusLineNudge, `${row.host}.statusLineNudge`);
+    assert.equal(profile.envSessionIdVar, row.envSessionIdVar, `${row.host}.envSessionIdVar`);
+    assert.equal(profile.hookOutputProtocol, row.hookOutputProtocol, `${row.host}.hookOutputProtocol`);
+    assert.equal(typeof profile.resolveDefaultStateDir, 'function', `${row.host}.resolveDefaultStateDir`);
+
+    const hostDir = fs.mkdtempSync(path.join(temp, `profile-${row.host}-`));
+    const opts = { host: row.host, stateDir: hostDir };
+    const resolved = resolveHost(opts);
+    assert.equal(resolved.host, row.host);
+    assert.equal(resolved.profile, profile);
+    assert.equal(resolved.stateDir, hostDir);
+    assert.equal(resolved.isClaude, row.host === 'claude');
+    assert.equal(resolved.isCodex, row.host === 'codex');
+    assert.equal(resolved.isCopilot, row.host === 'copilot');
+    assert.equal(resolved.isQoder, row.host === 'qoder');
+    assert.equal(resolved.isDsh, row.host === 'dsh');
+
+    // 1. SessionStart statusLine nudge fires iff profile.statusLineNudge is true.
+    const prevDef = process.env.MITOSIS_DEFAULT_MODE;
+    process.env.MITOSIS_DEFAULT_MODE = 'lite';
+    try {
+      const startVerdict = evaluateSessionStart(
+        { session_id: `sess-${row.host}`, source: 'startup', cwd: hostDir },
+        opts,
+      );
+      assert.equal(startVerdict.mode, 'lite');
+      assert.equal(
+        startVerdict.additionalContext.includes('STATUSLINE SETUP NEEDED'),
+        row.statusLineNudge,
+        `${row.host}: statusLineNudge mismatch`,
+      );
+
+      // 2. switchSessionMode table across active modes, whitespace/case input, off, and invalid modes.
+      for (const [rawMode, expectedMode] of [
+        ['lite', 'lite'],
+        [' FULL ', 'full'],
+        ['ULTRA', 'ultra'],
+      ]) {
+        const switched = switchSessionMode(`sess-${row.host}`, rawMode, opts);
+        assert.ok(switched, `${row.host}: switchSessionMode(${rawMode}) must succeed`);
+        assert.equal(switched.mode, expectedMode);
+        const expectedHeader = `MITOSIS MODE CHANGED — level: ${expectedMode}`;
+        const expectedNotice = row.inlineModeSwitchGuidance
+          ? `${expectedHeader}\n\n${getMitosisInstructions(expectedMode)}`
+          : expectedHeader;
+        assert.equal(switched.notice, expectedNotice, `${row.host}: notice mismatch for ${expectedMode}`);
+        assert.equal(fs.readFileSync(sessionFlag(hostDir, `sess-${row.host}`), 'utf8'), expectedMode);
+
+        // UserPromptSubmit /mitosis <mode> agrees 1-for-1 with switchSessionMode
+        const promptSwitch = evaluateUserPrompt(
+          { session_id: `sess-${row.host}`, prompt: `/mitosis ${expectedMode}` },
+          opts,
+        );
+        assert.deepEqual(promptSwitch, {
+          mode: expectedMode,
+          additionalContext: expectedNotice,
+        });
+      }
+
+      // Invalid modes leave persisted selection ('ultra') untouched and return null.
+      const snapshotBeforeBad = snapshotFiles(hostDir);
+      for (const badMode of ['review', 'bogus', '', null, undefined]) {
+        assert.equal(
+          switchSessionMode(`sess-${row.host}`, badMode, opts),
+          null,
+          `${row.host}: invalid mode ${String(badMode)} must return null`,
+        );
+      }
+      assert.deepEqual(
+        snapshotFiles(hostDir),
+        snapshotBeforeBad,
+        `${row.host}: invalid switchSessionMode calls must not mutate state`,
+      );
+
+      // 3. Ordinary prompt behavior follows profile.reinjectActiveModePerPrompt.
+      const ordinary = evaluateUserPrompt(
+        { session_id: `sess-${row.host}`, prompt: 'explain the invariant' },
+        opts,
+      );
+      if (row.reinjectActiveModePerPrompt) {
+        assert.deepEqual(ordinary, {
+          mode: 'ultra',
+          additionalContext: getMitosisInstructions('ultra'),
+        });
+      } else {
+        assert.equal(ordinary, null, `${row.host}: ordinary prompt must emit nothing`);
+      }
+
+      // 4. Ancestor chain fallback in SubagentStart inherits stored mode across intermediate uninitialized IDs.
+      const subInherited = evaluateSubagentStart(
+        { session_id: `child-${row.host}`, agent_type: 'general-purpose' },
+        { ...opts, ancestorSessionIds: [`mid-uninit-${row.host}`, `sess-${row.host}`] },
+      );
+      assert.deepEqual(subInherited, {
+        mode: 'ultra',
+        additionalContext: getSessionInstructions('ultra'),
+      });
+
+      // 5. switchSessionMode(..., 'off') persists explicit 'off' and returns canonical notice.
+      const switchedOff = switchSessionMode(`sess-${row.host}`, 'off', opts);
+      assert.deepEqual(switchedOff, {
+        mode: 'off',
+        notice: 'MITOSIS MODE OFF',
+      });
+      assert.equal(createModeStore({ session_id: `sess-${row.host}` }, opts).readMode(), 'off');
+      assert.equal(
+        evaluateUserPrompt({ session_id: `sess-${row.host}`, prompt: 'ordinary after off' }, opts),
+        null,
+        `${row.host}: explicit off must stay quiet on subsequent prompts`,
+      );
+
+      // 6. Wire output serialization follows profile.hookOutputProtocol.
+      const startWire = formatHookOutput('SessionStart', 'full', 'CTX_START', opts);
+      const promptWire = formatHookOutput('UserPromptSubmit', 'full', 'CTX_PROMPT', opts);
+      const subWire = formatHookOutput('SubagentStart', 'full', 'CTX_SUB', opts);
+      if (row.hookOutputProtocol === 'claude-hybrid') {
+        assert.equal(startWire, 'CTX_START');
+        assert.equal(promptWire, 'CTX_PROMPT');
+        assert.deepEqual(JSON.parse(subWire), {
+          hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: 'CTX_SUB' },
+        });
+      } else if (row.hookOutputProtocol === 'codex-system-badge') {
+        assert.deepEqual(JSON.parse(startWire), {
+          systemMessage: 'MITOSIS:FULL',
+          hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'CTX_START' },
+        });
+        assert.deepEqual(JSON.parse(promptWire), {
+          systemMessage: 'MITOSIS:FULL',
+          hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'CTX_PROMPT' },
+        });
+      } else if (row.hookOutputProtocol === 'copilot-session-only') {
+        assert.deepEqual(JSON.parse(startWire), { additionalContext: 'CTX_START' });
+        assert.deepEqual(JSON.parse(promptWire), {});
+        assert.deepEqual(JSON.parse(subWire), {});
+      } else if (row.hookOutputProtocol === 'hook-specific-json') {
+        assert.deepEqual(JSON.parse(startWire), {
+          hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'CTX_START' },
+        });
+        assert.deepEqual(JSON.parse(promptWire), {
+          hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'CTX_PROMPT' },
+        });
+      }
+    } finally {
+      if (prevDef === undefined) delete process.env.MITOSIS_DEFAULT_MODE;
+      else process.env.MITOSIS_DEFAULT_MODE = prevDef;
+    }
+  }
+
+  // Project state (open efforts + code map) attaches in EVERY mode including 'off'.
+  const projDir = fs.mkdtempSync(path.join(temp, 'proj-ctx-off-'));
+  const effortDir = path.join(projDir, '.scratch', 'demo-effort');
+  const codemapDir = path.join(projDir, '.scratch', 'codemap');
+  fs.mkdirSync(effortDir, { recursive: true });
+  fs.mkdirSync(codemapDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(effortDir, 'map.md'),
+    '# Demo Effort\n\n**Status:** working\n\n## Destination\n\nShip demo.\n',
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(codemapDir, 'index.md'),
+    '**Commit:** deadbeef\n\n## src/app.js\n\nDemo module.\n',
+    'utf8',
+  );
+  const prevDefOff = process.env.MITOSIS_DEFAULT_MODE;
+  process.env.MITOSIS_DEFAULT_MODE = 'off';
+  try {
+    const offStart = evaluateSessionStart(
+      { session_id: 'off-with-efforts', source: 'startup', cwd: projDir },
+      { host: 'dsh', stateDir: path.join(projDir, 'state') },
+    );
+    assert.equal(offStart.mode, 'off');
+    assert.doesNotMatch(offStart.additionalContext, /MITOSIS MODE ACTIVE/);
+    assert.match(offStart.additionalContext, /demo-effort/);
+    assert.match(offStart.additionalContext, /codemap/i);
+  } finally {
+    if (prevDefOff === undefined) delete process.env.MITOSIS_DEFAULT_MODE;
+    else process.env.MITOSIS_DEFAULT_MODE = prevDefOff;
+  }
+
+  // BOM-prefixed settings.json with statusLine configured suppresses Claude statusLine nudge.
+  const bomClaudeDir = fs.mkdtempSync(path.join(temp, 'bom-claude-'));
+  fs.writeFileSync(
+    path.join(bomClaudeDir, 'settings.json'),
+    '\uFEFF{"statusLine":{"type":"command","command":"echo ok"}}\n',
+    'utf8',
+  );
+  const bomStart = evaluateSessionStart(
+    { session_id: 'bom-sess', source: 'startup', cwd: bomClaudeDir },
+    { host: 'claude', stateDir: bomClaudeDir },
+  );
+  assert.doesNotMatch(bomStart.additionalContext, /STATUSLINE SETUP NEEDED/);
+
+  // Qoder envSessionIdVar fallback in switchSessionMode when sessionId is omitted.
+  const qoderFallbackDir = fs.mkdtempSync(path.join(temp, 'qoder-switch-env-'));
+  const prevQoderSid = process.env.QODER_SESSION_ID;
+  process.env.QODER_SESSION_ID = 'qoder-env-sid-77';
+  try {
+    const qoderSwitched = switchSessionMode(null, 'lite', {
+      host: 'qoder',
+      stateDir: qoderFallbackDir,
+    });
+    assert.equal(qoderSwitched.mode, 'lite');
+    assert.equal(
+      fs.readFileSync(sessionFlag(qoderFallbackDir, 'qoder-env-sid-77'), 'utf8'),
+      'lite',
+    );
+  } finally {
+    if (prevQoderSid === undefined) delete process.env.QODER_SESSION_ID;
+    else process.env.QODER_SESSION_ID = prevQoderSid;
+  }
+
+  // Compatibility facade export parity: external hook files re-export exact engine functions.
+  assert.equal(activateMod.evaluateSessionStart, engine.evaluateSessionStart);
+  assert.equal(typeof activateMod.activate, 'function');
+  assert.equal(trackerMod.evaluateUserPrompt, engine.evaluateUserPrompt);
+  assert.equal(typeof trackerMod.handleInput, 'function');
+  assert.equal(subagentMod.evaluateSubagentStart, engine.evaluateSubagentStart);
+  assert.equal(subagentMod.matchesSubagentFilter, engine.matchesSubagentFilter);
+  assert.equal(typeof subagentMod.handleSubagent, 'function');
+  assert.equal(runtimeMod.createModeStore, engine.createModeStore);
+  assert.equal(runtimeMod.resolveHost, engine.resolveHost);
+  assert.equal(runtimeMod.setOutputSink, engine.setOutputSink);
+  assert.equal(runtimeMod.writeHookOutput, engine.writeHookOutput);
+}
+
 console.log('hook compatibility checks passed');
