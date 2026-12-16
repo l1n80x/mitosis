@@ -259,13 +259,19 @@ test('deployDsh emits zero-symlink mitosis-skills provider, in-process guard, na
   assert.deepEqual(fs.readdirSync(path.join(dshHome, 'skills')), ['my-custom-skill']);
   assert.equal(fs.existsSync(path.join(bundleDir, 'workflows-dsh', 'retired-flow.meta.json')), false);
 
-  // Verify additive `id: mitosis-skills`, `tool-mitosis-workflow`, and enabled `workflow-ptc` in `preset-ptc`
+  // Verify root `mitosis-realm` (`mitosis-workflow-engine` + `mitosis-runtime`), additive `mitosis-skills`, and zero PresetTree `@local/dsh-mitosis/*` subplugins
   const patchText = fs.readFileSync(path.join(bundleDir, 'cordis.patch.yml'), 'utf8');
+  assert.match(patchText, /id: "?mitosis-realm"?/);
+  assert.match(patchText, /id: "?mitosis-workflow-engine"?/);
+  assert.match(patchText, /id: "?mitosis-runtime"?/);
   assert.match(patchText, /id: "?mitosis-skills"?/);
   assert.match(patchText, /providerName: "?mitosis"?/);
   assert.match(patchText, /includeDefaultRoots: false/);
-  assert.match(patchText, /id: "?tool-mitosis-workflow"?/);
-  assert.match(patchText, /@local\/dsh-mitosis\/workflow-tool/);
+  assert.doesNotMatch(
+    patchText,
+    /@local\/dsh-mitosis\/(?:workflow-tool|tool-isolation|hooks)/,
+    'PresetTree plugins must never mount @local/dsh-mitosis/* subplugins that bypass root ctx.loader HMR'
+  );
   assert.doesNotMatch(patchText, /workflow-ptc[\s\S]{0,80}disabled: true/, 'workflow-ptc must be enabled in preset-ptc');
 
   // Verify DSH display metadata contract: 36x36 transparent icons, subpath icons/locales, and 640x300 text-free detail preview
@@ -708,6 +714,39 @@ await agent("<!--mitosis-io:" + JSON.stringify({ op: "write_ledger", root: args.
   assert.ok(restrictedFilter && Array.isArray(restrictedFilter.allow), 'agent.ctx.tools.restrict must be called with exact allowlist');
   assert.ok(restrictedFilter.allow.includes('write') && restrictedFilter.allow.includes('edit') && restrictedFilter.allow.includes('web_search'));
   assert.equal(restrictedFilter.allow.includes('skill'), true);
+  assert.equal(restrictedFilter.allow.includes('mitosis_workflow'), false);
+
+  // Non-delegating presets (e.g. `minimal` without `subagent`) deny global `mitosis_workflow`, while delegating presets (`standard`) keep it
+  const presetRestrictions = [];
+  const makeHostPresetAgent = (id, presetName, hasSubagent) => ({
+    id,
+    presetName,
+    ctx: {
+      plugin(plug) {
+        plug.apply({
+          tools: {
+            get(name) {
+              if (name === 'subagent') return hasSubagent ? {} : undefined;
+              if (name === 'mitosis_workflow') return {};
+              return undefined;
+            },
+            restrict(filter) {
+              presetRestrictions.push({ id, filter });
+            },
+          },
+        });
+      },
+    },
+  });
+  cordisCtx.get = (svc) => {
+    if (svc === 'agentPresets') return { composedPreset: (c) => (c === minimalAgent.ctx ? 'minimal' : 'standard') };
+    return undefined;
+  };
+  const minimalAgent = makeHostPresetAgent('host-minimal', 'minimal', false);
+  const standardAgent = makeHostPresetAgent('host-standard', 'standard', true);
+  agentCreatedHandler({ agent: minimalAgent });
+  agentCreatedHandler({ agent: standardAgent });
+  assert.deepEqual(presetRestrictions, [{ id: 'host-minimal', filter: { deny: ['mitosis_workflow'] } }]);
 
   // tools/execute waterfall normalizes "mitosis:<skill>" and "/mitosis:<skill>" to bare DSH skill names
   const toolsExecHandler = eventListeners.get('tools/execute');

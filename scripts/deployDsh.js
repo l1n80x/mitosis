@@ -423,17 +423,9 @@ function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patc
     );
   }
 
-  // Mount `@local/dsh-mitosis/workflow-tool` inside the preset's isolated delegation group
-  // right after `workflow-ptc` so `mitosis_workflow` sees the preset's `workflowEngine`.
-  const wfAnchor = "              - id: workflow-ptc\n                name: '@deepseek-ai/dsh-workflow-ptc'\n                config:\n                  provider: spawn";
-  if (patched.includes(wfAnchor)) {
-    const mitosisWfRow = [
-      wfAnchor,
-      '              - id: tool-mitosis-workflow',
-      `                name: '${BUNDLE_NAME}/workflow-tool'`,
-    ].join('\n');
-    patched = patched.replace(wfAnchor, mitosisWfRow);
-  }
+  // Never mount `@local/dsh-mitosis/*` subplugins inside PresetTree `plugins:`:
+  // PresetTree fibers have no root `ctx.loader` entry owner, which flags HMR as `unmanaged-plugin`.
+  // `mitosis_workflow` is registered at root inside `mitosis-realm` instead.
 
 
 
@@ -1271,8 +1263,25 @@ function deployDsh(options = {}) {
 
   const hostInsertRows = [
     {
-      id: 'mitosis-runtime',
-      name: BUNDLE_NAME,
+      id: 'mitosis-realm',
+      name: 'cordis:group',
+      group: true,
+      isolate: {
+        workflowEngine: true,
+      },
+      config: [
+        {
+          id: 'mitosis-workflow-engine',
+          name: '@deepseek-ai/dsh-workflow-ptc',
+          config: {
+            provider: 'spawn',
+          },
+        },
+        {
+          id: 'mitosis-runtime',
+          name: BUNDLE_NAME,
+        },
+      ],
     },
   ];
 

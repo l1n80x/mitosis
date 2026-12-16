@@ -264,7 +264,27 @@ function enforceAgentToolIsolation(ctx, agent, presetHint, extraDisallowSet = nu
   if (!agent || typeof agent !== 'object') return;
   const presetId =
     presetHint || (typeof ctx?.get === 'function' ? ctx.get('agentPresets')?.composedPreset?.(agent.ctx) : undefined);
-  if (!presetId || !ALL_MITOSIS_PRESETS.has(presetId)) return;
+  if (!presetId) return;
+  if (!ALL_MITOSIS_PRESETS.has(presetId)) {
+    if (ISOLATED_AGENTS.has(agent) || !agent.ctx || typeof agent.ctx.plugin !== 'function') return;
+    ISOLATED_AGENTS.add(agent);
+    try {
+      agent.ctx.plugin({
+        name: 'dsh-mitosis-nondelegating-preset-filter',
+        inject: ['tools'],
+        apply(aCtx) {
+          if (typeof aCtx.tools?.restrict !== 'function') return;
+          if (aCtx.tools.get?.('subagent', agent) !== undefined) return;
+          const scopeKey = typeof dshScopeOf === 'function' ? dshScopeOf(aCtx) : undefined;
+          const restrictable = scopeKey !== undefined ? aCtx.tools.view?.(scopeKey)?.restrictableNames : undefined;
+          if (restrictable ? restrictable.has('mitosis_workflow') : aCtx.tools.get?.('mitosis_workflow') !== undefined) {
+            aCtx.tools.restrict({ deny: ['mitosis_workflow'] });
+          }
+        },
+      });
+    } catch {}
+    return;
+  }
   liftReadOnlySandboxForAgent(ctx, agent);
   const declared = PRESET_ALLOWED_TOOLS[presetId];
   if (!Array.isArray(declared) || !agent.ctx || typeof agent.ctx.plugin !== 'function') return;
@@ -792,7 +812,7 @@ export function apply(ctx) {
       subCtx.effect(() => () => restore());
     });
 
-    // 4. Host-level mitosis_workflow tool when workflowEngine is mounted at host scope (TUI / headless).
+    // 4. Root-level mitosis_workflow tool backed by mitosis-realm's isolated workflowEngine (HMR-managed by root Loader).
     ctx.inject(['workflowEngine', 'tools'], (wfCtx) => {
       wfCtx.tools.register(createMitosisWorkflowTool(wfCtx));
     });
