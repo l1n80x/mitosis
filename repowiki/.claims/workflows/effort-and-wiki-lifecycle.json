@@ -57,8 +57,8 @@
           "version": "repo-lines-v1:117:119:sha256:df5e4fc5b831c07def9a3988da4b302499c729d4ab162818ba74b18ef46b379e:ctx:1e0b4f88c5f12cf58e581c5c5f12464d763ffcdb9c720835efd86b1533b28455:20ff5c539725f37d34ab20fb5c009b1263283c1acb9faed588c34060c58c492f"
         },
         {
-          "resource": "repo://skills/work/SKILL.md#L182-L183",
-          "version": "repo-lines-v1:182:183:sha256:ae6d0af762513ffc4561c9f312450b6d6c727def5e8084525fa111e2382ff9ed:ctx:342a6206c2d296d77917cc84b48c9512a97f894b08441a9f0e7917d3c67029f7:a273ad2b77332e13fabd47aa28af057d887a2a2b911022be479231cc43b75fd4"
+          "resource": "repo://skills/work/SKILL.md#L186-L187",
+          "version": "repo-lines-v1:186:187:sha256:ae6d0af762513ffc4561c9f312450b6d6c727def5e8084525fa111e2382ff9ed:ctx:342a6206c2d296d77917cc84b48c9512a97f894b08441a9f0e7917d3c67029f7:a273ad2b77332e13fabd47aa28af057d887a2a2b911022be479231cc43b75fd4"
         }
       ]
     },
@@ -75,18 +75,18 @@
           "version": "repo-lines-v1:592:624:sha256:42089d2eb1c363a805124e9835c64e6483aa83f44f54c433ec0b46340124c62a:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:56db21b9aef6e88b3c2f42a7a9e4cb001f92ae656775427c041918d5a670bf45"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L409-L422",
-          "version": "repo-lines-v1:409:422:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L459-L472",
+          "version": "repo-lines-v1:459:472:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L451-L462",
-          "version": "repo-lines-v1:451:462:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L501-L512",
+          "version": "repo-lines-v1:501:512:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T02:41:39.518Z"
+    "at": "2026-12-16T03:44:55.851Z"
   }
 }

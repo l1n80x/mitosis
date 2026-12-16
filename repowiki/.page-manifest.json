@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "pages": {
     "/repowiki/architecture/dual-host-runtime.md": {
-      "pageVersion": "sha256:3afee86e702ddbf46f58be10414f0395120f9c41347d5333f31336f95962b4eb",
+      "pageVersion": "sha256:d8ec554526f0344c2ec4f4598f815e2a5003646a84db50420dd6fedb791798c1",
       "completedBy": "mitosis-repowiki"
     },
     "/repowiki/contracts/bundle-and-surface-invariants.md": {
