@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:8a2e2e5c14ecd91ea7c498cc81b461b59071058a11faf963b2595d1fee2323f9",
+  "pageVersion": "sha256:30ef13dc696cf05ee84a4d098eb5cce4c52648646de26a2335e52c9a4a7ced57",
   "claims": [
     {
       "id": "clm_ebeebab419b7ee58",
@@ -11,8 +11,8 @@
           "version": "repo-lines-v1:27:33:sha256:abddc9c1e5d6d3423f74d3fb6930153e1e1ad5664d9becf20d1b74aeb8c948b4:ctx:2d945628787a86ed6e5f75529574316421f933a3c87366c891c2127cbab71bc4:d5031ab203e88ccd24e6ed0f17020e9614f29d506b74076f949e39e79a60ac31"
         },
         {
-          "resource": "repo://scripts/validateWorkflows.js#L67-L79",
-          "version": "repo-lines-v1:67:79:sha256:6debcf9598304bcd136f2e87ba83723d80212804e2158e05c3092ec8b2d14e6a:ctx:d78b5298f6e674396230ece1c9d469808ac4e07d0b524a32aee0cf0bd9fb78c6:d689dfee229930a93545ff62f45093ac19aaa7e9854cd83f056dce400e2dfa58"
+          "resource": "repo://scripts/validateWorkflows.js#L68-L86",
+          "version": "repo-lines-v1:68:86:sha256:8a422c88aa8df92a251327df5d576148a3b1cbd7d7d4fded58a6087a21d4da96:ctx:dbfacad0961778e5703348ca9b90aa1aae641fbe9fe67c703ed9327d9ac4421c:648a27c1e78d832feab0ce2906ae51e3aecc1f6efffaff3ac05810a5cde92313"
         }
       ]
     },
@@ -21,12 +21,12 @@
       "statement": "hooks/workflowMechanicalIo.js dispatches the closed ALLOWED_OPS set (write_ledger, git_scope_report, improve_baseline, improve_exit, patch_run_runner, repowiki_preflight, repowiki_finalize).",
       "evidence": [
         {
-          "resource": "repo://hooks/workflowMechanicalIo.js#L22-L30",
-          "version": "repo-lines-v1:22:30:sha256:f5e41428bc84d4eb84c01d44f5a43d3a3a333a11b28aac628739a223243b286c:ctx:e5549f260536f3286c7075ef7add201e04e1044c172d6b6bfd1007462fc5384c:303c6747b3885dca04407fd58adeefb80209163f70a3a69c729debb9d5e2b6a9"
+          "resource": "repo://hooks/workflowMechanicalIo.js#L26-L34",
+          "version": "repo-lines-v1:26:34:sha256:f5e41428bc84d4eb84c01d44f5a43d3a3a333a11b28aac628739a223243b286c:ctx:b594b70d079dd290fc2078b96c22939bed5a14c4c1b3f13945dabdb8143c2fcd:303c6747b3885dca04407fd58adeefb80209163f70a3a69c729debb9d5e2b6a9"
         },
         {
-          "resource": "repo://hooks/workflowMechanicalIo.js#L639-L661",
-          "version": "repo-lines-v1:639:661:sha256:1e86ece024daab692f96a1443d0507664668579e50bac0c4e92d0bc5afc7461b:ctx:b74303134ec92182e461ad322b940c7fbb39f18f62972ff0873970511647afac:5c2784667a7ab94dadfc0bc68edc4267a1e3e7d1c9bc2da397c23764b6924729"
+          "resource": "repo://hooks/workflowMechanicalIo.js#L651-L673",
+          "version": "repo-lines-v1:651:673:sha256:1e86ece024daab692f96a1443d0507664668579e50bac0c4e92d0bc5afc7461b:ctx:b74303134ec92182e461ad322b940c7fbb39f18f62972ff0873970511647afac:5c2784667a7ab94dadfc0bc68edc4267a1e3e7d1c9bc2da397c23764b6924729"
         }
       ]
     },
@@ -49,62 +49,84 @@
       "statement": "scripts/validateWorkflows.js enforces a portable Claude Code and DSH workflow-ptc JSON Schema subset on *_SCHEMA constants and agent(..., { schema }) options, restricting keywords to ALLOWED_SCHEMA_KEYWORDS, requiring root type: 'object' with plain-object properties, rejecting type arrays and tuple items arrays, and requiring nullable types to use oneOf without combining type and oneOf on the same node.",
       "evidence": [
         {
-          "resource": "repo://scripts/validateWorkflows.js#L836-L881",
-          "version": "repo-lines-v1:836:881:sha256:eaf5d5dc583cde1bb3e6ca155431e3c6468ace1bf020cb2f27de40b6921b7787:ctx:5105ddf0ef07aab28b30a6c32db3130bc325d3d43f68fba53b8173dd6a5a3d10:2e4f5cd0a9468dc1cfe873c5cffb98ddc606f0dea2a0560b8f72041c3ee30325"
+          "resource": "repo://scripts/validateWorkflows.js#L1574-L1693",
+          "version": "repo-lines-v1:1574:1693:sha256:d6601f7b49caa60038e6b3ce2d1685714d5f1c47ddc5dc7113d096ab5e97085f:ctx:5105ddf0ef07aab28b30a6c32db3130bc325d3d43f68fba53b8173dd6a5a3d10:d280df0675d02265fcf378cf0c499f2507ea575c0c4ebeb5559d2a4810ea4c64"
         },
         {
-          "resource": "repo://scripts/validateWorkflows.js#L911-L944",
-          "version": "repo-lines-v1:911:944:sha256:b30faeecddeb7d7af70f93c48448178714f81fbf90162777aebcc9a1fe27a7c9:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:45a1c053b5f02ba87aceb16694bd956d5c930cce624acf4177a2c6a72b60aeb8"
-        },
-        {
-          "resource": "repo://scripts/validateWorkflows.js#L1508-L1514",
-          "version": "repo-lines-v1:1508:1514:sha256:acac23ed8f1fb484d84f88cf9f54b224779384da98fc77bc5e8e2edc78fb8d8c:ctx:dc70eb5fe77fcd8f57298fac2c215ffea1f4ea69be1a82e3332d2d63b9d9e893:7df490f04e0ce1f427d416b480e759a688d536992e23bdc3792da80cdf59d31b"
+          "resource": "repo://scripts/validateWorkflows.js#L2246-L2277",
+          "version": "repo-lines-v1:2246:2277:sha256:8c2de075cc3f8da2db397f515cbad941ff3fabfa8eda138b12005e2c6ebf3362:ctx:de8c94843aa27b8190e16980384123be716552dd4f1d9899eedcb389824b0c81:aa0f69ba6a7e336f6ebc29a86ce7439774529c4518f2a5496f9f4c8312152aa4"
         }
       ]
     },
     {
       "id": "clm_d4f6089b1c611329",
-      "statement": "scripts/deployDsh.js wraps compiled DSH workflow agent() calls with leading <!--mitosis-preset:...--> and <!--mitosis-disallow:...--> headers ahead of preserved <!--mitosis-io:...--> or <!--mitosis-thread:...--> lines, and installSubagentPresetRouter in scripts/dsh-runtime/index.mjs peels those headers before intercepting <!--mitosis-io:...--> operations in-process via executeMechanicalOp without spawning an LLM subagent.",
+      "statement": "compileWorkflowsForDsh in scripts/dsh/compileBundle.js peels and hoists leading <!--mitosis-(preset|disallow|thread|io):...--> envelope headers above [Specialist role] and [Tool boundary] lines using tokens from hooks/workflowEnvelope.js, and installSubagentPresetRouter in scripts/dsh-runtime/index.mjs decodes envelopes in any order via decodeStepEnvelope before intercepting <!--mitosis-io:...--> operations in-process via parseMechanicalOpHeader and executeMechanicalOp without spawning an LLM subagent.",
       "evidence": [
         {
-          "resource": "repo://scripts/deployDsh.js#L878-L894",
-          "version": "repo-lines-v1:878:894:sha256:d196438090652b78e73a31ba813faf0f6366652062b493d0b3cc735ad0f9fafe:ctx:2cc5a361042f73cae9a54dc848dabc63cb925f47c6efae892bb71167beb95912:795f6bd0583e53e83fa70191113d3872da27fd557aa0778ea7dfc47d9ec45bda"
+          "resource": "repo://hooks/workflowEnvelope.js#L297-L345",
+          "version": "repo-lines-v1:297:345:sha256:717e8e9551086c9d193251ab21de7aa7d7956550cc1d1b295cb0db17b202ab76:ctx:58d3cb295b0e397652c118fae258566b9714c0b667ca73c3ce5ae0a94486580c:183e7a68c07df8cbf8b6b81d33b08af93885453481b1653c9133f5c456143443"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L411-L457",
-          "version": "repo-lines-v1:411:457:sha256:b1970d54c5f61085d5122fa082a42aed3d96ca90f0518c03020eb06680134cfe:ctx:1cb540aecc973d5cbe98346e17a0b31a8445d4fb3a4a7c03ef1e769a0d9d2119:abfd449ed2e775678f0f7fc2d4bcfeb40cb8d490602edeea259f1b9d6947c663"
+          "resource": "repo://hooks/workflowMechanicalIo.js#L39-L59",
+          "version": "repo-lines-v1:39:59:sha256:2af6b5ad9ef33d2ccf364b7fb0ff2ce48a4e0dad9bdac28d0dae8b95714e8525:ctx:a55d97c2a2f1614b026f66dea9ed2690a202b33033f32c8dda0cd86da765c118:6ef9cd05582c8e53513e43a63a661c7268c14d5a1bf120306bbd6dc646ac1412"
+        },
+        {
+          "resource": "repo://scripts/dsh/compileBundle.js#L636-L688",
+          "version": "repo-lines-v1:636:688:sha256:f60cd045995661fecb2507c775bb06f6c0343671f3b3f16ab1d205307c779b0b:ctx:aa6022ca5e7d70b53c6518bbf6b76a94060e3b71bd0a0ab84dfae8a4d4ab51a6:478fa3af1b15863f018772773e77a05ebaf350fa9d01a86dd8e0c6f41919f92e"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L411-L442",
+          "version": "repo-lines-v1:411:442:sha256:ab54663c706abb3118c1279f8ff0e789a63264f1f99934bba441f0887b6a4ac7:ctx:50bb40ac7c3ed27033aaceab59eb497c817326b2b9f481629cccc3c589228079:9cf801b640b0a08aa34abda7e40514b35d27f5ba213650f266704c95ad512eb9"
         }
       ]
     },
     {
       "id": "clm_590e51d056c5f461",
-      "statement": "When a subagent prompt carries <!--mitosis-thread:<key>-->, scripts/dsh-runtime/index.mjs caches its completed event prefix through the last turn/end event per parent workflow run and, on subsequent turns containing <!--mitosis-thread-context--> (such as workflows/repowiki-sync.js Verify repairs), strips the repeated static prompt suffix and resumes from the cached seed via the mitosis-resume provider before clearing parent seeds at workflow exit.",
+      "statement": "When a subagent prompt carries <!--mitosis-thread:<key>-->, scripts/dsh-runtime/index.mjs caches its completed event prefix through the last turn/end event per parent workflow run and, on subsequent turns containing <!--mitosis-thread-context--> (such as workflows/repowiki-sync.js Verify repairs), calls stripThreadContextSection (hooks/workflowEnvelope.js) to drop repeated static context while preserving role/boundary preamble lines and resumes from the cached seed via mitosis-resume before clearing parent seeds at workflow exit.",
       "evidence": [
         {
-          "resource": "repo://workflows/repowiki-sync.js#L441-L450",
-          "version": "repo-lines-v1:441:450:sha256:3661b0f01d058b0f5e20a4c8124af66a870b0444950587cb962eebf0208b7c7e:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:ed3e06f7d4e204576ef067b1868576d09f5b3974dfcf4a6ff758f54f7115fc21"
+          "resource": "repo://workflows/repowiki-sync.js#L463-L474",
+          "version": "repo-lines-v1:463:474:sha256:0253ba2492b6fef82d79fa7d01b26691ce536bedc840262602bfc0eac4c8988d:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:1c8cb220bf625fec802b0bc658f13e9db67180abb5db4a7430f46c5cb19c30ed"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L71-L100",
-          "version": "repo-lines-v1:71:100:sha256:f5a889d753ee163fe7e7fadc26da0cb84f58f618bffce9134691be1d69c76c61:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:bdb76b4b62adf11359c226c839deb3bb9eb782d66abfa0bde3375c42fa6a3626"
+          "resource": "repo://hooks/workflowEnvelope.js#L265-L287",
+          "version": "repo-lines-v1:265:287:sha256:3bf6d536d8f8035af5908c15254cd6c73437ff735b43ef5e59e3387305f10f07:ctx:447ed23057837d3724e37c4299e870f6ad725145251bef81dfc0829dca77f5e3:2fd2b2a5c18ffc80a491fa7f1d605d2bf4a4146bc42007829ac2fe3d343dcd21"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L459-L472",
-          "version": "repo-lines-v1:459:472:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+          "resource": "repo://hooks/workflowEnvelope.js#L510-L519",
+          "version": "repo-lines-v1:510:519:sha256:a0d01664003231782d16980ac7d868b07f15eaab096caa222f6a1c178e4622af:ctx:305c1cf37236741a73267f09b370f5caaf38441d81ede391bb02913302f29af9:e023f170624a4ee871cbf70e15493597de70cd04fcb7f9216952b3ed9d35f453"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L501-L512",
-          "version": "repo-lines-v1:501:512:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L75-L104",
+          "version": "repo-lines-v1:75:104:sha256:f5a889d753ee163fe7e7fadc26da0cb84f58f618bffce9134691be1d69c76c61:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:bdb76b4b62adf11359c226c839deb3bb9eb782d66abfa0bde3375c42fa6a3626"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L661-L665",
-          "version": "repo-lines-v1:661:665:sha256:03361f93caffe4334a8a4ba7751169bced88d385a49fc1c5c41b6eae3b9f1f5f:ctx:751cbad98b344c253ca71200ad8f66bcb2fe7541b4a545716d97ef3297de1998:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L445-L476",
+          "version": "repo-lines-v1:445:476:sha256:ef0db789a34c8d74ba32603f60c4231af1321bd1ce1da24bca398a7d445226ce:ctx:2ecf7ee5d8e4646489d26630bdab271909b6423f271110a1e1dd2fa7fa1e5645:e663ef19640939b62996044051b1ed94bc4e85766a30052ffa9949b8f8a6cb5b"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L650-L654",
+          "version": "repo-lines-v1:650:654:sha256:03361f93caffe4334a8a4ba7751169bced88d385a49fc1c5c41b6eae3b9f1f5f:ctx:751cbad98b344c253ca71200ad8f66bcb2fe7541b4a545716d97ef3297de1998:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+        }
+      ]
+    },
+    {
+      "id": "clm_dc619cc78b791ba0",
+      "statement": "scripts/validateWorkflows.js enforces normalized source parity across self-contained PTC prelude helpers via CANONICAL_PRELUDE_SOURCES and CANONICAL_PRELUDE_HELPERS and rejects raw dynamic <!--mitosis-thread:...--> interpolation outside canonical withThreadHeader.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L700-L800",
+          "version": "repo-lines-v1:700:800:sha256:370847e481b27b0f376606f8b4abfb3c4401c95128ec763fd77a9fd5901b35b1:ctx:df646d66520b1ebaeadf5008302e02580be66527865b5e1bc015ff2646a48496:81c38a87970357ccad92103b999049d33013eb3d8ad9a12ecb16d9cf421205a5"
+        },
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L1156-L1192",
+          "version": "repo-lines-v1:1156:1192:sha256:2a8161a66d6397f481bcd4640f03b0e14d0de66cc9df1d2b4f401dd80fae9924:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:3a1c60f8db32358531b5d9c3c81cd0b1d5d347d10dfb5ae0fa57f775675b2499"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T03:44:55.851Z"
+    "at": "2026-12-16T10:44:25.542Z"
   }
 }

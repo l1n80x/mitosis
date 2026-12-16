@@ -1,14 +1,26 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:d8ec554526f0344c2ec4f4598f815e2a5003646a84db50420dd6fedb791798c1",
+  "pageVersion": "sha256:bd1193730984d1df1d9cbd7ca4cd9d5b7e03fa1c36d5cdb89c1fbbae15c507f4",
   "claims": [
     {
       "id": "clm_4c754e28c87c8754",
-      "statement": "evaluateSessionStart in hooks/mitosis-activate.js uses the stored runtime mode on compact/resume and the default mode on startup/clear, appending open effort and code-map context in every mode.",
+      "statement": "hooks/lifecycleEngine.js defines declarative HOST_PROFILES (claude, codex, copilot, qoder, dsh) and centralizes evaluateSessionStart, evaluateUserPrompt, evaluateSubagentStart, and switchSessionMode behind thin CLI facades (hooks/mitosis-activate.js) and in-process DSH calls, preserving stored runtime mode on compact/resume and resetting to default mode on startup/clear with effort and code-map context.",
       "evidence": [
         {
-          "resource": "repo://hooks/mitosis-activate.js#L29-L47",
-          "version": "repo-lines-v1:29:47:sha256:eda814d45dc96c7237f274a62999a9b7df859ed6eaa2656150eab5ddb75971b0:ctx:8205cf259a1e1b52461482fec854c6c83cd66759ae4399f3e65b6bc7c4526f06:533349850ebfe324dec483ca81280b8de0f34c176878901852949cd63d0e1b74"
+          "resource": "repo://hooks/lifecycleEngine.js#L45-L93",
+          "version": "repo-lines-v1:45:93:sha256:5b9adb138d7e93de5ce4f95f10464f76023f3248843d3798645e8e61518de4a6:ctx:a461b8e8e71c74df76f9ec0ef9385ce6d26dc4a7bce3f21175eb5a8b37534ca3:e083da17ddec3bbce83a0c1311861f17447220eed5fd5aa7152a5cf2468dfbc9"
+        },
+        {
+          "resource": "repo://hooks/lifecycleEngine.js#L193-L211",
+          "version": "repo-lines-v1:193:211:sha256:cd2e76336721e0c7cb3eb6c08d031c671e50b2b570304e6c8b319ab622fad4c6:ctx:bd2c53ccba731d1a3a60821e08052caeb29c022f6b82dfb57c2a642202f75c77:813f83f511b7ccedf8b7020b3f5f43c7cc8770746d65f6cf3170b02a8dc7c24d"
+        },
+        {
+          "resource": "repo://hooks/lifecycleEngine.js#L254-L290",
+          "version": "repo-lines-v1:254:290:sha256:bedc925e97e8ad57aaf71fb0f48c0da5e2befa5d00e9f8a2348090c4db0b756e:ctx:ca34cbdda06e1b9eb243f023b4f421689f099c5f4c9c73b2e4ce20b6bc9c39e9:20c259699871767337b5fab6cf75957d2a94a807ca1d97441224931feee13f1f"
+        },
+        {
+          "resource": "repo://hooks/mitosis-activate.js#L6-L24",
+          "version": "repo-lines-v1:6:24:sha256:2ba4a25576d9ab1fcaf5f26440684b892ec30f309c6dba7c48d14bca65c67ac2:ctx:619c0a6956b069b0cdbe654331c4a70477b40f51b1e4aeb5bdcca8404a43d279:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         }
       ]
     },
@@ -24,95 +36,111 @@
     },
     {
       "id": "clm_b96d55052babf460",
-      "statement": "materializeDshRuntimeFiles in scripts/deployDsh.js writes bundle-config.json (including presetAllowedToolsMap, presetHeldSkills, heldSkillsDir, workflow metadata, and resolved @deepseek-ai/* imports) and copies real syntax-checked ESM modules from scripts/dsh-runtime/ into the deployed @local/dsh-mitosis bundle.",
+      "statement": "scripts/deployDsh.js delegates DSH bundle compilation to scripts/dsh/compileBundle.js (materializeDshRuntimeFiles pruning RETIRED_BUNDLE_ARTIFACTS, writing bundle-config.json, and emitting the single root index.js -> index.mjs entry) and visual/manifest assets to scripts/dsh/assets.js.",
       "evidence": [
         {
-          "resource": "repo://scripts/deployDsh.js#L348-L397",
-          "version": "repo-lines-v1:348:397:sha256:8c9f039543ceb44532f6409071b22622269cd63538407cecbd9cc1d2140ecbd0:ctx:a602a7461fd6faea724458741a810139732da57786c5e606a893d56e5fd94c40:96e1a03d2d66d147a193e059471f8d413a83160e59a1ed36ec75142db6f58b80"
+          "resource": "repo://scripts/deployDsh.js#L25-L40",
+          "version": "repo-lines-v1:25:40:sha256:952c07bbe78d2f0a8ae0c9afe5443215c07ff4d88c6624c912e9149f8f6355ee:ctx:527e1d9ea82bc79c7e74986a22b074a2e92607017b03cc4afb15ffd3ac2ebfcf:ef6e9790bb8cfc838fa27c517b8125b0939a82b3013b627a0ad1996b2130f502"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L10-L45",
-          "version": "repo-lines-v1:10:45:sha256:4f04bedc804d1eab50ff00f6fdb3316b5634f1535cfdc8e64255af3e439c4370:ctx:38aac2cf696b993113f5ce6843e0b8424474df48053558141463b6fa5eb1cd3a:3bc55d1c37fb12ca1de3c33eba7421aa4e9ac6e547ebbb02488862359481f007"
+          "resource": "repo://scripts/dsh/compileBundle.js#L28-L41",
+          "version": "repo-lines-v1:28:41:sha256:aaa3122fad53b1e64b8504d3bdbf84319b34a26e627e9761d4a3ef3c03ef8c65:ctx:e6bbb79343c115ad90ae2cf96ac38512c476ba5db860a2bb4f9fe4f3d02ce918:401e8479ae4f0e3558468454214e02838080598ef3d266bdcf53d002ea519133"
+        },
+        {
+          "resource": "repo://scripts/dsh/compileBundle.js#L964-L1010",
+          "version": "repo-lines-v1:964:1010:sha256:0bed1c02f34e807b0d8660a8021ed9ecc4697970a55d022f75281141dc20cabf:ctx:df739a06c1cbb1244e3363d38bcf9fa50ce84fed399c2193a3c7f08d59918b2a:d7e36777850b26581ec046ba5aa2df0519fde86d1eb3c8c950ce2b2cfe7d5a04"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L17-L37",
+          "version": "repo-lines-v1:17:37:sha256:94d4ded294edca2f982c01af9d231e2e99b5f2252859301789db5c570aa10444:ctx:85214499e694a403cecc367cbdfa82b59b35a9c6876906caef09a396840593bc:adffeed697675c99f0cd5b2af072099119b26e57f23d3ecc9b96ae5ae157a20d"
         }
       ]
     },
     {
       "id": "clm_28d9bccf9b1c068c",
-      "statement": "scripts/deployDsh.js validates agent frontmatter held skills via parseHeldSkills and records presetHeldSkills and heldSkillsDir in bundle-config.json rather than inlining skill Markdown into preset personas, while scripts/dsh-runtime/index.mjs queues each held skill in prepareAgentStartupContext as a <skill_content> skill-invocation message and enters it via agent/pre-step.",
+      "statement": "scripts/dsh/compileBundle.js validates agent frontmatter held skills via parseHeldSkills and records presetHeldSkills and heldSkillsDir in bundle-config.json rather than inlining skill Markdown into preset personas, while scripts/dsh-runtime/index.mjs strips frontmatter via scripts/lib/frontmatter.js in renderHeldSkill, queues each held skill in prepareAgentStartupContext as a <skill_content> skill-invocation message, and enters it via agent/pre-step.",
       "evidence": [
         {
-          "resource": "repo://scripts/deployDsh.js#L514-L532",
-          "version": "repo-lines-v1:514:532:sha256:973d9f4362e9551773bb9de4de1e4691becaf8e9f73c7ec7aa631a7425175c5d:ctx:21c3e4034292ac339b065502f2b9a04d66ecf508425f7840512f9a4168ee81d3:f3b56eb0ce795bb6f14fea325ce84d7c15ce40cdf2640d9153ab964b5c429011"
+          "resource": "repo://scripts/dsh/compileBundle.js#L86-L92",
+          "version": "repo-lines-v1:86:92:sha256:45c00c36b5f0bbd07d0e847d64f5857bdf7cf6cbfb7956473842d6c55207c6ba:ctx:cf223db7148264809cb407970f640fced527206127d91847edadeea8ac65a9d1:e959d394866c59f5e9ad0f61ed940841b7fbbc64d6df89f939b510f75c2a4fae"
         },
         {
-          "resource": "repo://scripts/deployDsh.js#L954-L960",
-          "version": "repo-lines-v1:954:960:sha256:3a5d71eb63884a6d29fad68f23bac669d50788f7d77cddbea33a8cfa24f2720d:ctx:d93f6fe2fae3e5450cd743f189dd784c16f7b8e287fa0c941adfa41cde224b9a:f71cbcd84bb36c79dc91c802314cfb545da6edb95180a3d1485f4a5b84195904"
+          "resource": "repo://scripts/dsh/compileBundle.js#L162-L168",
+          "version": "repo-lines-v1:162:168:sha256:a228f6d5c5379ffe47d638789f7fb44db461a1103ff9f11594e1811cd4c955cb:ctx:d496f50054f39b38a7fa2d2211bada28eb6f5af392d407bdb4308cf849329496:a58f84813e8a694768ee3a046429ff3dabdbedc925c76c5495d461cd78ee0b22"
         },
         {
-          "resource": "repo://scripts/deployDsh.js#L1243-L1255",
-          "version": "repo-lines-v1:1243:1255:sha256:4ac3c9625c69a78be431cc112af63efb41d83bb6e956ad81a38d45d4b999c8c5:ctx:c85e2bd25e8141725810092cb847d43e065bd0968c2f01aba8b61b74ec12cc89:9f48ec52e74ae68296448748226cb985de9209dd7bf5ed77eafcac194fe03b34"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L124-L124",
+          "version": "repo-lines-v1:124:124:sha256:56c19beb93663907ecaaee6ebfbd55bdf5a9532d7235a9682fa9de0868d00324:ctx:4c767467ff8c368977e0bbf8eb471c910f83ee3d28c82afb752cefa1b7a68971:d68ff4175cf7e415dcc50b8e5246fe9eb5d88f17b14afa6d3c50b3343ca65591"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L183-L215",
-          "version": "repo-lines-v1:183:215:sha256:2bfc9c65d07cf393f4db58c219145dbfbc3340116c35ada45dae782a9f5cbe01:ctx:4bf1577a98cca505a43d0b822f3101aa7e63baa9914237efd95d124a3f5db0af:8c13b5f054d689b74c787b4580708852ad8b842100d9151a666ff1641f8fe064"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L191-L223",
+          "version": "repo-lines-v1:191:223:sha256:6c5f138188bd3d699747c1de0aca0085ea3c82774a2d5feaa538acf01babdf0b:ctx:4bf1577a98cca505a43d0b822f3101aa7e63baa9914237efd95d124a3f5db0af:8c13b5f054d689b74c787b4580708852ad8b842100d9151a666ff1641f8fe064"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L241-L271",
-          "version": "repo-lines-v1:241:271:sha256:a85a791d36a5bd3709fa7849071ae1c50603c263f5fc290579dcc81aaae8f91c:ctx:bcd347c17a01d99656fba6c276a083ed98aced165d06ec99290b53f030031f00:07c852583924581dfca56e1f06da9eed9bc1baf4ccde9cdd1cb0f14bc034619d"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L249-L279",
+          "version": "repo-lines-v1:249:279:sha256:a85a791d36a5bd3709fa7849071ae1c50603c263f5fc290579dcc81aaae8f91c:ctx:bcd347c17a01d99656fba6c276a083ed98aced165d06ec99290b53f030031f00:07c852583924581dfca56e1f06da9eed9bc1baf4ccde9cdd1cb0f14bc034619d"
         }
       ]
     },
     {
       "id": "clm_d0541752d4c9f718",
-      "statement": "installSubagentPresetRouter in scripts/dsh-runtime/index.mjs captures completedTurnPrefix via liveChildRef before subagent disposal for <!--mitosis-thread:<key>--> activations and routes subsequent <!--mitosis-thread-context--> repair turns through the mitosis-resume SubagentProvider with repeated static prompt context stripped, clearing parent seeds when mitosis_workflow settles.",
+      "statement": "installSubagentPresetRouter in scripts/dsh-runtime/index.mjs decodes step envelopes via decodeStepEnvelope and stripThreadContextSection (hooks/workflowEnvelope.js), captures completedTurnPrefix via liveChildRef before subagent disposal for <!--mitosis-thread:<key>--> activations, routes subsequent <!--mitosis-thread-context--> repair turns through the mitosis-resume SubagentProvider, and clears parent seeds when mitosis_workflow settles.",
       "evidence": [
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L71-L116",
-          "version": "repo-lines-v1:71:116:sha256:5211813e8ddc54a379b70cf6fc19226a32208ee309ebd911faa885a71a1e867e:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:2b12ffec94e706df005b8e8a1dfff14d681a9f6b0bfc02b179f226f1252b314d"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L75-L120",
+          "version": "repo-lines-v1:75:120:sha256:5211813e8ddc54a379b70cf6fc19226a32208ee309ebd911faa885a71a1e867e:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:4c767467ff8c368977e0bbf8eb471c910f83ee3d28c82afb752cefa1b7a68971"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L366-L384",
-          "version": "repo-lines-v1:366:384:sha256:696591eab67cbfc63e93cbb3fc269fab69dba774fdabee557e55bfae6eaf70c5:ctx:b161271405af5864812723812efd33c59ffdcf10cf176cf4a8df6e9526414ab7:f785a8ae2aaffc7c7c689148cac3109d705d080be4c7351f6b770d93d1aa5620"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L141-L144",
+          "version": "repo-lines-v1:141:144:sha256:bd725bc9603e19589738ce9164754d9b0bfa1ef3c62c847f2cca027238513176:ctx:906ec9a0216fa9e7814df72bb6c30b7e30a375f0672696fe9703b97ac8c4b731:512f0a2ef806d2dedb37a2e35bb51644276201746e946a937262d75a4b91ce1f"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L458-L472",
-          "version": "repo-lines-v1:458:472:sha256:7bc0f83e7e439378399cd84133a2682dfd49cde4d482030475d3cc49c928bb42:ctx:403377cb8c29b50d66bfd4dae276098deda0aaf6961577a49b4b42125918cdc1:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L368-L386",
+          "version": "repo-lines-v1:368:386:sha256:696591eab67cbfc63e93cbb3fc269fab69dba774fdabee557e55bfae6eaf70c5:ctx:b161271405af5864812723812efd33c59ffdcf10cf176cf4a8df6e9526414ab7:f785a8ae2aaffc7c7c689148cac3109d705d080be4c7351f6b770d93d1aa5620"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L495-L512",
-          "version": "repo-lines-v1:495:512:sha256:e16bf8d465d9ca1be74caa38d9a28d25b24df1e03149827dd5b1c12f9e12ed11:ctx:5da56d9f259c825d488f7e5184ef212c3963f586ec6d444bc89f45bf43b7ca7f:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L411-L476",
+          "version": "repo-lines-v1:411:476:sha256:69b175bde08933235d27ab1ea6f6766859ab299f5b40d1a1fdb0120a28c6b1c4:ctx:50bb40ac7c3ed27033aaceab59eb497c817326b2b9f481629cccc3c589228079:e663ef19640939b62996044051b1ed94bc4e85766a30052ffa9949b8f8a6cb5b"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L617-L665",
-          "version": "repo-lines-v1:617:665:sha256:fce2f238d7c33ab6c9f71e534b784ba8113d5c2c75622f4b3d16a55f2b9e6b6c:ctx:b6f6341a61859ceb828b9c808acec3de71d6d40129367408c3c1c07e1a0e9375:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L485-L501",
+          "version": "repo-lines-v1:485:501:sha256:a39d65859e4ed70a7ebcd79c1489bf198d5551dfd7d23230b438bc0d0aecd92f:ctx:bd52c1ebead8bc3dcdd34d5ee6e9417f2d9dfe0807cf9e9af6ed18e61e668f34:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L606-L654",
+          "version": "repo-lines-v1:606:654:sha256:fce2f238d7c33ab6c9f71e534b784ba8113d5c2c75622f4b3d16a55f2b9e6b6c:ctx:b6f6341a61859ceb828b9c808acec3de71d6d40129367408c3c1c07e1a0e9375:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
         }
       ]
     },
     {
       "id": "clm_022dc2ad86f64265",
-      "statement": "scripts/dsh-runtime/index.mjs executes PreToolUse guards, pre-step startup/goal/compaction lifecycle injection (without relying on removed agent.inject), PostToolUse syntax diagnostics, and root mitosis_workflow registration inside a root cordis:group (mitosis-realm), while scripts/deployDsh.js keeps all PresetTree plugins free of @local/dsh-mitosis/* subplugins for clean root Loader HMR.",
+      "statement": "scripts/dsh-runtime/index.mjs executes PreToolUse guards, pre-step startup/goal/compaction lifecycle injection (without invoking agent.inject), PostToolUse syntax diagnostics, and root mitosis_workflow registration inside root cordis:group mitosis-realm, while compileCordisPatchYaml (scripts/dsh/compileBundle.js) keeps all PresetTree plugins free of @local/dsh-mitosis/* subplugins and tests/dshHostContract.test.js enforces strict Agent Proxy and real @deepseek-ai/* host contracts.",
       "evidence": [
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L313-L337",
-          "version": "repo-lines-v1:313:337:sha256:c0de340bb1be8c408ea483b8be0dbeb0e8a08ad6a45fd512bc6f0403a279854a:ctx:a3789d92062d4e814e1cb8d7ade9aed420668df2a341f8974402892afebbcb21:176e6ddf082ce6edb70504ee8f0e09bae1023e0a6499a20ee2662a9d40b4d55e"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L315-L361",
+          "version": "repo-lines-v1:315:361:sha256:cd35d0e2f2f0209d849559652d83a52f8907d7eae4270e235e0400c059134199:ctx:a3789d92062d4e814e1cb8d7ade9aed420668df2a341f8974402892afebbcb21:ed2c13d3ec085aea0d26e67ebd0f1a1519276a1c544322beb7398b71cbe9e18c"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L679-L809",
-          "version": "repo-lines-v1:679:809:sha256:c358d16639113865dfb29d6176160d737149b6e72ac4e7a79ba29d53632a58de:ctx:f98830915c5cf06be0ee762ae6cc8fa2f263f0a4557cfba383820d56dfaff96f:abbdbfe3826dd53542f795c15a19708eaebd7fd8b91b51e8dee1f43264c53aa2"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L669-L800",
+          "version": "repo-lines-v1:669:800:sha256:1812a5766add6f6880cfc3676378aed8b8ff164e8548513e738a856b7a99d63a:ctx:4b5a49bc3cd2270349effaa60e8bfd826072e4d8638f31879ebfef47c9f32686:612432d753fc073d73567adea8093edd43c0f1b1aa2da2fe5a98a63336bc5131"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L887-L890",
-          "version": "repo-lines-v1:887:890:sha256:d9fef891324036a9336429282b8af45e3bac4b1b7dc548d200be4d2d71574d75:ctx:da91428e921f4ecde259f733821111b9f319abcd5b3ac020041f0558b1681d6b:ec9f2403593e5a14b71a10c1dc421e5ba1a50dc2b2a89057b345ab45385d0674"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L877-L879",
+          "version": "repo-lines-v1:877:879:sha256:5a4dd72a752e3724dfadff3a4b501a00c08ea36bb85a2734b1c1f4dc36a0a901:ctx:cacff02c8f62c2b48bfad9cbf012719faabb18de794d8fbc92128ac60233185f:ec9f2403593e5a14b71a10c1dc421e5ba1a50dc2b2a89057b345ab45385d0674"
         },
         {
-          "resource": "repo://scripts/deployDsh.js#L1264-L1299",
-          "version": "repo-lines-v1:1264:1299:sha256:9a8e22edd8186e1cf6aa634ef0b4ad08ca813861198997d8b89405211b9fdb64:ctx:711c1628d62bdf05e840814d068cae974a7a33febb1bc82aa25cfbb144acd747:cfd237987c57489758536c4d09f2250f6980f7d4cabc96e472a9596329c59ba7"
+          "resource": "repo://scripts/dsh/compileBundle.js#L820-L855",
+          "version": "repo-lines-v1:820:855:sha256:0c838e3aa6ae07630183cafcad63988fb2e0a96bf05e880c354a7eee7fb4575d:ctx:0d192dd5809ddae573b3a9f7f9d3a75b74b5baac3615aaf8301d154c16b4936e:2437399aec4f6e3ca96958098540ac2dfd711cc1f0f62009436798f06a55eaaf"
+        },
+        {
+          "resource": "repo://tests/dshHostContract.test.js#L18-L35",
+          "version": "repo-lines-v1:18:35:sha256:1566c0b6ae3662f1338b8fb02b5c0c56922b87bc3031265898232c7df660c34c:ctx:d5fbdbd61eafb48698b4842be02a08057960da30dfd7ea1ba09e7981c4c0d2d4:699e5913ea434e55cb2759db3f6e0cb712d26cbcf0efa63f85c551f68205b699"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T03:44:55.851Z"
+    "at": "2026-12-16T10:44:25.542Z"
   }
 }

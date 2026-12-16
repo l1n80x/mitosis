@@ -94,9 +94,11 @@ subagent starts and the statusline never copy, create or delete files.
 
 - Claude Code, Codex, and DeepSeek Harness (`dsh`) activate the default on
   `SessionStart` (startup and clear) and preserve the stored selection on
-  resume and compact. On `dsh`, `hooks/dshHookRunner.js` sets `MITOSIS_HOST=dsh`
-  so hooks emit `hookSpecificOutput` JSON and suppress the Claude Code
-  `statusLine` prompt.
+  resume and compact. On `dsh`, the in-process runtime (`scripts/dsh-runtime/index.mjs`)
+  evaluates lifecycle and mode transitions directly through `hooks/lifecycleEngine.js`
+  with `{ host: 'dsh' }` (resolving session state under `DSH_CONFIG_DIR`, `DSH_HOME`,
+  or `~/.dsh` via `hooks/mitosis-config.js`), injects guidance at `agent/pre-step`,
+  and suppresses the Claude Code `statusLine` prompt.
 - Qoder has no `SessionStart`; the first ordinary prompt initializes the
   session file from the default and every prompt re-injects the guidance.
   `help` and bare queries return before that initialization.

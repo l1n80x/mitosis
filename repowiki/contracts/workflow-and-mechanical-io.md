@@ -1,23 +1,24 @@
 ---
 type: Contract
 title: "PTC Workflows & Mechanical Host I/O"
-description: Replay-determinism rules, portable DSH JSON Schema validation, thread-resume markers, and zero-LLM host filesystem/Git execution via hooks/workflowMechanicalIo.js.
-tags: [workflows, ptc, determinism, mechanical-io]
+description: Replay-determinism rules, canonical PTC prelude parity, portable DSH JSON Schema validation, order-independent hooks/workflowEnvelope.js prompt envelopes, and zero-LLM host execution via hooks/workflowMechanicalIo.js.
+tags: [workflows, ptc, determinism, mechanical-io, envelope]
 generated:
   by: mitosis-repowiki
-  at: "2026-12-15T06:48:12.499Z"
+  at: "2026-12-16T10:19:16.453Z"
 ---
 
 # PTC Workflows & Mechanical Host I/O
 
 Mitosis ships five deterministic multi-agent workflows in `workflows/`: `audit-context.js`, `improve.js`, `repowiki-sync.js`, `spec-compliance.js`, and `validate-patch.js`. See [Bundle & Surface Invariants](bundle-and-surface-invariants.md) for registration rules and [Dual-Host Runtime Architecture](../architecture/dual-host-runtime.md) for host execution wiring.
 
-## Sandbox & Static Determinism Contract (`scripts/validateWorkflows.js`)
+## Sandbox, Canonical Prelude Parity & Determinism Contract (`scripts/validateWorkflows.js`)
 
-Workflow scripts execute inside a replayable journaled runtime exposing `phase()`, `agent()`, `parallel()`, `log()`, `budget`, and `args`. Static validation enforces:
+Workflow scripts execute inside a replayable journaled runtime exposing `phase()`, `agent()`, `parallel()`, `log()`, `budget`, and `args` without runtime `import` or `require`. Static validation enforces:
 
 - **Top-level `export const meta`**: declares `name`, `description`, `whenToUse`, and ordered `phases` (`title`, `detail`, optional `model`). Every `phase('...')` call and `agent(..., { phase })` option must match a declared phase title.
 - **Banned non-deterministic and host APIs**: `Date.now`, `new Date`, `Math.random`, `crypto.randomUUID`, `Promise.race`, `setTimeout`, `require(...)`, `process`, `__dirname`, `__filename`, and prototype-chain accessors (`.constructor`, `.__proto__`, `.prototype`) are rejected statically so `resumeFromRunId` replays follow identical control flow.
+- **Canonical PTC prelude helper parity (`CANONICAL_PRELUDE_SOURCES`, `CANONICAL_PRELUDE_HELPERS`)**: Because PTC sandboxes forbid `import`/`require`, `workflows/*.js` remain self-contained files while `scripts/validateWorkflows.js` enforces normalized source parity across shared prelude helpers (`tokenizeCli`, `fnv1aHex`, `pathSlug`, `sanitizeOutDir`, `withMechanicalOp`, `withThreadHeader`), rejects retired helper aliases (`RETIRED_PRELUDE_ALIASES`), and forbids dynamic `<!--mitosis-thread:...-->` template interpolation outside canonical `withThreadHeader(threadKey, prompt)`.
 - **Two-wave `parallel(...)` barrier for specialist fallback**: When fanning out across parallel workers (such as `mitosis:function-analyzer` in `workflows/audit-context.js` or `mitosis:wiki-writer` in `workflows/repowiki-sync.js`), Wave 1 catches errors into tagged value objects (`{ status: 'ok' | 'unregistered' | 'transient' }`) without nesting `agent()` calls inside `.catch()`, preserving deterministic journal `callIndex` assignment under completion-latency jitter before Wave 2 retries failed indices.
 
 ### Portable Claude Code + DSH JSON Schema Subset (`validateSchemaNode`)
@@ -31,7 +32,7 @@ Both Claude Code's structured output validator and DeepSeek Harness (`@deepseek-
 
 ## Zero-LLM Mechanical Operations (`hooks/workflowMechanicalIo.js`)
 
-Because workflow scripts cannot import `node:fs` or `node:child_process`, deterministic host operations encode a leading HTML comment header via `withMechanicalOp(spec, fallbackPrompt)`:
+Because workflow scripts cannot import `node:fs` or `node:child_process`, deterministic host operations encode a leading HTML comment envelope via `withMechanicalOp(spec, fallbackPrompt)` (backed on the Node host side by `encodeStepEnvelope` and `decodeStepEnvelope` in `hooks/workflowEnvelope.js`):
 
 ```text
 <!--mitosis-io:{"op":"repowiki_preflight",...}-->
@@ -50,9 +51,9 @@ Human-readable fallback prompt if mechanical interception is absent.
 
 All mechanical handlers share `hooks/repoSandbox.js` for pre-collapse and canonical symlink rejection (`assertNoSymlinkPath`, `assertConfinedWriteTarget`, `hasSymlinkAlongRelative`), `.git` and secret-path exclusion (`isSecretRepoPath`, `SECRET_RESET_PATTERNS`), and non-blocking async `runGit` execution (`core.hooksPath=/dev/null` + `AbortSignal`). Pure zero-I/O RepoWiki parsing, link/anchor extraction, and 3-line-context span relocation live in `hooks/repowikiCore.js`.
 
-## Prompt Routing Headers & Thread-Seed Session Resume (`scripts/dsh-runtime/index.mjs`)
+## Step Envelope Codec & Thread-Seed Session Resume (`hooks/workflowEnvelope.js`, `scripts/dsh-runtime/index.mjs`)
 
-To carry specialist presets, per-step tool denials, mechanical I/O specs, and multi-turn session continuity across the sandboxed `agent(prompt, opts)` boundary on DeepSeek Harness, `compileWorkflowsForDsh` (`scripts/deployDsh.js`) and `installSubagentPresetRouter` (`scripts/dsh-runtime/index.mjs`) coordinate a layered leading-comment protocol:
+To carry specialist presets, per-step tool denials, mechanical I/O specs, and multi-turn session continuity across the sandboxed `agent(prompt, opts)` boundary on DeepSeek Harness without fragile positional regexes, `hooks/workflowEnvelope.js`, `compileWorkflowsForDsh` (`scripts/dsh/compileBundle.js`), and `installSubagentPresetRouter` (`scripts/dsh-runtime/index.mjs`) share an order-independent envelope contract:
 
 ```mermaid
 sequenceDiagram
@@ -63,23 +64,23 @@ sequenceDiagram
   participant Prov as mitosis-resume Provider
 
   WF->>Pre: agent(prompt, opts)
-  Pre->>Router: prepend preset and disallow headers ahead of io or thread header
-  Router->>Router: peel preset, disallow, and thread markers (up to 4 passes)
-  alt prompt starts with mitosis-io header
-    Router->>Mech: executeMechanicalOp(spec, ctx)
+  Pre->>Router: peel inner headers and hoist preset, disallow, thread, io above role/boundary lines
+  Router->>Router: decodeStepEnvelope(first.text)
+  alt env.ioPayload present
+    Router->>Mech: parseMechanicalOpHeader + executeMechanicalOp(spec, ctx)
     Mech-->>Router: structured result (zero LLM turns)
   else Turn 1 with mitosis-thread key
     Router-->>WF: run child subagent and cache turn/end event seed
   else Turn 2 with cached seed and mitosis-thread-context cut
-    Router->>Prov: strip suffix from cut marker and stage seed for childId
+    Router->>Prov: stripThreadContextSection(env.body, { resumed: true }) and stage seed
     Prov-->>WF: resume prior session history with repair delta only
   end
 ```
-*DSH prompt-header peeling, zero-LLM mechanical interception, and session-seed repair resume across `scripts/deployDsh.js` and `scripts/dsh-runtime/index.mjs`.*
+*Order-independent step envelope decoding, zero-LLM mechanical interception, and session-seed repair resume across `hooks/workflowEnvelope.js`, `scripts/dsh/compileBundle.js`, and `scripts/dsh-runtime/index.mjs`.*
 
-- **Header ordering and peel passes**: The compiled DSH `agent()` preamble preserves any leading `<!--mitosis-io:...-->` or `<!--mitosis-thread:...-->` line ahead of injected `[Specialist role: ...]` and `[Tool boundary]` notices, then prepends `<!--mitosis-preset:<presetId>-->` (resolved from `opts.agentType` or inferred from `opts.disallowedTools` into `mitosis-wf-ro`, `mitosis-wf-write`, `mitosis-wf-exec`, or `mitosis-wf-worker`) and `<!--mitosis-disallow:<dshToolsCsv>-->`. `installSubagentPresetRouter` peels up to four leading `preset`, `disallow`, and `thread` lines before checking `parseMechanicalOpHeader(text)` for in-process `executeMechanicalOp` short-circuiting.
+- **Header hoisting, framing & order-independent decoding**: `encodeStepEnvelope` and `decodeStepEnvelope` (`hooks/workflowEnvelope.js`) treat the envelope header block as the maximal contiguous prefix of distinct, syntactically valid `<!--mitosis-(preset|disallow|thread|io):...-->` lines at offset 0 (rejecting cyclic or `__proto__`-bearing JSON payloads via `inspectIoGraph` and inserting a blank-line frame separator whenever a raw body itself begins with `<!--mitosis-`). In compiled DSH workflows (`compileWorkflowsForDsh` in `scripts/dsh/compileBundle.js`), the sandboxed preamble peels any inner leading headers (`__peelInnerEnvelope`), hoists them alongside `<!--mitosis-preset:<presetId>-->` and `<!--mitosis-disallow:<dshToolsCsv>-->` above `[Specialist role: ...]` and `[Tool boundary]` lines, and fails closed if an unregistered `opts.agentType` is passed. `installSubagentPresetRouter` decodes the envelope in one pass and short-circuits valid `ioPayload` operations directly to `executeMechanicalOp`.
 - **Why thread-seed resume exists**: DSH `workflow-ptc` disposes each `agent()` handle immediately upon turn completion, unregistering the child session before a later workflow phase (such as `Verify` in `workflows/repowiki-sync.js`; see [Multi-Session Effort & RepoWiki Lifecycle](../workflows/effort-and-wiki-lifecycle.md)) runs deterministic validation. Without seed capture, a repair wave would spawn a blank subagent that lost every source file read in Turn 1 and paid full input tokens for repeated setup context.
-- **Turn 1 capture & Turn 2 `<!--mitosis-thread-context-->` cut**: When a prompt carries `<!--mitosis-thread:<key>-->` (`1..200` chars) and finishes with `stopReason === 'completed'`, `installSubagentPresetRouter` snapshots the child session events up through the last balanced `turn/end` event (`completedTurnPrefix`) into `THREAD_SEEDS_BY_PARENT` under `(parentKey, threadKey)` (bounded to 16 parent runs, 64 threads per parent, and a 15-minute TTL, and evicted via `clearThreadSeedsForParent` when `mitosis_workflow` exits). On a bounded repair turn, `workflows/repowiki-sync.js` places the `VALIDATION REPAIR REQUIRED` error delta before `\n<!--mitosis-thread-context-->\n` and the full first-turn prompt after it:
+- **Turn 1 capture & Turn 2 `<!--mitosis-thread-context-->` cut**: When a prompt wrapped with `withThreadHeader(threadKey, prompt)` finishes with `stopReason === 'completed'`, `installSubagentPresetRouter` snapshots the child session events up through the last balanced `turn/end` event (`completedTurnPrefix`) into `THREAD_SEEDS_BY_PARENT` under `(parentKey, threadKey)` (bounded to 16 parent runs, 64 threads per parent, and a 15-minute TTL, and evicted via `clearThreadSeedsForParent` when `mitosis_workflow` exits). On a bounded repair turn, `workflows/repowiki-sync.js` places the `VALIDATION REPAIR REQUIRED` error delta before `\n<!--mitosis-thread-context-->\n` and the full first-turn prompt after it:
   ```text
   <!--mitosis-thread:repowiki:/repowiki/quickstart.md-->
   VALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:
@@ -87,9 +88,9 @@ sequenceDiagram
   <!--mitosis-thread-context-->
   Author ONLY the single repository wiki page /repowiki/quickstart.md on disk at: ...
   ```
-  When `getThreadSeed(parentKey, threadKey)` hits, `installSubagentPresetRouter` truncates everything from `\n<!--mitosis-thread-context-->\n` onward (plus redundant `[Specialist role: ...]` / `[Tool boundary]` lines), binds the cached seed in `PENDING_RESUME_SEEDS` to a reserved UUID `childId`, and routes activation through the registered `mitosis-resume` subagent provider. On hosts without `registerProvider` (such as Claude Code) or on a cache miss, the HTML comments stay inert and the worker receives the complete self-contained prompt below `<!--mitosis-thread-context-->`.
+  When `getThreadSeed(parentKey, threadKey)` hits and `env.dynamicPromptBeforeCut` is non-empty, `installSubagentPresetRouter` calls `stripThreadContextSection(env.body, { resumed: true })` (`hooks/workflowEnvelope.js`) to drop the static suffix after the cut while preserving leading `[Specialist role]` / `[Tool boundary]` lines, binds the cached seed in `PENDING_RESUME_SEEDS` to a reserved UUID `childId`, and routes activation through `mitosis-resume`. On hosts without `registerProvider` (such as Claude Code) or on a cache miss, `stripThreadContextSection(..., { resumed: false })` removes only the cut marker line so the worker receives the complete self-contained prompt.
 
 ## Verification Entry Points
 
-- **Static compiler & portable schema check**: `node scripts/validateWorkflows.js` (whole `workflows/` directory JSON report) or `node scripts/validateWorkflows.js --file workflows/<name>.js`.
-- **Contract & replay-determinism suites**: `tests/workflowContracts.test.js` (portable schema subset, VM sandbox isolation, and async-jitter replay across all five workflows), `tests/dshRuntime.test.js` and `tests/dshDeploy.test.js` (header peeling, zero-LLM `<!--mitosis-io:...-->` interception, and `<!--mitosis-thread:...-->` session-seed resume), and `tests/workflowMechanicalIo.test.js` / `tests/repowikiEngine.test.js` (closed `ALLOWED_OPS` and `hooks/repoSandbox.js` confinement).
+- **Static compiler, prelude parity & portable schema check**: `node scripts/validateWorkflows.js` (whole `workflows/` directory JSON report) or `node scripts/validateWorkflows.js --file workflows/<name>.js`.
+- **Contract & replay-determinism suites**: `tests/workflowEnvelope.test.js` and `tests/workflowValidation.test.js` (envelope codec framing, untrusted body resistance, and canonical prelude parity), `tests/workflowContracts.test.js` (portable schema subset, VM sandbox isolation, and async-jitter replay across all five workflows), `tests/dshRuntime.test.js`, `tests/dshDeploy.test.js`, and `tests/dshHostContract.test.js` (DSH envelope routing, strict `Agent` Proxy, and real `@deepseek-ai/*` host integration), and `tests/workflowMechanicalIo.test.js` / `tests/repowikiEngine.test.js` (closed `ALLOWED_OPS` and `hooks/repoSandbox.js` confinement).

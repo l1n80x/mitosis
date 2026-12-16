@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5a4791cb98b4f71a57ae1f258a939b0cbb6763321b87acf96333122ab756d4cc",
+  "pageVersion": "sha256:79e7959e1d3ed16769c7259258cb048c3ca0502381a73dcf970cc147e0f2c022",
   "claims": [
     {
       "id": "clm_2a9127b42c2d7a18",
@@ -64,29 +64,29 @@
     },
     {
       "id": "clm_f0a96bf4d24c49da",
-      "statement": "buildAuthorPrompt in workflows/repowiki-sync.js tags per-page Author and Verify repair prompts with <!--mitosis-thread:repowiki:<path>--> and <!--mitosis-thread-context--> so DSH's subagent router resumes the original wiki-writer's cached session seed with only the validation error delta during the single bounded repair wave rather than cold-spawning.",
+      "statement": "buildAuthorPrompt in workflows/repowiki-sync.js wraps per-page Author and Verify repair prompts via canonical withThreadHeader and <!--mitosis-thread-context--> so DSH subagent routing (scripts/dsh-runtime/index.mjs and hooks/workflowEnvelope.js) resumes the original wiki-writer cached session seed with only the validation error delta during the single bounded repair wave rather than cold-spawning.",
       "evidence": [
         {
-          "resource": "repo://workflows/repowiki-sync.js#L441-L447",
-          "version": "repo-lines-v1:441:447:sha256:b06f68499eec3f126a4087322747095633bf367145990e28e7c6172480e5f05f:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:984f7f9cada81f709aeee21f97126f216e6c839149fc819dfa6b48d816a7657c"
+          "resource": "repo://workflows/repowiki-sync.js#L463-L474",
+          "version": "repo-lines-v1:463:474:sha256:0253ba2492b6fef82d79fa7d01b26691ce536bedc840262602bfc0eac4c8988d:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:1c8cb220bf625fec802b0bc658f13e9db67180abb5db4a7430f46c5cb19c30ed"
         },
         {
-          "resource": "repo://workflows/repowiki-sync.js#L592-L624",
-          "version": "repo-lines-v1:592:624:sha256:42089d2eb1c363a805124e9835c64e6483aa83f44f54c433ec0b46340124c62a:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:56db21b9aef6e88b3c2f42a7a9e4cb001f92ae656775427c041918d5a670bf45"
+          "resource": "repo://workflows/repowiki-sync.js#L616-L648",
+          "version": "repo-lines-v1:616:648:sha256:42089d2eb1c363a805124e9835c64e6483aa83f44f54c433ec0b46340124c62a:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:56db21b9aef6e88b3c2f42a7a9e4cb001f92ae656775427c041918d5a670bf45"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L459-L472",
-          "version": "repo-lines-v1:459:472:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L445-L476",
+          "version": "repo-lines-v1:445:476:sha256:ef0db789a34c8d74ba32603f60c4231af1321bd1ce1da24bca398a7d445226ce:ctx:2ecf7ee5d8e4646489d26630bdab271909b6423f271110a1e1dd2fa7fa1e5645:e663ef19640939b62996044051b1ed94bc4e85766a30052ffa9949b8f8a6cb5b"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L501-L512",
-          "version": "repo-lines-v1:501:512:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L490-L501",
+          "version": "repo-lines-v1:490:501:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T03:44:55.851Z"
+    "at": "2026-12-16T10:44:25.542Z"
   }
 }

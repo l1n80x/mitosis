@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:1a823eb4dcad4762fcbeacaf777a724242ddab56e3ba8700e32ee29ca52891ad",
+  "pageVersion": "sha256:f0f932b6ff06339448105f830eb2ce0a6967c75e8db03e60f28bc3c37f2ffdc7",
   "claims": [
     {
       "id": "clm_002356a30a70fd23",
@@ -14,7 +14,7 @@
     },
     {
       "id": "clm_8092e20a8db582e0",
-      "statement": "scripts/surfaceCatalog.js defines the 5 expected workflows (improve, spec-compliance, audit-context, validate-patch, repowiki-sync) and 13 expected specialist agents shared by scripts/checkBundle.js and scripts/deployDsh.js.",
+      "statement": "scripts/surfaceCatalog.js defines the 5 expected workflows (improve, spec-compliance, audit-context, validate-patch, repowiki-sync) and 13 expected specialist agents shared by scripts/checkBundle.js, scripts/deployDsh.js, and scripts/dsh/compileBundle.js.",
       "evidence": [
         {
           "resource": "repo://scripts/surfaceCatalog.js#L9-L15",
@@ -23,12 +23,16 @@
         {
           "resource": "repo://scripts/surfaceCatalog.js#L34-L48",
           "version": "repo-lines-v1:34:48:sha256:9e6cb7f53c5cf8cf54209c3f89b25b8eb4882fb5965bbe9511330eefef3cb9b0:ctx:b1d41b600e2d6dab394cf655dd1894c9fd96ef35ab19ee6ec08c3ff7e1bfabdb:70ab204247850d9371ea27c2b82e1ad3e46020b0ad440e515af73cd425fe746b"
+        },
+        {
+          "resource": "repo://scripts/dsh/compileBundle.js#L14-L18",
+          "version": "repo-lines-v1:14:18:sha256:c3dd7ffdbe919031f6fa6916042ef3bcdf29cf956484890ec9b8f09891ae7820:ctx:a44aeb5b88bdb9b2ca522678a035e87dcd4ca7e421b56cb35938f65ae5047856:cecd86415538a26bf9b56329cf088012c4994bd30871cd50dd48dd2568041f97"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T03:44:55.851Z"
+    "at": "2026-12-16T10:44:25.542Z"
   }
 }

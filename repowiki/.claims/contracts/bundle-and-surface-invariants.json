@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:bcc23eb18c5836b493f5ce47d81db7ed602a620006de5ed7d06267d5062d2eff",
+  "pageVersion": "sha256:4383f97c4df837675e13025bcc90157310ef51f05840290a130c89bbd3026537",
   "claims": [
     {
       "id": "clm_4693ec12f357f9be",
@@ -11,8 +11,8 @@
           "version": "repo-lines-v1:50:59:sha256:a419c9577dd5dc588255afb9fb4e21721da327009da4b5d3d11976ac14ab2b15:ctx:f2ac6792bace01660a18c5e32adbd88d607d5f482fe42a22a41017f4a7dfdfdc:bcc07504e9114aa81b49d66de0aa49d8ead7c6d9bd7eb481fa016c831eaca214"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L2097-L2117",
-          "version": "repo-lines-v1:2097:2117:sha256:86d54e4ada7fe281398b971361abd6fc15952916a1288cb8906855309faf5e93:ctx:6b9532b2329d78138a96fbe10eda1b61fc61f37c27636b4af06fe98f6025cd80:501e2cdc95782b74335726fbf0827f1ce59308f74392000bc3281a200d129265"
+          "resource": "repo://scripts/checkBundle.js#L1183-L1203",
+          "version": "repo-lines-v1:1183:1203:sha256:86d54e4ada7fe281398b971361abd6fc15952916a1288cb8906855309faf5e93:ctx:6b9532b2329d78138a96fbe10eda1b61fc61f37c27636b4af06fe98f6025cd80:501e2cdc95782b74335726fbf0827f1ce59308f74392000bc3281a200d129265"
         }
       ]
     },
@@ -35,16 +35,16 @@
           "version": "repo-lines-v1:31:31:sha256:7e16008a537419c548457966326caf5a1fef6d356442b60f5dc5ec9cf0997561:ctx:96beed588aa7d599f920d670d3a23c388c6e26124d603f58203f021b9cbb7e1e:d05c309c06bd0f28c78658ae219eea2feb4528876faa6a6ba864a8f6f9e9d3d1"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L105-L105",
-          "version": "repo-lines-v1:105:105:sha256:92813388778f9b5d6569dd487d19ec42f04741c54a63d3ce7fcc95cfda8de3e9:ctx:6ec982f9e6926b01a5dccb912b65b36ab697965348b196add4ec4174ab782ba6:502b7060bdf27c5a88a1ac036af845f2623932e2316886243621941c67f18e02"
+          "resource": "repo://scripts/checkBundle.js#L106-L106",
+          "version": "repo-lines-v1:106:106:sha256:92813388778f9b5d6569dd487d19ec42f04741c54a63d3ce7fcc95cfda8de3e9:ctx:6ec982f9e6926b01a5dccb912b65b36ab697965348b196add4ec4174ab782ba6:502b7060bdf27c5a88a1ac036af845f2623932e2316886243621941c67f18e02"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L2185-L2205",
-          "version": "repo-lines-v1:2185:2205:sha256:89a4c197e4905ed3c8a2d87ccb912da4ca0b5797055d0027abba02569c426a0c:ctx:a3055d33a99f22176623f22142800c6f35752ca9b14e68246104192bf9497a2d:7ab6eaee72ebea631b4a41a0163274d73169cb243d87ac774efe04e90a3e5a67"
+          "resource": "repo://scripts/checkBundle.js#L1271-L1291",
+          "version": "repo-lines-v1:1271:1291:sha256:89a4c197e4905ed3c8a2d87ccb912da4ca0b5797055d0027abba02569c426a0c:ctx:a3055d33a99f22176623f22142800c6f35752ca9b14e68246104192bf9497a2d:7ab6eaee72ebea631b4a41a0163274d73169cb243d87ac774efe04e90a3e5a67"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L2297-L2308",
-          "version": "repo-lines-v1:2297:2308:sha256:e4224e461f419fdf38a99c605d997b8f24f0e047b1ac6b04fd03fbfbf4647698:ctx:1e72af2e39cc3bd61b3c1dbff758ab950d444ab2077c9e8889d797a09a572dfa:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286"
+          "resource": "repo://scripts/checkBundle.js#L1383-L1394",
+          "version": "repo-lines-v1:1383:1394:sha256:e4224e461f419fdf38a99c605d997b8f24f0e047b1ac6b04fd03fbfbf4647698:ctx:1e72af2e39cc3bd61b3c1dbff758ab950d444ab2077c9e8889d797a09a572dfa:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286"
         }
       ]
     },
@@ -57,14 +57,36 @@
           "version": "repo-lines-v1:17:29:sha256:65487e2b6171d242ea4669b0bcb8c76e087fcde3faadc7b126594b7cdc34683b:ctx:1673b3e6f56c0cda4ce5f106981ab1cfd0646c0fcf4d54fdd4ecba4cbdfc7b2b:362ec1090f1cc95f5630dffce5b7cca1217797c862302d68d1e652f34cefea04"
         },
         {
-          "resource": "repo://scripts/checkBundle.js#L2369-L2382",
-          "version": "repo-lines-v1:2369:2382:sha256:3f29c77accc85006e43d0bde3aa33d99f7ad14ed32ca921171bc3ab7565176de:ctx:f04c86d5c20b42e5868f6cb7fc97fe38e788bc067af7aad815e8a48ac662334d:669030bfedaa5b6f77a4caf9e221b56be2055fcec3a895bc9c68f9622097b6cb"
+          "resource": "repo://scripts/checkBundle.js#L1455-L1468",
+          "version": "repo-lines-v1:1455:1468:sha256:3f29c77accc85006e43d0bde3aa33d99f7ad14ed32ca921171bc3ab7565176de:ctx:f04c86d5c20b42e5868f6cb7fc97fe38e788bc067af7aad815e8a48ac662334d:669030bfedaa5b6f77a4caf9e221b56be2055fcec3a895bc9c68f9622097b6cb"
+        }
+      ]
+    },
+    {
+      "id": "clm_caa87c198cdbdc12",
+      "statement": "scripts/lib/frontmatter.js provides the shared zero-dependency frontmatter and YAML codec (parseFrontmatterYaml, splitFrontmatterDocument, stripFrontmatter, dumpYaml, dumpYamlNode) consumed by scripts/checkBundle.js, scripts/dsh/compileBundle.js, and scripts/dsh-runtime/index.mjs.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/lib/frontmatter.js#L1082-L1088",
+          "version": "repo-lines-v1:1082:1088:sha256:a1a6f8517c08bcb969b10605c11487312c5e9cf780aafb73222232a4e91f3452:ctx:715213aaac6da8199a69db5b570b64c04136b95d4fa4546d6c8d2fd6866858a8:38ac34a10ca81a6fe0bbcb9ce047f515bb2bca7d303573db8f3e2c020ad0e56e"
+        },
+        {
+          "resource": "repo://scripts/lib/frontmatter.js#L1300-L1306",
+          "version": "repo-lines-v1:1300:1306:sha256:33dcfb4ab4309a004e40ddb53c04fc892085879e524a3485fcd37dce6d0619be:ctx:0692d6dc99b9e2dab6070e9b1a77e175152de25f662050287908faede944007e:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L12-L12",
+          "version": "repo-lines-v1:12:12:sha256:f1ba47171f326bfa8f3c83fcb6c21ee9039513fbd0f16926ad727f2aff32c42a:ctx:b47cdfba016c945650bbb084a0fd024c18f618bf8a16d9f10ce01035c3fd6002:f91e2a3080f56b0cb12e1066db9c951c1603230a275e2b15a97b680c7aacc8d9"
+        },
+        {
+          "resource": "repo://scripts/dsh/compileBundle.js#L13-L13",
+          "version": "repo-lines-v1:13:13:sha256:c4cc99dbb853f40bfd2f13ff23591626e246972d8d1a4af2a74aec30f28d8fdd:ctx:2ec002738ef01a32e0b73bdee789a15077fdbb97bd11bb960e1bff3cd28b8e2e:15d13d60a51a40329865fc5d74f56b0b7a742a102aa99ca55774e35e2a35a52f"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T03:44:55.851Z"
+    "at": "2026-12-16T10:44:25.542Z"
   }
 }
