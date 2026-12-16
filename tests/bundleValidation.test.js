@@ -506,3 +506,21 @@ test('surfaceCatalog unifies EXPECTED_AGENTS/WORKFLOWS and ROLE_IDENTITY_SKILLS 
   assert.match(summary.toolDescription, /2 deterministic Mitosis multi-agent PTC workflows \(audit-context, improve\)/);
   assert.equal(summary.workflowParamDescription, 'Mitosis workflow to run: audit-context | improve.');
 });
+
+test('checkBundle re-exports parseFrontmatterYaml from scripts/lib/frontmatter and syntax-checks scripts/lib/*.js', (t) => {
+  const checkBundleMod = require('../scripts/checkBundle');
+  const frontmatterMod = require('../scripts/lib/frontmatter');
+  assert.equal(checkBundleMod.parseFrontmatterYaml, frontmatterMod.parseFrontmatterYaml);
+
+  const dir = sandbox(t);
+  const bundle = buildBundle(root, path.join(dir, 'lib-syntax-bundle'));
+  fs.writeFileSync(path.join(bundle, 'scripts', 'lib', 'broken.js'), 'const x = ;\n', 'utf8');
+
+  const res = checkBundle(bundle);
+  assert.equal(res.ok, false, 'checkBundle must fail when scripts/lib/*.js has a syntax error');
+  assert.ok(
+    res.errors.some((e) => e.includes('scripts/lib/broken.js') && e.includes('Node syntax check failed')),
+    `expected scripts/lib/broken.js syntax error, got: ${res.errors.join('\n')}`
+  );
+});
+
