@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b81964bfba54ba85b265ba5f5bcda09138fe2444a4bf01a577dbc7dfa08b6625",
+  "pageVersion": "sha256:8a2e2e5c14ecd91ea7c498cc81b461b59071058a11faf963b2595d1fee2323f9",
   "claims": [
     {
       "id": "clm_ebeebab419b7ee58",
@@ -43,10 +43,68 @@
           "version": "repo-lines-v1:177:183:sha256:de580691b3825e131bfc9fcf15dde107b2280c89891f8adacb7423b425f79072:ctx:a01bf2a568dbf62c4e480cb19b8fc3d153c3232dcb75ed5d191b0dc1818c6732:d11ed3d7b38cbc11edd689f85e042ab54e944bf45a8f53c73896498594e838dd"
         }
       ]
+    },
+    {
+      "id": "clm_60faf986204c2985",
+      "statement": "scripts/validateWorkflows.js enforces a portable Claude Code and DSH workflow-ptc JSON Schema subset on *_SCHEMA constants and agent(..., { schema }) options, restricting keywords to ALLOWED_SCHEMA_KEYWORDS, requiring root type: 'object' with plain-object properties, rejecting type arrays and tuple items arrays, and requiring nullable types to use oneOf without combining type and oneOf on the same node.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L836-L881",
+          "version": "repo-lines-v1:836:881:sha256:eaf5d5dc583cde1bb3e6ca155431e3c6468ace1bf020cb2f27de40b6921b7787:ctx:5105ddf0ef07aab28b30a6c32db3130bc325d3d43f68fba53b8173dd6a5a3d10:2e4f5cd0a9468dc1cfe873c5cffb98ddc606f0dea2a0560b8f72041c3ee30325"
+        },
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L911-L944",
+          "version": "repo-lines-v1:911:944:sha256:b30faeecddeb7d7af70f93c48448178714f81fbf90162777aebcc9a1fe27a7c9:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:45a1c053b5f02ba87aceb16694bd956d5c930cce624acf4177a2c6a72b60aeb8"
+        },
+        {
+          "resource": "repo://scripts/validateWorkflows.js#L1508-L1514",
+          "version": "repo-lines-v1:1508:1514:sha256:acac23ed8f1fb484d84f88cf9f54b224779384da98fc77bc5e8e2edc78fb8d8c:ctx:dc70eb5fe77fcd8f57298fac2c215ffea1f4ea69be1a82e3332d2d63b9d9e893:7df490f04e0ce1f427d416b480e759a688d536992e23bdc3792da80cdf59d31b"
+        }
+      ]
+    },
+    {
+      "id": "clm_d4f6089b1c611329",
+      "statement": "scripts/deployDsh.js wraps compiled DSH workflow agent() calls with leading <!--mitosis-preset:...--> and <!--mitosis-disallow:...--> headers ahead of preserved <!--mitosis-io:...--> or <!--mitosis-thread:...--> lines, and installSubagentPresetRouter in scripts/dsh-runtime/index.mjs peels those headers before intercepting <!--mitosis-io:...--> operations in-process via executeMechanicalOp without spawning an LLM subagent.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/deployDsh.js#L878-L894",
+          "version": "repo-lines-v1:878:894:sha256:d196438090652b78e73a31ba813faf0f6366652062b493d0b3cc735ad0f9fafe:ctx:2cc5a361042f73cae9a54dc848dabc63cb925f47c6efae892bb71167beb95912:795f6bd0583e53e83fa70191113d3872da27fd557aa0778ea7dfc47d9ec45bda"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L361-L407",
+          "version": "repo-lines-v1:361:407:sha256:b1970d54c5f61085d5122fa082a42aed3d96ca90f0518c03020eb06680134cfe:ctx:1cb540aecc973d5cbe98346e17a0b31a8445d4fb3a4a7c03ef1e769a0d9d2119:abfd449ed2e775678f0f7fc2d4bcfeb40cb8d490602edeea259f1b9d6947c663"
+        }
+      ]
+    },
+    {
+      "id": "clm_590e51d056c5f461",
+      "statement": "When a subagent prompt carries <!--mitosis-thread:<key>-->, scripts/dsh-runtime/index.mjs caches its completed event prefix through the last turn/end event per parent workflow run and, on subsequent turns containing <!--mitosis-thread-context--> (such as workflows/repowiki-sync.js Verify repairs), strips the repeated static prompt suffix and resumes from the cached seed via the mitosis-resume provider before clearing parent seeds at workflow exit.",
+      "evidence": [
+        {
+          "resource": "repo://workflows/repowiki-sync.js#L441-L450",
+          "version": "repo-lines-v1:441:450:sha256:3661b0f01d058b0f5e20a4c8124af66a870b0444950587cb962eebf0208b7c7e:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:ed3e06f7d4e204576ef067b1868576d09f5b3974dfcf4a6ff758f54f7115fc21"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L71-L100",
+          "version": "repo-lines-v1:71:100:sha256:f5a889d753ee163fe7e7fadc26da0cb84f58f618bffce9134691be1d69c76c61:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:bdb76b4b62adf11359c226c839deb3bb9eb782d66abfa0bde3375c42fa6a3626"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L409-L422",
+          "version": "repo-lines-v1:409:422:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L451-L462",
+          "version": "repo-lines-v1:451:462:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L611-L615",
+          "version": "repo-lines-v1:611:615:sha256:03361f93caffe4334a8a4ba7751169bced88d385a49fc1c5c41b6eae3b9f1f5f:ctx:751cbad98b344c253ca71200ad8f66bcb2fe7541b4a545716d97ef3297de1998:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T09:41:05.226Z"
+    "at": "2026-12-16T02:41:39.518Z"
   }
 }

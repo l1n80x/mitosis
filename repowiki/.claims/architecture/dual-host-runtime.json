@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6b6c25f5af11590e62ccaa4084c0861d8b12b8d4d0f83552c4557c6f95318d73",
+  "pageVersion": "sha256:3afee86e702ddbf46f58be10414f0395120f9c41347d5333f31336f95962b4eb",
   "claims": [
     {
       "id": "clm_4c754e28c87c8754",
@@ -24,21 +24,95 @@
     },
     {
       "id": "clm_b96d55052babf460",
-      "statement": "materializeDshRuntimeFiles in scripts/deployDsh.js writes bundle-config.json and copies real syntax-checked ESM modules from scripts/dsh-runtime/ into the deployed @local/dsh-mitosis bundle.",
+      "statement": "materializeDshRuntimeFiles in scripts/deployDsh.js writes bundle-config.json (including presetAllowedToolsMap, presetHeldSkills, heldSkillsDir, workflow metadata, and resolved @deepseek-ai/* imports) and copies real syntax-checked ESM modules from scripts/dsh-runtime/ into the deployed @local/dsh-mitosis bundle.",
       "evidence": [
         {
-          "resource": "repo://scripts/deployDsh.js#L348-L391",
-          "version": "repo-lines-v1:348:391:sha256:8536c00ddeac2265c99dbd471cf4322e312cb952aa64391966fb8392a440ca0e:ctx:a602a7461fd6faea724458741a810139732da57786c5e606a893d56e5fd94c40:3b69aa476b8ae7c8e3ad167475fd55d4cc7883325c75760a099377be8501d02e"
+          "resource": "repo://scripts/deployDsh.js#L348-L397",
+          "version": "repo-lines-v1:348:397:sha256:8c9f039543ceb44532f6409071b22622269cd63538407cecbd9cc1d2140ecbd0:ctx:a602a7461fd6faea724458741a810139732da57786c5e606a893d56e5fd94c40:96e1a03d2d66d147a193e059471f8d413a83160e59a1ed36ec75142db6f58b80"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L10-L30",
-          "version": "repo-lines-v1:10:30:sha256:0cf47b2dd0fa6bb42d76c7ec2f43131c60b65f23cac05b6d0350c335c5b480d0:ctx:38aac2cf696b993113f5ce6843e0b8424474df48053558141463b6fa5eb1cd3a:e41cad20a4ab2dd02848cb02985fb14ea5fd824e7afe6338f03c9ff7cb7a470c"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L10-L45",
+          "version": "repo-lines-v1:10:45:sha256:4f04bedc804d1eab50ff00f6fdb3316b5634f1535cfdc8e64255af3e439c4370:ctx:38aac2cf696b993113f5ce6843e0b8424474df48053558141463b6fa5eb1cd3a:3bc55d1c37fb12ca1de3c33eba7421aa4e9ac6e547ebbb02488862359481f007"
+        }
+      ]
+    },
+    {
+      "id": "clm_28d9bccf9b1c068c",
+      "statement": "scripts/deployDsh.js validates agent frontmatter held skills via parseHeldSkills and records presetHeldSkills and heldSkillsDir in bundle-config.json rather than inlining skill Markdown into preset personas, while scripts/dsh-runtime/index.mjs injects each held skill as a <skill_content> skill-invocation startup user message when a non-internal specialist subagent is created.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/deployDsh.js#L517-L535",
+          "version": "repo-lines-v1:517:535:sha256:989f9df16f0d3c3a5bec3e97f0e8bf0fcffc5ff638dcf8871e649b157255e040:ctx:d496f50054f39b38a7fa2d2211bada28eb6f5af392d407bdb4308cf849329496:f95920b1292ceef0811812bc88b0e1f7472b73b69cebeb0695d9c1fe502f05da"
+        },
+        {
+          "resource": "repo://scripts/deployDsh.js#L957-L963",
+          "version": "repo-lines-v1:957:963:sha256:45c00c36b5f0bbd07d0e847d64f5857bdf7cf6cbfb7956473842d6c55207c6ba:ctx:cf223db7148264809cb407970f640fced527206127d91847edadeea8ac65a9d1:e959d394866c59f5e9ad0f61ed940841b7fbbc64d6df89f939b510f75c2a4fae"
+        },
+        {
+          "resource": "repo://scripts/deployDsh.js#L1246-L1258",
+          "version": "repo-lines-v1:1246:1258:sha256:b3fd4192df5b7b11c9e4f927f0a9121a0ec10c27e130899344f4509abdde8988:ctx:6e447f18399dba0595d3ad17cf095b34f6d5e305fe17521368df85906c62ea7e:b522b2b267ad0594e63428b305740667b2758184bff78115599cfc5fcb23ea22"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L182-L214",
+          "version": "repo-lines-v1:182:214:sha256:2bfc9c65d07cf393f4db58c219145dbfbc3340116c35ada45dae782a9f5cbe01:ctx:4bf1577a98cca505a43d0b822f3101aa7e63baa9914237efd95d124a3f5db0af:8c13b5f054d689b74c787b4580708852ad8b842100d9151a666ff1641f8fe064"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L678-L690",
+          "version": "repo-lines-v1:678:690:sha256:b64617fd43c864b94f9a1f62e6b36afc7942d326780d8922ee6cc450cd8b14b4:ctx:b7d4dbdd3f636c58a57a2f06851792763af40072eff6908304450f7cbcbd5c8e:59f585d6c90a02a5f0365c9d1a6cb7360c14aa03be7733855f1b986532eba14d"
+        }
+      ]
+    },
+    {
+      "id": "clm_d0541752d4c9f718",
+      "statement": "installSubagentPresetRouter in scripts/dsh-runtime/index.mjs captures completedTurnPrefix via liveChildRef before subagent disposal for <!--mitosis-thread:<key>--> activations and routes subsequent <!--mitosis-thread-context--> repair turns through the mitosis-resume SubagentProvider with repeated static prompt context stripped, clearing parent seeds when mitosis_workflow settles.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L71-L116",
+          "version": "repo-lines-v1:71:116:sha256:5211813e8ddc54a379b70cf6fc19226a32208ee309ebd911faa885a71a1e867e:ctx:f793687aca9d73f2fdc0f1f840b25f9f67df885ca1c750973bfec5ef3d756284:2b12ffec94e706df005b8e8a1dfff14d681a9f6b0bfc02b179f226f1252b314d"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L316-L334",
+          "version": "repo-lines-v1:316:334:sha256:696591eab67cbfc63e93cbb3fc269fab69dba774fdabee557e55bfae6eaf70c5:ctx:b161271405af5864812723812efd33c59ffdcf10cf176cf4a8df6e9526414ab7:f785a8ae2aaffc7c7c689148cac3109d705d080be4c7351f6b770d93d1aa5620"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L408-L422",
+          "version": "repo-lines-v1:408:422:sha256:7bc0f83e7e439378399cd84133a2682dfd49cde4d482030475d3cc49c928bb42:ctx:403377cb8c29b50d66bfd4dae276098deda0aaf6961577a49b4b42125918cdc1:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L445-L462",
+          "version": "repo-lines-v1:445:462:sha256:e16bf8d465d9ca1be74caa38d9a28d25b24df1e03149827dd5b1c12f9e12ed11:ctx:5da56d9f259c825d488f7e5184ef212c3963f586ec6d444bc89f45bf43b7ca7f:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L567-L615",
+          "version": "repo-lines-v1:567:615:sha256:fce2f238d7c33ab6c9f71e534b784ba8113d5c2c75622f4b3d16a55f2b9e6b6c:ctx:b6f6341a61859ceb828b9c808acec3de71d6d40129367408c3c1c07e1a0e9375:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+        }
+      ]
+    },
+    {
+      "id": "clm_022dc2ad86f64265",
+      "statement": "scripts/dsh-runtime/index.mjs executes PreToolUse guards, lifecycle hooks, PostToolUse syntax diagnostics, and root mitosis_workflow registration in-process inside a root cordis:group (mitosis-realm) with isolated workflowEngine, while scripts/deployDsh.js omits subprocess hooks-realm rows and keeps all PresetTree plugins free of @local/dsh-mitosis/* subplugins for clean root Loader HMR.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L263-L287",
+          "version": "repo-lines-v1:263:287:sha256:c0de340bb1be8c408ea483b8be0dbeb0e8a08ad6a45fd512bc6f0403a279854a:ctx:a3789d92062d4e814e1cb8d7ade9aed420668df2a341f8974402892afebbcb21:176e6ddf082ce6edb70504ee8f0e09bae1023e0a6499a20ee2662a9d40b4d55e"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L629-L738",
+          "version": "repo-lines-v1:629:738:sha256:acde70d365943dc5e46d00f17100879a3f3c057d541654c6ec7837b9e98c0a79:ctx:f98830915c5cf06be0ee762ae6cc8fa2f263f0a4557cfba383820d56dfaff96f:33d85688906f98dbee33b8907addf8211a7e333828d186d409d210b506d2b5d8"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L815-L818",
+          "version": "repo-lines-v1:815:818:sha256:d9fef891324036a9336429282b8af45e3bac4b1b7dc548d200be4d2d71574d75:ctx:da91428e921f4ecde259f733821111b9f319abcd5b3ac020041f0558b1681d6b:ec9f2403593e5a14b71a10c1dc421e5ba1a50dc2b2a89057b345ab45385d0674"
+        },
+        {
+          "resource": "repo://scripts/deployDsh.js#L1264-L1299",
+          "version": "repo-lines-v1:1264:1299:sha256:9a8e22edd8186e1cf6aa634ef0b4ad08ca813861198997d8b89405211b9fdb64:ctx:711c1628d62bdf05e840814d068cae974a7a33febb1bc82aa25cfbb144acd747:cfd237987c57489758536c4d09f2250f6980f7d4cabc96e472a9596329c59ba7"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T09:41:05.226Z"
+    "at": "2026-12-16T02:41:39.518Z"
   }
 }

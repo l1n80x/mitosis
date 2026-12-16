@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:3af512181aa521122f2c0dc360a76ab6814230c068fece2033547214e6451973",
+  "pageVersion": "sha256:5a4791cb98b4f71a57ae1f258a939b0cbb6763321b87acf96333122ab756d4cc",
   "claims": [
     {
       "id": "clm_2a9127b42c2d7a18",
@@ -14,11 +14,15 @@
     },
     {
       "id": "clm_cb6faabd7ad7e2d3",
-      "statement": "skills/work/SKILL.md Gate advances localized Round-1 Blocking findings to Landing and folds them into the next sequential implement ticket during Redraw when the current ticket tests pass.",
+      "statement": "When commits are authorized and controller-run tests pass, skills/work/SKILL.md Gate advances localized Round-1 Blocking findings to Landing and folds them with their paths into the next sequential implement ticket during Redraw.",
       "evidence": [
         {
-          "resource": "repo://skills/work/SKILL.md#L135-L144",
-          "version": "repo-lines-v1:135:144:sha256:ede90e0c40c5c192e8a0b90cd2dc479ad5ba67712242182acacdc42dc4e4497a:ctx:45d51dfe5e9c7167893f7babe8aba75f2fff51e8b107f2fd9d00342348eeb92a:3b7fd83ff17d358863350f8acdf4997aef66e9c5b2b244af1ad8c96570161cb3"
+          "resource": "repo://skills/work/SKILL.md#L42-L44",
+          "version": "repo-lines-v1:42:44:sha256:4e3ca0842210dfc89e2775ae0d96661606d7923f00fe24de741acdb047f75f61:ctx:abc98a32d76809eb53e219626ef57cb592aeef390935e13da1d9b3c6fc0706a5:19ad321eaee520b0d9a4c7e003279805833bd7a86b9105f8bdb30d3578b3c887"
+        },
+        {
+          "resource": "repo://skills/work/SKILL.md#L129-L133",
+          "version": "repo-lines-v1:129:133:sha256:23ca176de9819619c6590e71c4f67dbe00ea91fbaa17c64bbf988f7e698bddde:ctx:e61742235e408414b49f9510ea68bcab90e86bbb2e0626afdf179b45b382c0d1:9e938575dc1da2128315103cb6f463b57e80adef66d0ae832baf00ef0c9a8ca9"
         }
       ]
     },
@@ -35,10 +39,54 @@
           "version": "repo-lines-v1:185:241:sha256:4de1fc5247bfaba182fc017084fbb1521a8474d57856b6fde6cabafaf46202e2:ctx:db4462d0722fdfc06ba7bfe5c2109e8a3ded647e70cca6815570a9e8315d0d3b:c0a03365db04305013d2854cc4084b965ca5c3f9cf25f3491ae1bf10aaaae972"
         }
       ]
+    },
+    {
+      "id": "clm_fdd1f4fb4f72cf00",
+      "statement": "When /mitosis:ship routes verification gaps or post-fix blocking review findings back onto the effort map and returns to /mitosis:work, /mitosis:work advances ship-created tickets straight to Landing once controller-run tests pass (deferring review to the next ship pass) and re-invokes /mitosis:ship directly upon resolving them, while /mitosis:ship caps ship-to-work returns at one cycle before recording remaining blocking findings as unfixed for handover.",
+      "evidence": [
+        {
+          "resource": "repo://skills/ship/SKILL.md#L33-L37",
+          "version": "repo-lines-v1:33:37:sha256:d8bfebc38138a6bac0078f9b1ea82b1484329a7a31d848c8315d1f89537961d5:ctx:081ef0b9ca4793ed92ba0f62dba924206719c029779d79231c43c5ae013d8f60:867d3426fe30d83377a02f5c112e0bd08e23157acd74225e154cff34c4feeeab"
+        },
+        {
+          "resource": "repo://skills/ship/SKILL.md#L59-L62",
+          "version": "repo-lines-v1:59:62:sha256:dd70ebaf8800e47ef44ca8bad2732c385336a73c5a40b23883003916f25661d0:ctx:1406ae2e5afb3d9373c10940401ef0ad38d9de419086e951a268dc71e9f35528:da9b0b25a6f938a1f9469d770c4b5c4f42a6ed8eb78504fb5f2d52d16c8608e4"
+        },
+        {
+          "resource": "repo://skills/work/SKILL.md#L117-L119",
+          "version": "repo-lines-v1:117:119:sha256:df5e4fc5b831c07def9a3988da4b302499c729d4ab162818ba74b18ef46b379e:ctx:1e0b4f88c5f12cf58e581c5c5f12464d763ffcdb9c720835efd86b1533b28455:20ff5c539725f37d34ab20fb5c009b1263283c1acb9faed588c34060c58c492f"
+        },
+        {
+          "resource": "repo://skills/work/SKILL.md#L182-L183",
+          "version": "repo-lines-v1:182:183:sha256:ae6d0af762513ffc4561c9f312450b6d6c727def5e8084525fa111e2382ff9ed:ctx:342a6206c2d296d77917cc84b48c9512a97f894b08441a9f0e7917d3c67029f7:a273ad2b77332e13fabd47aa28af057d887a2a2b911022be479231cc43b75fd4"
+        }
+      ]
+    },
+    {
+      "id": "clm_f0a96bf4d24c49da",
+      "statement": "buildAuthorPrompt in workflows/repowiki-sync.js tags per-page Author and Verify repair prompts with <!--mitosis-thread:repowiki:<path>--> and <!--mitosis-thread-context--> so DSH's subagent router resumes the original wiki-writer's cached session seed with only the validation error delta during the single bounded repair wave rather than cold-spawning.",
+      "evidence": [
+        {
+          "resource": "repo://workflows/repowiki-sync.js#L441-L447",
+          "version": "repo-lines-v1:441:447:sha256:b06f68499eec3f126a4087322747095633bf367145990e28e7c6172480e5f05f:ctx:8975fdfdcf735b26013d89c0c59a777a83bdaff530e46f587ed990390a9dc2fc:984f7f9cada81f709aeee21f97126f216e6c839149fc819dfa6b48d816a7657c"
+        },
+        {
+          "resource": "repo://workflows/repowiki-sync.js#L592-L624",
+          "version": "repo-lines-v1:592:624:sha256:42089d2eb1c363a805124e9835c64e6483aa83f44f54c433ec0b46340124c62a:ctx:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286:56db21b9aef6e88b3c2f42a7a9e4cb001f92ae656775427c041918d5a670bf45"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L409-L422",
+          "version": "repo-lines-v1:409:422:sha256:a6e0acf38fda02cc892dfb4649d49db2550960910ce10f51927c060c902d9273:ctx:6cb7ae0d67d5ca004bba607b3b7e1d48b0717ebabe297d17f8b8cd4496590ae9:e5a505c472d2ec69e859ea378725e96af05a843f007de9c89e1242235cb38bd2"
+        },
+        {
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L451-L462",
+          "version": "repo-lines-v1:451:462:sha256:085d637ca264a532ae4c79bae4a4b0756e039b4a34b0a781dde68b08028635b7:ctx:0f71ee9e50d322cb952214487cbbdc0b0b95f678bca09bd9abe76494512c517b:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T09:41:05.226Z"
+    "at": "2026-12-16T02:41:39.518Z"
   }
 }

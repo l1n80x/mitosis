@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:520984f112b804e5f7b7d847e252d952b61c97c79bb66bcab674f37fb8aea274",
+  "pageVersion": "sha256:bcc23eb18c5836b493f5ce47d81db7ed602a620006de5ed7d06267d5062d2eff",
   "claims": [
     {
       "id": "clm_4693ec12f357f9be",
@@ -25,10 +25,46 @@
           "version": "repo-lines-v1:6:25:sha256:61944720a6d58d4804746251108d53132feb61227cd3979a7283599bc2379858:ctx:e540169ae0e02fe58c2a8c15bd004c2e6314fb3791980ccb73c5f95a72255dd3:37998184306880600c03342ce6ad9f3ebd3c2a473485b53576dd3ef2a9a70f7e"
         }
       ]
+    },
+    {
+      "id": "clm_84b651337a0f4364",
+      "statement": "scripts/checkBundle.js restricts agents/*.md frontmatter keys to ALLOWED_AGENT_KEYS (name, description, tools, optional color, and optional skills), requires any skills entry to be a non-empty list of existing mitosis:<skill> identifiers outside USER_ONLY_SKILLS, and credits agents holding skills with each held SKILL.md and its direct Markdown links when verifying REQUIRED_RESOURCE_EDGES.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/surfaceCatalog.js#L31-L31",
+          "version": "repo-lines-v1:31:31:sha256:7e16008a537419c548457966326caf5a1fef6d356442b60f5dc5ec9cf0997561:ctx:96beed588aa7d599f920d670d3a23c388c6e26124d603f58203f021b9cbb7e1e:d05c309c06bd0f28c78658ae219eea2feb4528876faa6a6ba864a8f6f9e9d3d1"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L105-L105",
+          "version": "repo-lines-v1:105:105:sha256:92813388778f9b5d6569dd487d19ec42f04741c54a63d3ce7fcc95cfda8de3e9:ctx:6ec982f9e6926b01a5dccb912b65b36ab697965348b196add4ec4174ab782ba6:502b7060bdf27c5a88a1ac036af845f2623932e2316886243621941c67f18e02"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L2185-L2205",
+          "version": "repo-lines-v1:2185:2205:sha256:89a4c197e4905ed3c8a2d87ccb912da4ca0b5797055d0027abba02569c426a0c:ctx:a3055d33a99f22176623f22142800c6f35752ca9b14e68246104192bf9497a2d:7ab6eaee72ebea631b4a41a0163274d73169cb243d87ac774efe04e90a3e5a67"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L2297-L2308",
+          "version": "repo-lines-v1:2297:2308:sha256:e4224e461f419fdf38a99c605d997b8f24f0e047b1ac6b04fd03fbfbf4647698:ctx:1e72af2e39cc3bd61b3c1dbff758ab950d444ab2077c9e8889d797a09a572dfa:840e83f91a7cfc40608a6c0ff2e3e83bcad83abf8d0cff47c2ed4eebf7ff4286"
+        }
+      ]
+    },
+    {
+      "id": "clm_4f83e01a4d2802dc",
+      "statement": "scripts/surfaceCatalog.js defines WORKFLOW_REF_ALLOWED_DOCS and scripts/checkBundle.js rejects direct mitosis:<workflow> references in any scanned document outside that allowlist.",
+      "evidence": [
+        {
+          "resource": "repo://scripts/surfaceCatalog.js#L17-L29",
+          "version": "repo-lines-v1:17:29:sha256:65487e2b6171d242ea4669b0bcb8c76e087fcde3faadc7b126594b7cdc34683b:ctx:1673b3e6f56c0cda4ce5f106981ab1cfd0646c0fcf4d54fdd4ecba4cbdfc7b2b:362ec1090f1cc95f5630dffce5b7cca1217797c862302d68d1e652f34cefea04"
+        },
+        {
+          "resource": "repo://scripts/checkBundle.js#L2369-L2382",
+          "version": "repo-lines-v1:2369:2382:sha256:3f29c77accc85006e43d0bde3aa33d99f7ad14ed32ca921171bc3ab7565176de:ctx:f04c86d5c20b42e5868f6cb7fc97fe38e788bc067af7aad815e8a48ac662334d:669030bfedaa5b6f77a4caf9e221b56be2055fcec3a895bc9c68f9622097b6cb"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-14T09:41:05.226Z"
+    "at": "2026-12-16T02:41:39.518Z"
   }
 }
