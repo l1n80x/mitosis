@@ -166,19 +166,28 @@ const REVIEW_SCHEMA = {
   },
 }
 
-function pathSlug(value, fallback) {
-  const raw = typeof value === 'string' ? value.trim() : ''
-  const clean = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
-  if (!clean) return fallback
-  if (raw.length <= 40 && clean.length <= 40) return clean
+function fnv1aHex(str) {
   let hash = 0x811c9dc5
-  for (let i = 0; i < raw.length; i += 1) {
-    hash ^= raw.charCodeAt(i)
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i)
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
-  const suffix = hash.toString(16).padStart(8, '0')
-  const prefix = clean.slice(0, 31).replace(/-+$/g, '') || fallback
-  return `${prefix}-${suffix}`
+  return hash.toString(16).padStart(8, '0')
+}
+
+function pathSlug(input, fallback) {
+  const raw = typeof input === 'string' ? input.trim() : ''
+  if (!raw) return fallback
+  const parts = raw.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..')
+  const tail = parts.length > 0 ? parts[parts.length - 1] : raw
+  const cleanFull = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  const cleanTail = tail.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  if (!cleanFull) return fallback
+  if (raw.length > 40 || cleanFull.length > 40) {
+    const prefix = (cleanTail || cleanFull).slice(0, 31).replace(/-+$/g, '') || fallback
+    return `${prefix}-${fnv1aHex(raw)}`
+  }
+  return cleanFull
 }
 
 function tokenizeCli(raw) {
@@ -601,8 +610,9 @@ if (planned.planPath !== activeWorkdir + '/plan.json') {
 
 phase('Execute')
 
-const withMechanicalOp = (spec, fallbackPrompt) =>
-  `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+function withMechanicalOp(spec, fallbackPrompt) {
+  return `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+}
 
 const allowedEnvNames = (Array.isArray(planned.allowEnv) ? planned.allowEnv : []).filter(name =>
   /^[A-Za-z_][A-Za-z0-9_]*$/.test(name),

@@ -16,9 +16,13 @@ const {
   runGit,
 } = require('./repoSandbox.js');
 const { handleRepowikiPreflight, handleRepowikiFinalize } = require('./repowikiEngine.js');
+const {
+  IO_HEADER_PREFIX: MECHANICAL_HEADER_PREFIX,
+  HEADER_SUFFIX: MECHANICAL_HEADER_SUFFIX,
+  encodeStepEnvelope,
+  decodeStepEnvelope,
+} = require('./workflowEnvelope.js');
 
-const MECHANICAL_HEADER_PREFIX = '<!--mitosis-io:';
-const MECHANICAL_HEADER_SUFFIX = '-->';
 const ALLOWED_OPS = new Set([
   'write_ledger',
   'git_scope_report',
@@ -33,31 +37,25 @@ const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEX_SHA_RE = /^[0-9a-f]{40,64}$/;
 
 function withMechanicalOp(spec, fallbackPrompt) {
-  const encoded = JSON.stringify(spec).replace(/-->/g, "--\\u003e");
-  return `${MECHANICAL_HEADER_PREFIX}${encoded}${MECHANICAL_HEADER_SUFFIX}\n${fallbackPrompt}`;
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    throw new TypeError('Invalid mitosis io payload: expected plain JSON object');
+  }
+  return encodeStepEnvelope({ io: spec, hoistInnerHeaders: false, prompt: fallbackPrompt });
 }
 
 function parseMechanicalOpHeader(promptText) {
-  if (typeof promptText !== 'string' || !promptText.startsWith(MECHANICAL_HEADER_PREFIX)) {
+  if (
+    typeof promptText !== 'string' ||
+    !promptText.startsWith('<!--mitosis-') ||
+    !promptText.includes(MECHANICAL_HEADER_PREFIX)
+  ) {
     return null;
   }
-  const nlIdx = promptText.indexOf('\n');
-  const headerLine = nlIdx === -1 ? promptText : promptText.slice(0, nlIdx);
-  if (!headerLine.endsWith(MECHANICAL_HEADER_SUFFIX)) return null;
-  const jsonSlice = headerLine.slice(
-    MECHANICAL_HEADER_PREFIX.length,
-    headerLine.length - MECHANICAL_HEADER_SUFFIX.length,
-  );
-  let spec;
-  try {
-    spec = JSON.parse(jsonSlice);
-  } catch {
-    return null;
-  }
+  const decoded = decodeStepEnvelope(promptText);
+  const spec = decoded.ioPayload;
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
   if (typeof spec.op !== 'string' || !ALLOWED_OPS.has(spec.op)) return null;
-  const fallbackPrompt = nlIdx === -1 ? '' : promptText.slice(nlIdx + 1);
-  return { spec, fallbackPrompt };
+  return { spec, fallbackPrompt: decoded.body };
 }
 
 function isVerifiedMitosisPluginDir(dir) {
@@ -185,17 +183,31 @@ async function computeGitDigests(gitRoot, paths, signal) {
   return paths.map((p) => ({ path: p, sha: statusByPath.get(p) || 'MISSING' }));
 }
 
-function deriveImproveSlug(rawValue, fallback = 'target') {
-  const raw = String(rawValue || '').replace(/\./g, '');
-  const clean = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
-  if (!clean) return fallback;
-  if (clean.length <= 40) return clean;
+function fnv1aHex(str) {
   let hash = 0x811c9dc5;
-  for (let i = 0; i < raw.length; i += 1) {
-    hash ^= raw.charCodeAt(i);
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
-  return `${clean.slice(-31)}-${hash.toString(16).padStart(8, '0')}`;
+  return hash.toString(16).padStart(8, '0');
+}
+
+function deriveImproveSlug(input, fallback = 'target') {
+  const raw = typeof input === 'string' ? input.trim() : '';
+  if (!raw) return fallback;
+  const parts = raw
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((p) => p && p !== '.' && p !== '..');
+  const tail = parts.length > 0 ? parts[parts.length - 1] : raw;
+  const cleanFull = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  const cleanTail = tail.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!cleanFull) return fallback;
+  if (raw.length > 40 || cleanFull.length > 40) {
+    const prefix = (cleanTail || cleanFull).slice(0, 31).replace(/-+$/g, '') || fallback;
+    return `${prefix}-${fnv1aHex(raw)}`;
+  }
+  return cleanFull;
 }
 
 function emptyBaselineFailure(error) {

@@ -109,22 +109,44 @@ function parseRepowikiArgs(raw) {
   return out
 }
 
+// Every accepted wiki page path must satisfy `isValidThreadToken('repowiki:' + canonical)` by
+// construction (<=191 chars, no '..', no control/line-break/'<'/'>'/'\\' chars, and no empty,
+// dot-leading, or whitespace-padded segments) so thread headers can never split across lines.
 function normalizeWikiPageKey(rawPage) {
-  if (typeof rawPage !== 'string') return ''
-  let clean = rawPage.trim().replace(/\\/g, '/').replace(/^\/+/, '')
-  if (clean.startsWith('repowiki/')) clean = clean.slice('repowiki/'.length)
-  if (!clean) return ''
-  const parts = clean.split('/').filter(Boolean)
-  if (parts.length === 0) return ''
-  if (parts.some(seg => seg === '.' || seg === '..' || seg.startsWith('.'))) return ''
+  if (typeof rawPage !== 'string' || !rawPage || rawPage !== rawPage.trim()) return ''
+  if (rawPage.includes('..') || /[\x00-\x1f\x7f-\x9f<>\\\u{2028}\u{2029}]/u.test(rawPage)) return ''
+  let rel = rawPage.startsWith('/') ? rawPage.slice(1) : rawPage
+  if (rel.startsWith('repowiki/')) rel = rel.slice('repowiki/'.length)
+  if (!rel) return ''
+  const parts = rel.split('/')
+  if (parts.some(seg => !seg || seg !== seg.trim() || seg.startsWith('.'))) return ''
   const base = parts[parts.length - 1]
   if (!base.endsWith('.md')) return ''
   if (base === 'INSTRUCTIONS.md' || base === 'index.md' || base === 'log.md') return ''
-  return `/repowiki/${parts.join('/')}`
+  const canonical = `/repowiki/${parts.join('/')}`
+  if (canonical.length > 191) return ''
+  return canonical
 }
 
-const withMechanicalOp = (spec, fallbackPrompt) =>
-  `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+function withMechanicalOp(spec, fallbackPrompt) {
+  return `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+}
+
+function withThreadHeader(threadKey, prompt) {
+  if (
+    typeof threadKey !== 'string' ||
+    threadKey.length < 1 ||
+    threadKey.length > 200 ||
+    threadKey !== threadKey.trim() ||
+    threadKey.includes('..') ||
+    /[\x00-\x1f\x7f-\x9f<>\\\u{2028}\u{2029}]/u.test(threadKey)
+  ) {
+    throw new TypeError(`Invalid mitosis thread header token: ${JSON.stringify(threadKey)}`)
+  }
+  const body = prompt === undefined || prompt === null ? '' : String(prompt)
+  const sep = body.startsWith('<!--mitosis-') ? '\n\n' : '\n'
+  return `<!--mitosis-thread:${threadKey}-->${sep}${body}`
+}
 
 const parsedArgs = parseRepowikiArgs(args)
 const targetDir =
@@ -438,7 +460,6 @@ All existing Claims on this page:
 ${JSON.stringify(pageClaimState.allClaims ?? [], null, 2)}\n`
     : '\nFresh page: omit `id` on every entry in `claims`, and return empty `confirmedClaimIds: []` and `retractedClaimIds: []`.\n'
 
-  const threadHeader = `<!--mitosis-thread:repowiki:${job.path}-->\n`
   const repairBanner =
     Array.isArray(repairErrors) && repairErrors.length > 0
       ? `VALIDATION REPAIR REQUIRED — deterministic verification rejected your page with these exact errors:
@@ -446,7 +467,9 @@ ${repairErrors.map((e, i) => `${i + 1}. ${e}`).join('\n')}
 Fix the Markdown file at ${absDiskPath} and return a corrected Claim submission that resolves every error above.\n<!--mitosis-thread-context-->\n`
       : ''
 
-  return `${threadHeader}${repairBanner}Author ONLY the single repository wiki page ${job.path} on disk at:
+  return withThreadHeader(
+    `repowiki:${job.path}`,
+    `${repairBanner}Author ONLY the single repository wiki page ${job.path} on disk at:
 ${absDiskPath}
 
 Repository root: ${repoRoot}
@@ -463,7 +486,8 @@ ${claimContext}
 Mandatory output contract:
 1. Write the complete Markdown page (starting with OKF YAML frontmatter containing non-empty \`type\`, \`title\`, \`description\`, \`tags\`) strictly to ${absDiskPath}. Do not write or edit any other file.
 2. Document ONLY public contract surfaces and multi-file synthesis (design WHY, end-to-end control/data flows, cross-module invariants, sharp edges, verification entry points, and explicit stale-doc warnings where README/comments contradict live code). Skip single-file internal helper signature dumps.
-3. Return the JSON submission with \`path: "${job.path}"\`, concise \`summary\`, \`confirmedClaimIds\`, \`claims\` (each with atomic falsifiable \`statement\` and \`evidence: [{ resource: "repo://<repo-relative-path>#L<start>-L<end>" }]\` verified against current line numbers), and \`retractedClaimIds\`.`
+3. Return the JSON submission with \`path: "${job.path}"\`, concise \`summary\`, \`confirmedClaimIds\`, \`claims\` (each with atomic falsifiable \`statement\` and \`evidence: [{ resource: "repo://<repo-relative-path>#L<start>-L<end>" }]\` verified against current line numbers), and \`retractedClaimIds\`.`,
+  )
 }
 
 // ─── Phase 3: Author ──────────────────────────────────────────────────────────

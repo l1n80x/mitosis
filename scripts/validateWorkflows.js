@@ -593,9 +593,19 @@ function unescapeJsString(rawLiteral) {
     i++;
     if (i >= body.length) break;
     const esc = body[i];
-    if (esc === 'n') out += '\n';
+    if (esc === '\n' || esc === ' ' || esc === ' ') {
+      // JS line continuation: backslash + line terminator produces empty string
+      continue;
+    } else if (esc === '\r') {
+      if (body[i + 1] === '\n') i++;
+      continue;
+    } else if (esc === 'n') out += '\n';
     else if (esc === 'r') out += '\r';
     else if (esc === 't') out += '\t';
+    else if (esc === 'b') out += '\b';
+    else if (esc === 'f') out += '\f';
+    else if (esc === 'v') out += '\v';
+    else if (esc === '0' && !/[0-9]/.test(body[i + 1] || '')) out += '\0';
     else if (esc === '\\' || esc === "'" || esc === '"' || esc === '`') out += esc;
     else if (esc === 'x' && /^[0-9a-fA-F]{2}/.test(body.slice(i + 1, i + 3))) {
       out += String.fromCharCode(parseInt(body.slice(i + 1, i + 3), 16));
@@ -657,6 +667,734 @@ function extractStringLiteralsFromExpr(codeExpr, litExpr, baseOffset) {
     i++;
   }
   return results;
+}
+
+const IO_SAFE_ESCAPE_SUFFIX_RE =
+  /^\s*\.(?:replace\s*\(\s*\/-->\/g\s*,\s*(['"`])--\\\\u003e\1\s*\)|replaceAll\s*\(\s*(['"`])-->\2\s*,\s*(['"`])--\\\\u003e\3\s*\))\s*$/;
+
+function isSafeIoSerializationSlice(rawSlice, codeSlice) {
+  const leadMatch = codeSlice.match(/^\s*JSON\.stringify\s*\(/);
+  if (!leadMatch) return false;
+  const openParen = codeSlice.indexOf('(', leadMatch[0].length - 1);
+  if (openParen === -1) return false;
+  const closeParen = findBalancedClose(codeSlice, openParen, '(', ')');
+  if (closeParen === -1) return false;
+  const innerArgsCode = codeSlice.slice(openParen + 1, closeParen);
+  const topArgs = splitTopLevelArgs(innerArgsCode, innerArgsCode);
+  // Reject 0-arg `JSON.stringify()` (returns undefined) and 3-arg `JSON.stringify(x, replacer, space)` (emits multi-line JSON).
+  if (topArgs.length === 0 || topArgs.length > 2 || !topArgs[0].code.trim()) return false;
+  const suffixRaw = rawSlice.slice(closeParen + 1);
+  return IO_SAFE_ESCAPE_SUFFIX_RE.test(suffixRaw);
+}
+
+function normalizePreludeSource(snippet) {
+  return String(snippet)
+    .replace(/\r\n/g, '\n')
+    .replace(/;[ \t]*(?=\n|\})/g, '')
+    .replace(/\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\)\s*=>/g, '$1 =>')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .trim();
+}
+
+const CANONICAL_PRELUDE_SOURCES = Object.freeze({
+  tokenizeCli: `function tokenizeCli(raw) {
+  const tokens = []
+  let current = ''
+  let quote = null
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]
+    if (quote) {
+      if (ch === '\\\\' && i + 1 < raw.length && (raw[i + 1] === quote || raw[i + 1] === '\\\\')) {
+        current += raw[i + 1]
+        i += 1
+      } else if (ch === quote) {
+        quote = null
+      } else {
+        current += ch
+      }
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (/\\s/.test(ch)) {
+      if (current.length > 0) {
+        tokens.push(current)
+        current = ''
+      }
+    } else {
+      current += ch
+    }
+  }
+  if (current.length > 0) tokens.push(current)
+  return tokens
+}`,
+  fnv1aHex: `function fnv1aHex(str) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}`,
+  pathSlug: `function pathSlug(input, fallback) {
+  const raw = typeof input === 'string' ? input.trim() : ''
+  if (!raw) return fallback
+  const parts = raw.replace(/\\\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..')
+  const tail = parts.length > 0 ? parts[parts.length - 1] : raw
+  const cleanFull = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  const cleanTail = tail.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  if (!cleanFull) return fallback
+  if (raw.length > 40 || cleanFull.length > 40) {
+    const prefix = (cleanTail || cleanFull).slice(0, 31).replace(/-+$/g, '') || fallback
+    return \`\${prefix}-\${fnv1aHex(raw)}\`
+  }
+  return cleanFull
+}`,
+  sanitizeOutDir: `function sanitizeOutDir(customOutDir, defaultDir) {
+  if (typeof customOutDir !== 'string') return defaultDir
+  const raw = customOutDir.trim()
+  if (!raw || raw.startsWith('/') || raw.startsWith('\\\\') || /^[A-Za-z]:/.test(raw)) return defaultDir
+  const normalized = raw.replace(/\\\\/g, '/').replace(/\\/+$/g, '')
+  if (!normalized) return defaultDir
+  const segments = normalized.split('/')
+  if (segments.some(seg => !seg || seg === '.' || seg === '..' || seg.toLowerCase() === '.git')) return defaultDir
+  return normalized
+}`,
+  withMechanicalOp: `function withMechanicalOp(spec, fallbackPrompt) {
+  return \`<!--mitosis-io:\${JSON.stringify(spec).replace(/-->/g, '--\\\\u003e')}-->\\n\${fallbackPrompt}\`
+}`,
+  withThreadHeader: `function withThreadHeader(threadKey, prompt) {
+  if (
+    typeof threadKey !== 'string' ||
+    threadKey.length < 1 ||
+    threadKey.length > 200 ||
+    threadKey !== threadKey.trim() ||
+    threadKey.includes('..') ||
+    /[\\x00-\\x1f\\x7f-\\x9f<>\\\\\\u{2028}\\u{2029}]/u.test(threadKey)
+  ) {
+    throw new TypeError(\`Invalid mitosis thread header token: \${JSON.stringify(threadKey)}\`)
+  }
+  const body = prompt === undefined || prompt === null ? '' : String(prompt)
+  const sep = body.startsWith('<!--mitosis-') ? '\\n\\n' : '\\n'
+  return \`<!--mitosis-thread:\${threadKey}-->\${sep}\${body}\`
+}`,
+});
+
+const CANONICAL_PRELUDE_HELPERS = Object.freeze(
+  Object.fromEntries(
+    Object.entries(CANONICAL_PRELUDE_SOURCES).map(([name, src]) => {
+      const openParen = src.indexOf('(');
+      const closeParen = src.indexOf(')', openParen + 1);
+      const signature = src.slice(openParen + 1, closeParen).trim();
+      return [
+        name,
+        Object.freeze({
+          name,
+          signature,
+          source: src,
+          normalized: normalizePreludeSource(src),
+          requires: name === 'pathSlug' ? ['fnv1aHex'] : [],
+        }),
+      ];
+    })
+  )
+);
+
+const RETIRED_PRELUDE_ALIASES = Object.freeze({
+  fnv1a8: 'fnv1aHex',
+});
+
+function findEnclosingLiteralQuote(codeOnly, markerIdx) {
+  for (let p = markerIdx - 1; p >= 0; p--) {
+    const ch = codeOnly[p];
+    if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t') continue;
+    if (ch === "'" || ch === '"' || ch === '`') return ch;
+    // Inside a template literal after an earlier `${...}` expression, the nearest non-blank
+    // delimiter in `codeOnly` is that interpolation's closing `}`.
+    if (ch === '}') return '`';
+    return null;
+  }
+  return null;
+}
+
+function hasOwnProtoDeep(root) {
+  const stack = [root];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur || typeof cur !== 'object') continue;
+    if (Object.prototype.hasOwnProperty.call(cur, '__proto__')) return true;
+    if (Array.isArray(cur)) {
+      for (let i = 0; i < cur.length; i++) {
+        if (cur[i] && typeof cur[i] === 'object') stack.push(cur[i]);
+      }
+    } else {
+      for (const key of Object.keys(cur)) {
+        if (cur[key] && typeof cur[key] === 'object') stack.push(cur[key]);
+      }
+    }
+  }
+  return false;
+}
+
+function validateMechanicalIoEscaping(scanned, bodyStart, addErr) {
+  const { raw, codeOnly, codeWithLiterals } = scanned;
+  const marker = '<!--mitosis-io:';
+  let searchFrom = bodyStart;
+
+  while (searchFrom < codeWithLiterals.length) {
+    const idx = codeWithLiterals.indexOf(marker, searchFrom);
+    if (idx === -1) break;
+    const afterMarker = idx + marker.length;
+    searchFrom = afterMarker;
+
+    if (codeOnly[idx] !== ' ') {
+      addErr(idx, '<!--mitosis-io:...--> marker must appear inside a string or template literal');
+      continue;
+    }
+
+    // Form 1: Template literal interpolation `<!--mitosis-io:${...}-->`
+    if (codeOnly[afterMarker] === '$' && codeOnly[afterMarker + 1] === '{') {
+      const braceOpen = afterMarker + 1;
+      const braceClose = findBalancedClose(codeOnly, braceOpen, '{', '}');
+      if (braceClose === -1) {
+        addErr(idx, "unclosed '${...}' interpolation inside <!--mitosis-io:...--> marker");
+        searchFrom = afterMarker + 2;
+        continue;
+      }
+      const exprRaw = raw.slice(braceOpen + 1, braceClose);
+      const exprCode = codeOnly.slice(braceOpen + 1, braceClose);
+      if (!isSafeIoSerializationSlice(exprRaw, exprCode)) {
+        addErr(
+          idx,
+          "<!--mitosis-io:...--> interpolation must serialize with JSON.stringify(...) and escape '-->' as '--\\\\u003e'"
+        );
+      }
+      if (
+        !codeWithLiterals.startsWith('-->', braceClose + 1) ||
+        codeOnly.slice(braceClose + 1, braceClose + 4) !== '   '
+      ) {
+        addErr(
+          idx,
+          "<!--mitosis-io:...--> template marker must close immediately with static '-->' after '${...}'"
+        );
+        searchFrom = braceClose + 1;
+        continue;
+      }
+      searchFrom = braceClose + 4;
+      continue;
+    }
+
+    // Form 2: String concatenation `'<!--mitosis-io:' + expr + '-->...'`
+    const quoteCh = codeOnly[afterMarker];
+    if (quoteCh === "'" || quoteCh === '"' || quoteCh === '`') {
+      let k = afterMarker + 1;
+      while (k < codeOnly.length && /\s/.test(codeOnly[k])) k++;
+      if (codeOnly[k] !== '+') {
+        addErr(
+          idx,
+          "unterminated <!--mitosis-io:...--> string literal (expected '+ JSON.stringify(...).replace(...) + \"-->\"')"
+        );
+        searchFrom = afterMarker + 1;
+        continue;
+      }
+
+      let endIdx = k + 1;
+      let pDepth = 0;
+      let bDepth = 0;
+      let kDepth = 0;
+      let closeConcatStart = -1;
+      let closeMarkerEnd = -1;
+      while (endIdx < codeOnly.length) {
+        const c = codeOnly[endIdx];
+        if (c === '(') pDepth++;
+        else if (c === ')') {
+          if (pDepth === 0) break;
+          pDepth--;
+        } else if (c === '{') bDepth++;
+        else if (c === '}') {
+          if (bDepth === 0) break;
+          bDepth--;
+        } else if (c === '[') kDepth++;
+        else if (c === ']') {
+          if (kDepth === 0) break;
+          kDepth--;
+        } else if ((c === ';' || c === ',') && pDepth === 0 && bDepth === 0 && kDepth === 0) {
+          break;
+        }
+        if (pDepth === 0 && bDepth === 0 && kDepth === 0 && c === '+') {
+          let qIdx = endIdx + 1;
+          while (qIdx < codeOnly.length && /\s/.test(codeOnly[qIdx])) qIdx++;
+          const closeQuote = codeOnly[qIdx];
+          if (
+            (closeQuote === "'" || closeQuote === '"' || closeQuote === '`') &&
+            codeWithLiterals.startsWith('-->', qIdx + 1) &&
+            codeOnly.slice(qIdx + 1, qIdx + 4) === '   '
+          ) {
+            closeConcatStart = endIdx;
+            closeMarkerEnd = qIdx + 4;
+            break;
+          }
+        }
+        endIdx++;
+      }
+
+      if (closeConcatStart === -1) {
+        addErr(
+          idx,
+          "unterminated <!--mitosis-io:...--> string concatenation (missing closing '+ \"-->\"')"
+        );
+        searchFrom = endIdx;
+        continue;
+      }
+
+      const concatRaw = raw.slice(k + 1, closeConcatStart);
+      const concatCode = codeOnly.slice(k + 1, closeConcatStart);
+      if (!isSafeIoSerializationSlice(concatRaw, concatCode)) {
+        addErr(
+          idx,
+          "<!--mitosis-io:...--> string concatenation must serialize with JSON.stringify(...) and escape '-->' as '--\\\\u003e'"
+        );
+      }
+      searchFrom = closeMarkerEnd;
+      continue;
+    }
+
+    // Form 3: Static literal `<!--mitosis-io:{"op":...}-->` (single, double, or template quote)
+    const enclosingQuote = findEnclosingLiteralQuote(codeOnly, idx);
+    if (!enclosingQuote) {
+      addErr(idx, 'unable to determine enclosing literal quote for <!--mitosis-io:...--> marker');
+      continue;
+    }
+
+    let closeIdx = -1;
+    let sawInterpolation = false;
+    for (let p = afterMarker; p < codeWithLiterals.length; p++) {
+      const rawCh = raw[p];
+      const codeCh = codeOnly[p];
+      if (rawCh === '\n' || rawCh === '\r') break;
+      if (codeCh === '$' && codeOnly[p + 1] === '{') {
+        sawInterpolation = true;
+        break;
+      }
+      if (codeCh === "'" || codeCh === '"' || codeCh === '`') break;
+      if (codeWithLiterals.startsWith('-->', p) && codeOnly.slice(p, p + 3) === '   ') {
+        closeIdx = p;
+        break;
+      }
+    }
+
+    if (sawInterpolation) {
+      addErr(
+        idx,
+        "<!--mitosis-io:...--> interpolation must serialize with JSON.stringify(...) and escape '-->' as '--\\\\u003e'"
+      );
+      continue;
+    }
+    if (closeIdx === -1) {
+      addErr(idx, 'unterminated <!--mitosis-io:...--> marker header line');
+      continue;
+    }
+
+    const staticSlice = raw.slice(afterMarker, closeIdx);
+    const unescaped = unescapeJsString(`${enclosingQuote}${staticSlice}${enclosingQuote}`);
+    if (unescaped === null || unescaped.includes('-->') || /[\r\n]/.test(unescaped)) {
+      addErr(
+        idx,
+        "<!--mitosis-io:...--> static payload unescapes to contain raw '-->' or newline at runtime; escape '-->' as '--\\\\u003e'"
+      );
+      searchFrom = closeIdx + 3;
+      continue;
+    }
+
+    try {
+      const parsed = JSON.parse(unescaped);
+      if (!isPlainObject(parsed) || hasOwnProtoDeep(parsed)) {
+        addErr(idx, '<!--mitosis-io:...--> static payload must be a JSON object');
+      }
+    } catch {
+      addErr(idx, '<!--mitosis-io:...--> static payload is not valid JSON');
+    }
+    searchFrom = closeIdx + 3;
+  }
+}
+
+const STATIC_THREAD_FORBIDDEN_CHAR_RE = /[\x00-\x1f\x7f-\x9f<>\\\u{2028}\u{2029}]/u;
+
+function isValidStaticThreadToken(token) {
+  return (
+    typeof token === 'string' &&
+    token.length >= 1 &&
+    token.length <= 200 &&
+    token === token.trim() &&
+    !token.includes('..') &&
+    !STATIC_THREAD_FORBIDDEN_CHAR_RE.test(token)
+  );
+}
+
+function countSubstring(haystack, needle) {
+  let count = 0;
+  let pos = 0;
+  while (pos <= haystack.length - needle.length) {
+    const idx = haystack.indexOf(needle, pos);
+    if (idx === -1) break;
+    count++;
+    pos = idx + needle.length;
+  }
+  return count;
+}
+
+function forEachStaticLiteralChunk(scanned, startOffset, endOffset, visitor) {
+  const { raw, codeOnly } = scanned;
+  let i = startOffset;
+  while (i < endOffset) {
+    const ch = codeOnly[i];
+    if (ch === "'" || ch === '"') {
+      const closeIdx = codeOnly.indexOf(ch, i + 1);
+      if (closeIdx === -1 || closeIdx >= endOffset) break;
+      visitor(ch, raw.slice(i + 1, closeIdx), i);
+      i = closeIdx + 1;
+      continue;
+    }
+    if (ch === '`') {
+      let cur = i + 1;
+      while (cur < endOffset) {
+        let p = cur;
+        while (p < endOffset) {
+          if (codeOnly[p] === '`') break;
+          if (codeOnly[p] === '$' && codeOnly[p + 1] === '{') break;
+          p++;
+        }
+        if (p >= endOffset) {
+          i = endOffset;
+          break;
+        }
+        visitor('`', raw.slice(cur, p), cur > i + 1 ? cur : i);
+        if (codeOnly[p] === '`') {
+          i = p + 1;
+          break;
+        }
+        const braceClose = findBalancedClose(codeOnly, p + 1, '{', '}');
+        if (braceClose === -1 || braceClose >= endOffset) {
+          i = endOffset;
+          break;
+        }
+        forEachStaticLiteralChunk(scanned, p + 2, braceClose, visitor);
+        cur = braceClose + 1;
+      }
+      i = Math.max(i + 1, cur);
+      continue;
+    }
+    i++;
+  }
+}
+
+function validateEnvelopeHeaderMarkers(scanned, bodyStart, verifiedHelperSpans, addErr) {
+  const { raw, codeOnly, codeWithLiterals } = scanned;
+  const controlledPrefixes = [
+    '<!--mitosis-preset:',
+    '<!--mitosis-disallow:',
+    '<!--mitosis-thread:',
+    '<!--mitosis-io:',
+  ];
+
+  // 1. Reject escape-obfuscated `<!--mitosis-(preset|disallow|thread|io):` prefixes inside literals
+  forEachStaticLiteralChunk(scanned, bodyStart, codeOnly.length, (quote, chunkRaw, offset) => {
+    if (!chunkRaw.includes('\\')) return;
+    const unescaped = unescapeJsString(`${quote}${chunkRaw}${quote}`);
+    if (unescaped === null) return;
+    for (const prefix of controlledPrefixes) {
+      if (countSubstring(unescaped, prefix) > countSubstring(chunkRaw, prefix)) {
+        addErr(
+          offset,
+          `obfuscated ${prefix}...--> control header prefix is forbidden in workflow scripts`
+        );
+      }
+    }
+  });
+
+  // 2. Reject split/interpolated `'<!--mitosis-' + ...` or `` `<!--mitosis-${...}` `` control header construction
+  const basePrefix = '<!--mitosis-';
+  let baseFrom = bodyStart;
+  while (baseFrom < codeWithLiterals.length) {
+    const idx = codeWithLiterals.indexOf(basePrefix, baseFrom);
+    if (idx === -1) break;
+    const afterBase = idx + basePrefix.length;
+    baseFrom = afterBase;
+    if (codeOnly[idx] !== ' ') continue;
+    if (codeOnly[afterBase] === '$' && codeOnly[afterBase + 1] === '{') {
+      addErr(
+        idx,
+        'dynamic <!--mitosis-${...} control header prefix interpolation is forbidden in workflow scripts'
+      );
+      continue;
+    }
+    if (codeOnly[afterBase] === "'" || codeOnly[afterBase] === '"' || codeOnly[afterBase] === '`') {
+      let k = afterBase + 1;
+      while (k < codeOnly.length && /\s/.test(codeOnly[k])) k++;
+      if (codeOnly[k] === '+') {
+        addErr(
+          idx,
+          "concatenating onto '<!--mitosis-' control header prefix is forbidden in workflow scripts"
+        );
+      }
+    }
+  }
+
+  // 3. Forbid host-exclusive `<!--mitosis-preset:` and `<!--mitosis-disallow:` control headers in workflows
+  for (const hostMarker of ['<!--mitosis-preset:', '<!--mitosis-disallow:']) {
+    let from = bodyStart;
+    while (from < codeWithLiterals.length) {
+      const idx = codeWithLiterals.indexOf(hostMarker, from);
+      if (idx === -1) break;
+      from = idx + hostMarker.length;
+      addErr(
+        idx,
+        `${hostMarker}...--> control header is reserved for host compilers/routers and forbidden in workflow scripts`
+      );
+    }
+  }
+
+  // 4. Validate `<!--mitosis-thread:...-->` markers: must come from verified canonical `withThreadHeader`
+  //    or be a closed single-line static literal whose unescaped token satisfies `isValidStaticThreadToken`.
+  const verifiedThreadSpans = verifiedHelperSpans.get('withThreadHeader') || [];
+  const isInsideVerifiedThreadHelper = (offset) =>
+    verifiedThreadSpans.some(([start, end]) => offset >= start && offset <= end);
+
+  const threadMarker = '<!--mitosis-thread:';
+  let threadFrom = bodyStart;
+  while (threadFrom < codeWithLiterals.length) {
+    const idx = codeWithLiterals.indexOf(threadMarker, threadFrom);
+    if (idx === -1) break;
+    const afterMarker = idx + threadMarker.length;
+    threadFrom = afterMarker;
+
+    if (isInsideVerifiedThreadHelper(idx)) {
+      continue;
+    }
+
+    if (codeOnly[idx] !== ' ') {
+      addErr(idx, '<!--mitosis-thread:...--> marker must appear inside a string or template literal');
+      continue;
+    }
+
+    if (codeOnly[afterMarker] === '$' && codeOnly[afterMarker + 1] === '{') {
+      addErr(
+        idx,
+        "dynamic <!--mitosis-thread:...--> interpolation is forbidden; use canonical prelude helper 'function withThreadHeader(threadKey, prompt)'"
+      );
+      continue;
+    }
+
+    if (codeOnly[afterMarker] === "'" || codeOnly[afterMarker] === '"' || codeOnly[afterMarker] === '`') {
+      addErr(
+        idx,
+        "dynamic or unterminated <!--mitosis-thread:...--> marker is forbidden; use canonical prelude helper 'function withThreadHeader(threadKey, prompt)'"
+      );
+      continue;
+    }
+
+    const enclosingQuote = findEnclosingLiteralQuote(codeOnly, idx);
+    if (!enclosingQuote) {
+      addErr(idx, 'unable to determine enclosing literal quote for <!--mitosis-thread:...--> marker');
+      continue;
+    }
+
+    let closeIdx = -1;
+    let sawInterpolation = false;
+    for (let p = afterMarker; p < codeWithLiterals.length; p++) {
+      const rawCh = raw[p];
+      const codeCh = codeOnly[p];
+      if (rawCh === '\n' || rawCh === '\r') break;
+      if (codeCh === '$' && codeOnly[p + 1] === '{') {
+        sawInterpolation = true;
+        break;
+      }
+      if (codeCh === "'" || codeCh === '"' || codeCh === '`') break;
+      if (codeWithLiterals.startsWith('-->', p) && codeOnly.slice(p, p + 3) === '   ') {
+        closeIdx = p;
+        break;
+      }
+    }
+
+    if (sawInterpolation) {
+      addErr(
+        idx,
+        "dynamic <!--mitosis-thread:...--> interpolation is forbidden; use canonical prelude helper 'function withThreadHeader(threadKey, prompt)'"
+      );
+      continue;
+    }
+
+    if (closeIdx === -1) {
+      addErr(idx, 'unterminated <!--mitosis-thread:...--> marker header line');
+      continue;
+    }
+
+    const staticSlice = raw.slice(afterMarker, closeIdx);
+    const unescaped = unescapeJsString(`${enclosingQuote}${staticSlice}${enclosingQuote}`);
+    if (unescaped === null || !isValidStaticThreadToken(unescaped)) {
+      addErr(
+        idx,
+        'invalid <!--mitosis-thread:...--> static token (must be 1..200 trimmed chars without "..", control/newline chars, "<", ">", or "\\\\")'
+      );
+      threadFrom = closeIdx + 3;
+      continue;
+    }
+
+    const afterClose = closeIdx + 3;
+    let tailEnd = afterClose;
+    while (tailEnd < codeWithLiterals.length) {
+      const rawCh = raw[tailEnd];
+      const codeCh = codeOnly[tailEnd];
+      if (rawCh === '\n' || rawCh === '\r') break;
+      if (codeCh === '$' && codeOnly[tailEnd + 1] === '{') break;
+      if (codeCh === "'" || codeCh === '"' || codeCh === '`') break;
+      tailEnd++;
+    }
+    const hasRawNewlineAfterClose =
+      raw[afterClose] === '\n' || (raw[afterClose] === '\r' && raw[afterClose + 1] === '\n');
+    if (tailEnd > afterClose) {
+      const tailRaw = raw.slice(afterClose, tailEnd);
+      const tailUnescaped = unescapeJsString(`${enclosingQuote}${tailRaw}${enclosingQuote}`);
+      if (
+        tailUnescaped === null ||
+        (!tailUnescaped.startsWith('\n') && !tailUnescaped.startsWith('\r\n'))
+      ) {
+        addErr(
+          idx,
+          '<!--mitosis-thread:...--> header must be followed immediately by a newline (no trailing text on header line)'
+        );
+      }
+    } else if (!hasRawNewlineAfterClose) {
+      const nextCodeCh = codeOnly[afterClose];
+      if (nextCodeCh === '$' && codeOnly[afterClose + 1] === '{') {
+        addErr(
+          idx,
+          '<!--mitosis-thread:...--> header must be followed immediately by a newline before any template interpolation'
+        );
+      } else if (nextCodeCh === "'" || nextCodeCh === '"' || nextCodeCh === '`') {
+        let k = afterClose + 1;
+        while (k < codeOnly.length && /\s/.test(codeOnly[k])) k++;
+        if (codeOnly[k] === '+') {
+          addErr(
+            idx,
+            '<!--mitosis-thread:...--> header literal must include a trailing newline before string concatenation'
+          );
+        }
+      }
+    }
+    threadFrom = afterClose;
+  }
+}
+
+function validateCanonicalPreludeHelpers(scanned, bodyStart, addErr) {
+  const { raw, codeOnly } = scanned;
+  const seenCanonicalHelpers = new Set();
+  const verifiedHelperSpans = new Map();
+  const pendingRequires = [];
+
+  let depthBrace = 0;
+  let depthParen = 0;
+  let depthBracket = 0;
+  let scanPos = bodyStart;
+
+  const advanceDepth = (targetIdx) => {
+    while (scanPos < targetIdx) {
+      const c = codeOnly[scanPos];
+      if (c === '{') depthBrace++;
+      else if (c === '}' && depthBrace > 0) depthBrace--;
+      else if (c === '(') depthParen++;
+      else if (c === ')' && depthParen > 0) depthParen--;
+      else if (c === '[') depthBracket++;
+      else if (c === ']' && depthBracket > 0) depthBracket--;
+      scanPos++;
+    }
+  };
+
+  const declRe =
+    /(?<![.\w$])(?:(?:(async)\s+)?(function)\s*(\*)?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(|(const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:=|;)|class\s+([A-Za-z_$][A-Za-z0-9_$]*)\b)/g;
+  declRe.lastIndex = bodyStart;
+  let m;
+  while ((m = declRe.exec(codeOnly)) !== null) {
+    advanceDepth(m.index);
+    if (depthBrace !== 0 || depthParen !== 0 || depthBracket !== 0) continue;
+
+    const hasAsync = Boolean(m[1]);
+    const isFnKeyword = Boolean(m[2]);
+    const hasGeneratorStar = Boolean(m[3]);
+    const isPlainSyncFnDecl = isFnKeyword && !hasAsync && !hasGeneratorStar;
+    const name = isFnKeyword ? m[4] : m[6] || m[7];
+
+    if (Object.prototype.hasOwnProperty.call(RETIRED_PRELUDE_ALIASES, name)) {
+      const replacement = RETIRED_PRELUDE_ALIASES[name];
+      const spec = CANONICAL_PRELUDE_HELPERS[replacement];
+      addErr(
+        m.index,
+        `prelude helper '${name}' is retired; use canonical 'function ${replacement}(${spec.signature})'`
+      );
+      continue;
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(CANONICAL_PRELUDE_HELPERS, name)) {
+      continue;
+    }
+
+    const spec = CANONICAL_PRELUDE_HELPERS[name];
+    seenCanonicalHelpers.add(name);
+    for (const dep of spec.requires) {
+      pendingRequires.push({ offset: m.index, name, dep });
+    }
+
+    if (!isPlainSyncFnDecl) {
+      addErr(
+        m.index,
+        `prelude helper '${name}' has non-canonical declaration or signature; expected canonical 'function ${name}(${spec.signature})'`
+      );
+      continue;
+    }
+
+    const openParen = codeOnly.indexOf('(', m.index);
+    const closeParen = openParen !== -1 ? findBalancedClose(codeOnly, openParen, '(', ')') : -1;
+    if (closeParen === -1) continue;
+
+    const actualSig = raw
+      .slice(openParen + 1, closeParen)
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (actualSig !== spec.signature) {
+      addErr(
+        m.index,
+        `prelude helper '${name}' has divergent signature '(${actualSig})'; expected canonical 'function ${name}(${spec.signature})'`
+      );
+      continue;
+    }
+
+    let bodyOpen = closeParen + 1;
+    while (bodyOpen < codeOnly.length && /\s/.test(codeOnly[bodyOpen])) bodyOpen++;
+    if (codeOnly[bodyOpen] !== '{') continue;
+    const bodyClose = findBalancedClose(codeOnly, bodyOpen, '{', '}');
+    if (bodyClose === -1) continue;
+
+    const fnSnippet = raw.slice(m.index, bodyClose + 1);
+    if (normalizePreludeSource(fnSnippet) !== spec.normalized) {
+      addErr(
+        m.index,
+        `prelude helper '${name}' diverges from canonical prelude implementation`
+      );
+      continue;
+    }
+    if (!verifiedHelperSpans.has(name)) verifiedHelperSpans.set(name, []);
+    verifiedHelperSpans.get(name).push([m.index, bodyClose + 1]);
+  }
+
+  for (const req of pendingRequires) {
+    if (!seenCanonicalHelpers.has(req.dep)) {
+      addErr(
+        req.offset,
+        `prelude helper '${req.name}' requires canonical 'function ${req.dep}(${CANONICAL_PRELUDE_HELPERS[req.dep].signature})' in the same workflow`
+      );
+    }
+  }
+
+  return { verifiedHelperSpans };
 }
 
 function parseWorkflowMeta(source, options = {}) {
@@ -1234,6 +1972,10 @@ function validateWorkflowSource(source, options = {}) {
     }
   }
 
+  const { verifiedHelperSpans } = validateCanonicalPreludeHelpers(scanned, bodyStart, addErr);
+  validateMechanicalIoEscaping(scanned, bodyStart, addErr);
+  validateEnvelopeHeaderMarkers(scanned, bodyStart, verifiedHelperSpans, addErr);
+
   // Evaluate pure top-level const declarations in source order inside one frozen null-prototype VM context.
   const constDecls = findTopLevelConstDeclarations(scanned, bodyStart);
   const vmContext = vm.createContext(Object.freeze(Object.create(null)));
@@ -1748,6 +2490,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  CANONICAL_PRELUDE_HELPERS,
   parseWorkflowMeta,
   validateWorkflowSource,
   validateWorkflowFile,

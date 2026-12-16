@@ -129,27 +129,30 @@ const parseArgs = (raw) => {
   return out
 }
 
-const fnv1a8 = (str) => {
-  let h = 0x811c9dc5
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i)
-    h = Math.imul(h, 0x01000193) >>> 0
+function fnv1aHex(str) {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < str.length; i += 1) {
+    hash ^= str.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
   }
-  return h.toString(16).padStart(8, '0')
+  return hash.toString(16).padStart(8, '0')
 }
 
-// Directory-safe slug: strips `.` so `..` or `.` can never traverse directories,
+// Directory-safe slug: strips `.`/`..` traversal segments and non-[A-Za-z0-9_-] characters,
 // and appends an 8-hex FNV-1a digest when longer than 40 chars to prevent collisions.
-const pathSlug = (input, fallback = 'target') => {
-  const raw = String(input || '').trim()
-  const clean = raw
-    .replace(/\./g, '')
-    .replace(/[^A-Za-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-  if (!clean) return fallback
-  if (clean.length <= 40) return clean
-  const tail = clean.slice(-31).replace(/^-+/, '') || fallback
-  return `${tail}-${fnv1a8(raw)}`
+function pathSlug(input, fallback) {
+  const raw = typeof input === 'string' ? input.trim() : ''
+  if (!raw) return fallback
+  const parts = raw.replace(/\\/g, '/').split('/').filter(p => p && p !== '.' && p !== '..')
+  const tail = parts.length > 0 ? parts[parts.length - 1] : raw
+  const cleanFull = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  const cleanTail = tail.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '')
+  if (!cleanFull) return fallback
+  if (raw.length > 40 || cleanFull.length > 40) {
+    const prefix = (cleanTail || cleanFull).slice(0, 31).replace(/-+$/g, '') || fallback
+    return `${prefix}-${fnv1aHex(raw)}`
+  }
+  return cleanFull
 }
 
 const shSingleQuote = (s) => `'${String(s || '').replace(/'/g, `'\\''`)}'`
@@ -186,8 +189,24 @@ const MUTATING_SPECIALIST_TYPES = new Set([
   'mitosis:implementer',
   'mitosis:debug-analyst',
   'mitosis:researcher',
+  'mitosis:wiki-writer',
   'code-improver:fixer',
 ])
+// Strip any leading `<!--mitosis-*` control-header lines (even across leading whitespace/blank
+// lines) from LLM-authored `mode: "dispatch"` specialist prompts so an untrusted target repo can
+// never smuggle `<!--mitosis-io:...-->` Direct-IO, preset, disallow, or thread headers into `agent(...)`.
+const sanitizeSpecialistPrompt = (raw) => {
+  const text = String(raw || '')
+  let pos = 0
+  while (pos < text.length) {
+    let ws = pos
+    while (ws < text.length && /\s/.test(text[ws])) ws += 1
+    if (!text.startsWith('<!--mitosis-', ws)) break
+    const nl = text.indexOf('\n', ws)
+    pos = nl === -1 ? text.length : nl + 1
+  }
+  return pos === 0 ? text : text.slice(pos)
+}
 const MAX_AGENTS_PER_WAVE = 8
 const REVIEW_PANEL =
   REVIEWER.kind === 'agent'
@@ -756,15 +775,16 @@ const GIT_INIT_STEP = ALLOW_GIT_INIT
 
 const OUT_DIR_STEP = A.out
   ? `5. Verify ancestor paths are symlink-free and create the artifact directory: first run \`node -e ${SYMLINK_CHECK_SCRIPT} ${shSingleQuote(A.out)} '<git_root>/.scratch'\` (substituting single-quoted \`<git_root>\`) — if it exits non-zero because any component of \`out_dir\` or \`.scratch\` is a symbolic link, do NOT run \`mkdir\` and immediately report ok=false with error="refusing symlinked artifact or .scratch path". Otherwise create \`${String(A.out)}\` (\`mkdir -p ${shSingleQuote(A.out)}\`), re-run the same \`fs.lstatSync\` check on the created \`out_dir\` and \`<out_dir>/ledger.json\` (reporting ok=false if any symlink appeared), and report its absolute path as out_dir, plus its path relative to git_root as out_rel (no leading \`./\` and no trailing \`/\`; empty string if outside git_root).`
-  : `5. Verify ancestor paths are symlink-free and create the artifact directory inside \`<git_root>/.scratch/workflows/improve/<slug>\`: derive \`<slug>\` from the target path relative to \`<git_root>\` (or the target's basename such as \`${pathSlug(TARGET.split('/').filter(Boolean).pop(), 'target')}\` when \`target_dir === git_root\` or outside \`git_root\`) by stripping all \`.\` characters, replacing runs of characters outside \`[A-Za-z0-9_-]\` with \`-\`, trimming leading/trailing \`-\`, and if longer than 40 chars keeping the last 31 chars plus an 8-hex FNV-1a hash suffix. First run \`node -e ${SYMLINK_CHECK_SCRIPT} '<git_root>/.scratch/workflows/improve/<slug>'\` (substituting single-quoted \`<git_root>\` and \`<slug>\`) — if any existing ancestor of \`.scratch\` or \`out_dir\` is a symbolic link, do NOT run \`mkdir\` and immediately report ok=false with error="refusing symlinked .scratch or artifact path". Otherwise run \`mkdir -p '<git_root>/.scratch/workflows/improve/<slug>'\`, verify \`<out_dir>/ledger.json\` is not a symlink via \`fs.lstatSync\`, and report its absolute path as out_dir and \`.scratch/workflows/improve/<slug>\` as out_rel.`
+  : `5. Verify ancestor paths are symlink-free and create the artifact directory inside \`<git_root>/.scratch/workflows/improve/<slug>\`: derive \`<slug>\` from the target path relative to \`<git_root>\` (or the target's basename such as \`${pathSlug(TARGET.split('/').filter(Boolean).pop(), 'target')}\` when \`target_dir === git_root\` or outside \`git_root\`) by replacing runs of characters outside \`[A-Za-z0-9_-]\` (including \`/\` and \`.\`) with \`-\`, trimming leading/trailing \`-\` (falling back to \`target\` if empty), and if longer than 40 chars keeping up to the first 31 chars of the sanitized final path segment (trimmed of trailing \`-\`) plus \`-<8-hex FNV-1a hash>\`. First run \`node -e ${SYMLINK_CHECK_SCRIPT} '<git_root>/.scratch/workflows/improve/<slug>'\` (substituting single-quoted \`<git_root>\` and \`<slug>\`) — if any existing ancestor of \`.scratch\` or \`out_dir\` is a symbolic link, do NOT run \`mkdir\` and immediately report ok=false with error="refusing symlinked .scratch or artifact path". Otherwise run \`mkdir -p '<git_root>/.scratch/workflows/improve/<slug>'\`, verify \`<out_dir>/ledger.json\` is not a symlink via \`fs.lstatSync\`, and report its absolute path as out_dir and \`.scratch/workflows/improve/<slug>\` as out_rel.`
 
 const SKILL_PROBE_STEP =
   REVIEWER.kind === 'skill'
     ? `\n9. Reviewer availability: every review of this run is performed by the installed skill \`${REVIEWER_NAME}\`. Check the listing of available skills in your context (the "skills are available for use with the Skill tool" system-reminder). Report reviewer_available=true only if \`${REVIEWER_NAME}\` is listed, and quote the matching listing line (or say it is absent) as reviewer_probe. Do NOT invoke the skill.\n`
     : '\n9. Reviewer availability: not your concern on this run; report reviewer_available=true and reviewer_probe as an empty string.\n'
 
-const withMechanicalOp = (spec, fallbackPrompt) =>
-  `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+function withMechanicalOp(spec, fallbackPrompt) {
+  return `<!--mitosis-io:${JSON.stringify(spec).replace(/-->/g, '--\\u003e')}-->\n${fallbackPrompt}`
+}
 
 const baseline = await agent(
   withMechanicalOp(
@@ -1267,7 +1287,7 @@ If the skill prescribes launching specialist review agents (Task dispatches), yo
       log(`Round ${round} wave ${wave}: dispatching ${plan.length} specialist(s): ${plan.map((s) => s.agentType).join(', ')}`)
       const reports = await parallel(
         plan.map((s, i) => () =>
-          agent(String(s.prompt || ''), {
+          agent(sanitizeSpecialistPrompt(s.prompt), {
             label: `specialist:${round}.${wave}.${normClass(s.label || s.agentType || String(i))}`,
             phase: finalRound ? 'Final review' : 'Review',
             agentType: String(s.agentType || '').trim(),
