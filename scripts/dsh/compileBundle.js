@@ -757,7 +757,8 @@ function compileWorkflowsForDsh(mitosisRoot, workflowsDestDir, roleBriefMap, rol
   return compiled;
 }
 
-function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patchFileName) {
+function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patchFileName, options = {}) {
+  const disableNativeWorkflow = options.disableNativeWorkflow !== false;
   const expectedHeader = `- insert:\n    - id: preset-${presetId}`;
   if (!shippedText.includes(expectedHeader)) {
     throw new Error(`Unexpected header layout in shipped ${patchFileName}`);
@@ -781,6 +782,13 @@ function patchShippedPresetYaml(shippedText, presetId, specialistPresetIds, patc
     patched = patched.replace(
       "              - id: workflow-ptc\n                name: '@deepseek-ai/dsh-workflow-ptc'\n                disabled: true",
       "              - id: workflow-ptc\n                name: '@deepseek-ai/dsh-workflow-ptc'",
+    );
+  }
+
+  if (disableNativeWorkflow) {
+    patched = patched.replace(
+      /(              - id: tool-workflow\n                name: '@deepseek-ai\/dsh-tool-workflow')(?!\n                disabled:)/,
+      '$1\n                disabled: true',
     );
   }
 
@@ -827,6 +835,7 @@ function compileCordisPatchYaml({
   dshSkillsDir,
   specialistEntries,
   specialistIds,
+  hasMitosisWorkflow = true,
 }) {
   const discoveredModelRoutes = discoverAllowedModelsFromProfilePatch(profilePatchPath, dshCliRoot);
 
@@ -905,17 +914,20 @@ function compileCordisPatchYaml({
     const ptcPath = path.join(presetsDir, 'ptc.patch.yml');
     const cordisPresetPath = path.join(presetsDir, 'cordis.patch.yml');
     if (fs.existsSync(stdPath) && fs.existsSync(ptcPath)) {
+      const presetOpts = { disableNativeWorkflow: Boolean(hasMitosisWorkflow) };
       const stdOverride = patchShippedPresetYaml(
         fs.readFileSync(stdPath, 'utf8'),
         'standard',
         specialistIds,
         'standard.patch.yml',
+        presetOpts,
       );
       const ptcOverride = patchShippedPresetYaml(
         fs.readFileSync(ptcPath, 'utf8'),
         'ptc',
         specialistIds,
         'ptc.patch.yml',
+        presetOpts,
       );
       patchSections.push(
         '',
@@ -930,6 +942,7 @@ function compileCordisPatchYaml({
           'cordis',
           specialistIds,
           'cordis.patch.yml',
+          presetOpts,
         );
         patchSections.push('', cordisOverride.trimEnd());
       }

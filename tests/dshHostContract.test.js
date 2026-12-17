@@ -1089,6 +1089,7 @@ test('real @deepseek-ai/* host integration: installed Agent .d.ts parity, dsh-ap
       'pwsh',
       'skill',
       'subagent',
+      'workflow',
     ]) {
       ctx.tools.register(
         defineTool({
@@ -1367,6 +1368,127 @@ test('real @deepseek-ai/* host integration: installed Agent .d.ts parity, dsh-ap
     assert.ok(guardDenial, 'expected real ToolsService.checkGuards() denial for --no-verify');
     const denialText = typeof guardDenial === 'string' ? guardDenial : guardDenial.reason || JSON.stringify(guardDenial);
     assert.match(denialText, /BLOCKED|--no-verify/i);
+
+    // Native `workflow` suppression invariant when `mitosis_workflow` is present:
+    // 1. Delegating `standard` rootAgent sees `mitosis_workflow` and NOT native `workflow`.
+    assert.ok(ctx.tools.get('mitosis_workflow', rootAgent), 'rootAgent must see mitosis_workflow');
+    assert.equal(
+      ctx.tools.get('workflow', rootAgent),
+      undefined,
+      'native workflow tool must be disabled on delegating rootAgent when mitosis_workflow is present',
+    );
+    // 2. System-prompt assembly omits ghost `tool:workflow` guidance when `mitosis_workflow` suppresses `workflow`.
+    const initialSections = [
+      { name: 'tool:workflow', text: 'Use the workflow tool ONLY when...' },
+      { name: 'core', text: 'Core instructions' },
+    ];
+    const assembledRootPrompt = await ctx.waterfall(
+      'system-prompt/assemble',
+      { sections: initialSections },
+      { scope: rootAgent },
+      async () => ({ sections: initialSections }),
+    );
+    assert.deepEqual(
+      assembledRootPrompt.sections.map((s) => s.name),
+      ['core', 'mitosis:artifacts'],
+      'system-prompt/assemble must drop tool:workflow section when mitosis_workflow suppresses native workflow',
+    );
+    // 3. Guard rejects direct `workflow` execution on scopes where `mitosis_workflow` is active.
+    const wfGuardDenial = ctx.tools.checkGuards({
+      name: 'workflow',
+      agent: rootAgent,
+      arguments: {},
+    });
+    assert.ok(wfGuardDenial, 'expected tools.checkGuards() denial for native workflow when mitosis_workflow is active');
+    const wfDenialText = typeof wfGuardDenial === 'string' ? wfGuardDenial : wfGuardDenial.reason || JSON.stringify(wfGuardDenial);
+    assert.match(wfDenialText, /BLOCKED.*workflow/i);
+
+    // 4. Preset-free host agent (`presetId === undefined`, e.g. headless/tui) also suppresses native `workflow`.
+    let headlessScope = null;
+    const headlessAgent = createStrictAgentProxy({
+      id: 'sess-real-headless',
+      getCtx: () => headlessScope?.ctx ?? null,
+    });
+    headlessScope = createScope(ctx, headlessAgent);
+    t.after(async () => {
+      await headlessScope.dispose();
+    });
+    liveAgents.set(headlessAgent.id, headlessAgent);
+    await ctx.serial('agent/created', { agent: headlessAgent, source: 'startup' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(ctx.tools.get('mitosis_workflow', headlessAgent), 'preset-free headlessAgent must see mitosis_workflow');
+    assert.equal(
+      ctx.tools.get('workflow', headlessAgent),
+      undefined,
+      'preset-free headlessAgent must suppress native workflow when mitosis_workflow is present',
+    );
+
+    // 5. Converse: non-delegating preset (no `subagent`) hides `mitosis_workflow` and does NOT suppress native `workflow`.
+    let minimalScope = null;
+    const minimalAgent = createStrictAgentProxy({
+      id: 'sess-real-minimal',
+      getCtx: () => minimalScope?.ctx ?? null,
+    });
+    minimalScope = createScope(ctx, minimalAgent);
+    t.after(async () => {
+      await minimalScope.dispose();
+    });
+    presetByAgentCtx.set(minimalScope.ctx, 'custom-minimal');
+    minimalScope.ctx.plugin({
+      name: 'test-hide-subagent',
+      inject: ['tools'],
+      apply(mCtx) {
+        mCtx.tools.restrict({ deny: ['subagent'] });
+      },
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    await ctx.serial('agent/created', { agent: minimalAgent, source: 'startup' });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ctx.tools.get('mitosis_workflow', minimalAgent), undefined, 'non-delegating agent must hide mitosis_workflow');
+    assert.ok(ctx.tools.get('workflow', minimalAgent), 'non-delegating agent without mitosis_workflow must retain native workflow');
+
+    // 6. Converse (HMR unload): removing `mitosis-realm` from Loader removes `mitosis_workflow` and restores native `workflow` on live sessions.
+    const realmEntry = entriesById.get('mitosis-realm');
+    await realmEntry.update({ disabled: true });
+    await ctx.loader.await();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(ctx.tools.get('mitosis_workflow', rootAgent), undefined, 'mitosis_workflow must unregister when mitosis-realm disables');
+    assert.ok(
+      ctx.tools.get('workflow', rootAgent),
+      'native workflow must automatically restore on live rootAgent once mitosis_workflow unloads',
+    );
+    assert.ok(
+      ctx.tools.get('workflow', headlessAgent),
+      'native workflow must automatically restore on live headlessAgent once mitosis_workflow unloads',
+    );
+
+    // 7. Re-enable cycle (plugin_manager disable -> enable in same Node process):
+    //    next pre-step re-applies native `workflow` suppression without re-injecting duplicate startup context.
+    await realmEntry.update({ disabled: false });
+    await ctx.loader.await();
+    await new Promise((resolve) => setImmediate(resolve));
+    const reEnabledInput = createUserMessage({
+      content: [{ type: 'text', text: 'Turn after re-enabling mitosis-realm' }],
+      source: { kind: 'user' },
+    });
+    const preStepReEnabled = await ctx.waterfall(
+      'agent/pre-step',
+      {
+        agent: rootAgent,
+        messages: [reEnabledInput],
+        turn: 4,
+        step: 1,
+      },
+      async () => ({ kind: 'enter', messages: [reEnabledInput] }),
+    );
+    assert.equal(preStepReEnabled.messages.length, 1, 're-enable must not re-inject duplicate mitosis-session-start');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(ctx.tools.get('mitosis_workflow', rootAgent), 'mitosis_workflow must return after re-enable');
+    assert.equal(
+      ctx.tools.get('workflow', rootAgent),
+      undefined,
+      'native workflow must be suppressed again on live rootAgent after re-enabling mitosis-realm',
+    );
   });
 });
 

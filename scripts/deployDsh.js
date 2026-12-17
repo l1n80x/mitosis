@@ -294,6 +294,7 @@ function deployDsh(options = {}) {
     dshSkillsDir: dshSkillTrees ? dshSkillTrees.dshSkillsDir : null,
     specialistEntries,
     specialistIds,
+    hasMitosisWorkflow: workflows.length > 0,
   });
   fs.writeFileSync(path.join(bundleDir, 'cordis.patch.yml'), yamlText, 'utf8');
 

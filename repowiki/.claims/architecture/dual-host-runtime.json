@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c94afb296ba83c9b358cc560c6713c57442488172cde2f45c9f1678f3a666826",
+  "pageVersion": "sha256:e18d0dad06d09573e758871aa11f9590f4dc592f55ade6b72ed0be983137749e",
   "claims": [
     {
       "id": "clm_4c754e28c87c8754",
@@ -47,8 +47,8 @@
           "version": "repo-lines-v1:28:41:sha256:aaa3122fad53b1e64b8504d3bdbf84319b34a26e627e9761d4a3ef3c03ef8c65:ctx:e6bbb79343c115ad90ae2cf96ac38512c476ba5db860a2bb4f9fe4f3d02ce918:401e8479ae4f0e3558468454214e02838080598ef3d266bdcf53d002ea519133"
         },
         {
-          "resource": "repo://scripts/dsh/compileBundle.js#L964-L1010",
-          "version": "repo-lines-v1:964:1010:sha256:0bed1c02f34e807b0d8660a8021ed9ecc4697970a55d022f75281141dc20cabf:ctx:df739a06c1cbb1244e3363d38bcf9fa50ce84fed399c2193a3c7f08d59918b2a:d7e36777850b26581ec046ba5aa2df0519fde86d1eb3c8c950ce2b2cfe7d5a04"
+          "resource": "repo://scripts/dsh/compileBundle.js#L977-L1023",
+          "version": "repo-lines-v1:977:1023:sha256:0bed1c02f34e807b0d8660a8021ed9ecc4697970a55d022f75281141dc20cabf:ctx:df739a06c1cbb1244e3363d38bcf9fa50ce84fed399c2193a3c7f08d59918b2a:d7e36777850b26581ec046ba5aa2df0519fde86d1eb3c8c950ce2b2cfe7d5a04"
         },
         {
           "resource": "repo://scripts/dsh-runtime/index.mjs#L17-L37",
@@ -95,52 +95,52 @@
           "version": "repo-lines-v1:141:144:sha256:bd725bc9603e19589738ce9164754d9b0bfa1ef3c62c847f2cca027238513176:ctx:906ec9a0216fa9e7814df72bb6c30b7e30a375f0672696fe9703b97ac8c4b731:512f0a2ef806d2dedb37a2e35bb51644276201746e946a937262d75a4b91ce1f"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L368-L386",
-          "version": "repo-lines-v1:368:386:sha256:696591eab67cbfc63e93cbb3fc269fab69dba774fdabee557e55bfae6eaf70c5:ctx:b161271405af5864812723812efd33c59ffdcf10cf176cf4a8df6e9526414ab7:f785a8ae2aaffc7c7c689148cac3109d705d080be4c7351f6b770d93d1aa5620"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L412-L430",
+          "version": "repo-lines-v1:412:430:sha256:696591eab67cbfc63e93cbb3fc269fab69dba774fdabee557e55bfae6eaf70c5:ctx:b161271405af5864812723812efd33c59ffdcf10cf176cf4a8df6e9526414ab7:f785a8ae2aaffc7c7c689148cac3109d705d080be4c7351f6b770d93d1aa5620"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L411-L476",
-          "version": "repo-lines-v1:411:476:sha256:69b175bde08933235d27ab1ea6f6766859ab299f5b40d1a1fdb0120a28c6b1c4:ctx:50bb40ac7c3ed27033aaceab59eb497c817326b2b9f481629cccc3c589228079:e663ef19640939b62996044051b1ed94bc4e85766a30052ffa9949b8f8a6cb5b"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L455-L520",
+          "version": "repo-lines-v1:455:520:sha256:69b175bde08933235d27ab1ea6f6766859ab299f5b40d1a1fdb0120a28c6b1c4:ctx:50bb40ac7c3ed27033aaceab59eb497c817326b2b9f481629cccc3c589228079:e663ef19640939b62996044051b1ed94bc4e85766a30052ffa9949b8f8a6cb5b"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L485-L501",
-          "version": "repo-lines-v1:485:501:sha256:a39d65859e4ed70a7ebcd79c1489bf198d5551dfd7d23230b438bc0d0aecd92f:ctx:bd52c1ebead8bc3dcdd34d5ee6e9417f2d9dfe0807cf9e9af6ed18e61e668f34:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L529-L545",
+          "version": "repo-lines-v1:529:545:sha256:a39d65859e4ed70a7ebcd79c1489bf198d5551dfd7d23230b438bc0d0aecd92f:ctx:bd52c1ebead8bc3dcdd34d5ee6e9417f2d9dfe0807cf9e9af6ed18e61e668f34:1ea22ff1ecdce355a7dd18c448d42af31824f529bdc2391f6780c93a8dac2422"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L606-L654",
-          "version": "repo-lines-v1:606:654:sha256:fce2f238d7c33ab6c9f71e534b784ba8113d5c2c75622f4b3d16a55f2b9e6b6c:ctx:b6f6341a61859ceb828b9c808acec3de71d6d40129367408c3c1c07e1a0e9375:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L650-L698",
+          "version": "repo-lines-v1:650:698:sha256:fce2f238d7c33ab6c9f71e534b784ba8113d5c2c75622f4b3d16a55f2b9e6b6c:ctx:b6f6341a61859ceb828b9c808acec3de71d6d40129367408c3c1c07e1a0e9375:9a607ebcf9d9c89a4d32707459ca45f62a9cebca021354c3ef235d3a29bfe717"
         }
       ]
     },
     {
       "id": "clm_022dc2ad86f64265",
-      "statement": "scripts/dsh-runtime/index.mjs executes PreToolUse guards, pre-step startup/goal/compaction lifecycle injection (without invoking agent.inject), PostToolUse syntax diagnostics, and root mitosis_workflow registration inside root cordis:group mitosis-realm, while compileCordisPatchYaml (scripts/dsh/compileBundle.js) keeps all PresetTree plugins free of @local/dsh-mitosis/* subplugins and tests/dshHostContract.test.js enforces strict Agent Proxy and real @deepseek-ai/* host contracts.",
+      "statement": "scripts/dsh-runtime/index.mjs executes PreToolUse guards, pre-step startup/goal/compaction lifecycle injection (without invoking agent.inject), PostToolUse syntax diagnostics, conditional root mitosis_workflow registration inside mitosis-realm, and reactive per-scope suppression of native workflow (plus tool:workflow prompt sections) whenever mitosis_workflow is visible (restoring native workflow on unload), while compileCordisPatchYaml and patchShippedPresetYaml (scripts/dsh/compileBundle.js) keep PresetTree plugins free of @local/dsh-mitosis/* subplugins and disable native tool-workflow when hasMitosisWorkflow is true.",
       "evidence": [
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L315-L361",
-          "version": "repo-lines-v1:315:361:sha256:cd35d0e2f2f0209d849559652d83a52f8907d7eae4270e235e0400c059134199:ctx:a3789d92062d4e814e1cb8d7ade9aed420668df2a341f8974402892afebbcb21:ed2c13d3ec085aea0d26e67ebd0f1a1519276a1c544322beb7398b71cbe9e18c"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L315-L405",
+          "version": "repo-lines-v1:315:405:sha256:e025127ea0262225821fb5a51e8054c8a0ea06b9b5f64f4e8277637bd4d124e3:ctx:a3789d92062d4e814e1cb8d7ade9aed420668df2a341f8974402892afebbcb21:ed2c13d3ec085aea0d26e67ebd0f1a1519276a1c544322beb7398b71cbe9e18c"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L669-L800",
-          "version": "repo-lines-v1:669:800:sha256:1812a5766add6f6880cfc3676378aed8b8ff164e8548513e738a856b7a99d63a:ctx:4b5a49bc3cd2270349effaa60e8bfd826072e4d8638f31879ebfef47c9f32686:612432d753fc073d73567adea8093edd43c0f1b1aa2da2fe5a98a63336bc5131"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L713-L856",
+          "version": "repo-lines-v1:713:856:sha256:438cb6c2a8dd803f7d1e21370e3beae99add215e9e0f7e0ab963f0da2cb85930:ctx:4b5a49bc3cd2270349effaa60e8bfd826072e4d8638f31879ebfef47c9f32686:33d85688906f98dbee33b8907addf8211a7e333828d186d409d210b506d2b5d8"
         },
         {
-          "resource": "repo://scripts/dsh-runtime/index.mjs#L877-L879",
-          "version": "repo-lines-v1:877:879:sha256:5a4dd72a752e3724dfadff3a4b501a00c08ea36bb85a2734b1c1f4dc36a0a901:ctx:cacff02c8f62c2b48bfad9cbf012719faabb18de794d8fbc92128ac60233185f:ec9f2403593e5a14b71a10c1dc421e5ba1a50dc2b2a89057b345ab45385d0674"
+          "resource": "repo://scripts/dsh-runtime/index.mjs#L932-L961",
+          "version": "repo-lines-v1:932:961:sha256:bae6605d5fbba8e063c9f979d8fc78b7130292e32de5629594d4d7fda768582b:ctx:cacff02c8f62c2b48bfad9cbf012719faabb18de794d8fbc92128ac60233185f:d8fa6e38b74f1b2910360e3edef49d93b01231e046d73ed3def2f6566d1064d2"
         },
         {
-          "resource": "repo://scripts/dsh/compileBundle.js#L820-L855",
-          "version": "repo-lines-v1:820:855:sha256:0c838e3aa6ae07630183cafcad63988fb2e0a96bf05e880c354a7eee7fb4575d:ctx:0d192dd5809ddae573b3a9f7f9d3a75b74b5baac3615aaf8301d154c16b4936e:2437399aec4f6e3ca96958098540ac2dfd711cc1f0f62009436798f06a55eaaf"
+          "resource": "repo://scripts/dsh/compileBundle.js#L760-L800",
+          "version": "repo-lines-v1:760:800:sha256:9fd9a3ae08c326aa217c9959eea96bdf1aa1dea9efc1d2f4b2c4f545ca5dfb10:ctx:ddb59b01e914756fcdb35825dcd48825b21cfb7e8a6421674a4baa2af45bc28d:dfba4626755a7e247b0c1bd4236d01e237bd65ee5dfdd7bcb61cfcc3c55e422a"
         },
         {
-          "resource": "repo://tests/dshHostContract.test.js#L18-L35",
-          "version": "repo-lines-v1:18:35:sha256:1566c0b6ae3662f1338b8fb02b5c0c56922b87bc3031265898232c7df660c34c:ctx:d5fbdbd61eafb48698b4842be02a08057960da30dfd7ea1ba09e7981c4c0d2d4:699e5913ea434e55cb2759db3f6e0cb712d26cbcf0efa63f85c551f68205b699"
+          "resource": "repo://scripts/dsh/compileBundle.js#L828-L864",
+          "version": "repo-lines-v1:828:864:sha256:dabef380d2b7d4ed7f5b018c22fe7f3f858d91f21ef0b92507043e3f6763010f:ctx:0d192dd5809ddae573b3a9f7f9d3a75b74b5baac3615aaf8301d154c16b4936e:2437399aec4f6e3ca96958098540ac2dfd711cc1f0f62009436798f06a55eaaf"
         }
       ]
     }
   ],
   "verification": {
     "by": "mitosis-repowiki",
-    "at": "2026-12-16T12:10:32.174Z"
+    "at": "2026-12-17T03:56:17.415Z"
   }
 }

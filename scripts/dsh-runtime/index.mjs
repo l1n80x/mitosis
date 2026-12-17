@@ -316,24 +316,68 @@ function enforceAgentToolIsolation(ctx, agent, presetHint, extraDisallowSet = nu
   if (!agent || typeof agent !== 'object') return;
   const presetId =
     presetHint || (typeof ctx?.get === 'function' ? ctx.get('agentPresets')?.composedPreset?.(agent.ctx) : undefined);
-  if (!presetId) return;
-  if (!ALL_MITOSIS_PRESETS.has(presetId)) {
+  if (!presetId || !ALL_MITOSIS_PRESETS.has(presetId)) {
     if (ISOLATED_AGENTS.has(agent) || !agent.ctx || typeof agent.ctx.plugin !== 'function') return;
     ISOLATED_AGENTS.add(agent);
     try {
-      agent.ctx.plugin({
-        name: 'dsh-mitosis-nondelegating-preset-filter',
+      const fork = agent.ctx.plugin({
+        name: 'dsh-mitosis-host-tool-filter',
         inject: ['tools'],
         apply(aCtx) {
           if (typeof aCtx.tools?.restrict !== 'function') return;
-          if (aCtx.tools.get?.('subagent', agent) !== undefined) return;
-          const scopeKey = typeof dshScopeOf === 'function' ? dshScopeOf(aCtx) : undefined;
-          const restrictable = scopeKey !== undefined ? aCtx.tools.view?.(scopeKey)?.restrictableNames : undefined;
-          if (restrictable ? restrictable.has('mitosis_workflow') : aCtx.tools.get?.('mitosis_workflow') !== undefined) {
-            aCtx.tools.restrict({ deny: ['mitosis_workflow'] });
+          let disposeMitosisWfDeny = null;
+          let disposeNativeWfDeny = null;
+          let syncing = false;
+          const syncWorkflowVisibility = () => {
+            if (syncing) return;
+            syncing = true;
+            try {
+              const scopeKey = typeof dshScopeOf === 'function' ? dshScopeOf(aCtx) : undefined;
+              const restrictable = scopeKey !== undefined ? aCtx.tools.view?.(scopeKey)?.restrictableNames : undefined;
+              const canRestrict = (toolName) =>
+                restrictable ? restrictable.has(toolName) : aCtx.tools.get?.(toolName) !== undefined;
+              const hasSubagent = aCtx.tools.get?.('subagent', agent) !== undefined;
+              if (!hasSubagent) {
+                if (disposeNativeWfDeny) {
+                  disposeNativeWfDeny();
+                  disposeNativeWfDeny = null;
+                }
+                if (!disposeMitosisWfDeny && canRestrict('mitosis_workflow')) {
+                  disposeMitosisWfDeny = aCtx.tools.restrict({ deny: ['mitosis_workflow'] }) || null;
+                }
+                return;
+              }
+              if (disposeMitosisWfDeny) {
+                disposeMitosisWfDeny();
+                disposeMitosisWfDeny = null;
+              }
+              const hasMitosisWf = aCtx.tools.get?.('mitosis_workflow', agent) !== undefined;
+              if (hasMitosisWf) {
+                if (!disposeNativeWfDeny && canRestrict('workflow')) {
+                  disposeNativeWfDeny = aCtx.tools.restrict({ deny: ['workflow'] }) || null;
+                }
+              } else if (disposeNativeWfDeny) {
+                disposeNativeWfDeny();
+                disposeNativeWfDeny = null;
+              }
+            } finally {
+              syncing = false;
+            }
+          };
+          syncWorkflowVisibility();
+          if (typeof aCtx.on === 'function') {
+            aCtx.on('tools/change', syncWorkflowVisibility);
           }
         },
       });
+      if (typeof ctx?.effect === 'function') {
+        ctx.effect(() => () => {
+          ISOLATED_AGENTS.delete(agent);
+          try {
+            fork?.dispose?.();
+          } catch {}
+        });
+      }
     } catch {}
     return;
   }
@@ -675,6 +719,13 @@ export function apply(ctx) {
         return `BLOCKED: tool "${toolName}" is disallowed for this workflow step.`;
       }
     }
+    if (
+      toolName === 'workflow' &&
+      exec?.agent &&
+      ctx.tools?.get?.('mitosis_workflow', exec.agent) !== undefined
+    ) {
+      return 'BLOCKED: native "workflow" is disabled when "mitosis_workflow" is active; use "subagent" (with agent_preset) or "mitosis_workflow".';
+    }
     if (process.env.MITOSIS_ALLOW_NO_VERIFY === '1') return undefined;
     if (!SHELL_TOOLS.has(toolName)) return undefined;
     const cmd = exec?.arguments?.command;
@@ -707,8 +758,12 @@ export function apply(ctx) {
     });
 
     ctx.on('agent/pre-step', async ({ agent, messages, turn, step }, next) => {
-      if (agent && !INITIALIZED_AGENTS.has(agent)) {
-        prepareAgentStartupContext(ctx, agent, turn > 1 || step > 1 ? 'resume' : 'startup');
+      if (agent) {
+        if (!INITIALIZED_AGENTS.has(agent)) {
+          prepareAgentStartupContext(ctx, agent, turn > 1 || step > 1 ? 'resume' : 'startup');
+        } else if (!ISOLATED_AGENTS.has(agent)) {
+          enforceAgentToolIsolation(ctx, agent, undefined, CHILD_DISALLOWED_TOOLS.get(agent?.id) || null);
+        }
       }
       let promptText = '';
       let hasCompactionCheckpoint = false;
@@ -874,9 +929,11 @@ export function apply(ctx) {
     });
 
     // 4. Root-level mitosis_workflow tool backed by mitosis-realm's isolated workflowEngine (HMR-managed by root Loader).
-    ctx.inject(['workflowEngine', 'tools'], (wfCtx) => {
-      wfCtx.tools.register(createMitosisWorkflowTool(wfCtx));
-    });
+    if (WORKFLOW_NAMES.length > 0) {
+      ctx.inject(['workflowEngine', 'tools'], (wfCtx) => {
+        wfCtx.tools.register(createMitosisWorkflowTool(wfCtx));
+      });
+    }
 
     // 5. Rewrite host tool guidance in place (no competing patch sections).
     ctx.inject(['systemPrompt', 'tools'], (spCtx) => {
@@ -893,8 +950,14 @@ export function apply(ctx) {
         const canWrite = spCtx.tools?.get?.('write', context?.scope) !== undefined;
         const canGlob = spCtx.tools?.get?.('glob', context?.scope) !== undefined;
         const canWait = spCtx.tools?.get?.('wait_agent', context?.scope) !== undefined;
+        const suppressNativeWorkflowPrompt =
+          spCtx.tools?.get?.('mitosis_workflow', context?.scope) !== undefined &&
+          spCtx.tools?.get?.('workflow', context?.scope) === undefined;
+        const baseSections = suppressNativeWorkflowPrompt
+          ? current.sections.filter((sec) => sec?.name !== 'tool:workflow')
+          : current.sections;
         let matched = false;
-        const sections = current.sections.map((sec) => {
+        const sections = baseSections.map((sec) => {
           if (canGlob && sec?.name === 'tool:read' && typeof sec.text === 'string') {
             return {
               ...sec,

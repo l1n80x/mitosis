@@ -1075,3 +1075,55 @@ test('compiled DSH workflow agent() preamble freezes null-prototype role maps, f
 });
 
 
+
+test('compileCordisPatchYaml disables native tool-workflow in web presets iff hasMitosisWorkflow is true', () => {
+  const { patchShippedPresetYaml } = require('../scripts/dsh/compileBundle');
+  const shippedStandard = [
+    '- insert:',
+    '    - id: preset-standard',
+    "      name: '@deepseek-ai/dsh-agent-preset'",
+    '      config:',
+    '        id: standard',
+    '        plugins:',
+    '          - id: delegation',
+    "            name: 'cordis:group'",
+    '            config:',
+    '              - id: tool-subagent',
+    "                name: '@deepseek-ai/dsh-tool-subagent'",
+    '                config:',
+    '                  provider: spawn',
+    '                  modelDiscovery: true',
+    '              - id: workflow-ptc',
+    "                name: '@deepseek-ai/dsh-workflow-ptc'",
+    '                config:',
+    '                  provider: spawn',
+    '              - id: tool-workflow',
+    "                name: '@deepseek-ai/dsh-tool-workflow'",
+  ].join('\n');
+
+  const withMitosisWf = patchShippedPresetYaml(
+    shippedStandard,
+    'standard',
+    ['mitosis-code-reviewer'],
+    'standard.patch.yml',
+    { disableNativeWorkflow: true },
+  );
+  assert.match(
+    withMitosisWf,
+    /- id: tool-workflow\n\s+name: '@deepseek-ai\/dsh-tool-workflow'\n\s+disabled: true/,
+    'standard preset override must disable native tool-workflow when mitosis_workflow is present',
+  );
+
+  const withoutMitosisWf = patchShippedPresetYaml(
+    shippedStandard,
+    'standard',
+    ['mitosis-code-reviewer'],
+    'standard.patch.yml',
+    { disableNativeWorkflow: false },
+  );
+  assert.doesNotMatch(
+    withoutMitosisWf,
+    /disabled: true/,
+    'standard preset override must preserve native tool-workflow when mitosis_workflow is absent',
+  );
+});
